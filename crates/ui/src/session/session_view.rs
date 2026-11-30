@@ -1459,7 +1459,12 @@ fn column_body(
         let pulse = if slot.state == SlotState::Queued { motion::pulse(ui.ctx()) } else { 1.0 };
         // The launch button launches as the pointer goes down, and releases a gate or repeat
         // clip as it goes up. A playing trigger clip's press stops it instead.
-        if slot.state != SlotState::Empty
+        // An empty slot's stop button stops on the click (the release), not the press: a swipe
+        // that starts on it scrolls the view and stops nothing.
+        if slot.state == SlotState::EmptyStop && launch.as_ref().is_some_and(Response::clicked) {
+            actions.push(Action::new("clip.launch", json!({ "track": column.track.0, "scene": scene })));
+        }
+        if !matches!(slot.state, SlotState::Empty | SlotState::EmptyStop)
             && let Some(response) = &launch
             && crate::session::slot_launch::press_and_release(
                 ui,

@@ -1066,3 +1066,56 @@ fn a_swipe_on_empty_slots_scrolls_the_tracks() {
     assert!(harness.query_by_label("Track Extra 11").is_some(), "scrolled (and glided) to the last tracks");
     assert!(harness.query_by_label("Track Drums").is_none(), "the first track left the view");
 }
+
+/// The mixer's I/O section at the EITR-X panel's size and zoom (1920 × 1080 at 1.91), a MIDI
+/// To list open: `target/ui-snapshots/mixer-io.png`, to look at.
+#[test]
+#[ignore = "needs a GPU adapter; run with --ignored"]
+fn render_the_io_section() {
+    let mut app = App::new();
+    app.set_browser_open(false);
+    app.set_session(Session::new(project()), &[]);
+    let ppp = 1.91;
+    let mut harness = Harness::builder()
+        .allow_missing_glyphs()
+        .with_size((1920.0 / ppp, 1080.0 / ppp))
+        .with_pixels_per_point(ppp)
+        .with_step_dt(0.05)
+        .with_max_steps(40)
+        .wgpu()
+        .build_ui_state(|ui, app: &mut App| app.ui(ui), app);
+    theme::install(&harness.ctx);
+    let mut settings = Settings::default();
+    settings.view.mixer_height = 268;
+    let ctx = harness.ctx.clone();
+    harness.state_mut().set_settings(&ctx, settings);
+    harness.run();
+    let run = |h: &mut Harness<'static, App>, id: &str, params: serde_json::Value| {
+        h.state_mut().projects_mut().execute(id, &params).unwrap();
+    };
+    run(&mut harness, "track.add", serde_json::json!({ "kind": "audio", "name": "Line In" }));
+    let keys = harness.state().session().unwrap().project().tracks.iter().find(|t| t.name == "Keys").unwrap().id;
+    run(
+        &mut harness,
+        "track.setMidiOutput",
+        serde_json::json!({ "track": "Drums", "to": format!("track:{}", keys.0), "channel": 3 }),
+    );
+    run(&mut harness, "track.setMidiInput", serde_json::json!({ "track": "Drums", "channel": 1 }));
+    harness.run();
+    // The detail area hidden, as on the panel, so the mixer has its height.
+    harness.state_mut().do_action("view.detail", &mut Vec::new());
+    harness.state_mut().set_browser_open(false);
+    harness.run();
+    harness.get_by_label("Show the mixer's I/O").click();
+    harness.run();
+    if let Some(field) = harness.query_by_label_contains("Bass MIDI to:") {
+        field.click();
+        harness.run();
+    }
+    harness.remove_cursor();
+    harness.run();
+    let image = harness.render().unwrap_or_else(|e| panic!("render failed: {e}"));
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap_or_else(|e| panic!("{e}"));
+    image.save(out.join("mixer-io.png")).unwrap_or_else(|e| panic!("{e}"));
+}

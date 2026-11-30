@@ -127,7 +127,8 @@ stop. A drag on a clip still moves the clip, on a header still moves the track, 
 still sets it; a tap still selects or launches. While the tracks do not all fit, a **scroll
 bar** runs along the bottom of the slots (12 points, about 23 pixels on the EITR-X panel): its
 thumb shows the part in view, and dragging it or tapping the bar moves the view sideways.
-Swiping never switches the view; a slot chosen from the keys scrolls into view.
+Swiping never switches the view; a slot chosen from the keys scrolls into view. An empty slot's
+stop button stops on the release, not the press, so a swipe that starts on it stops nothing.
 
 ### Track header
 
