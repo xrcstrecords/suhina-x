@@ -211,6 +211,9 @@ pub(crate) struct Chain {
     /// Its signal at each tap point another chain reads ([`tap_index`]): empty unless read,
     /// else `MAX_BLOCK` frames of interleaved stereo, filled as the block runs.
     pub(crate) taps: [Vec<f32>; 3],
+    /// The track's MIDI output (`docs/spec/midi-output.md`): the buffer its tap fills and where
+    /// the renderer sends what it holds; `None` for a track without one.
+    pub(crate) midi_out: Option<crate::midi_out::ChainMidiOut>,
 }
 
 /// A key a slot of a chain reads (`docs/spec/sidechain.md` › Engine): the slot, the chain it
@@ -426,6 +429,31 @@ impl Chain {
         }
         crate::group::number_groups(&mut slots, &positions, &channel.devices, &mut 0);
         let mut instrument = slots.iter().any(crate::group::is_instrument);
+        // A track that sends its notes out (`docs/spec/midi-output.md`) copies them at the end of
+        // its MIDI effects, and takes them with a silent instrument when it has none.
+        let routed =
+            project.track(track).filter(|t| t.content.notes).and_then(|_| crate::midi_out::target_of(project, track));
+        let midi_out = routed.map(|(to, channel)| {
+            let tap = std::sync::Arc::new(crate::midi_out::TapBuffer::new());
+            let at = slots.iter().take_while(|slot| matches!(slot, DeviceSlot::MidiDevice(_))).count();
+            let device = crate::midi_out::MidiTap::new(std::sync::Arc::clone(&tap), channel.unwrap_or(0));
+            device_lanes.insert_slot(at);
+            slots.insert(at, DeviceSlot::MidiDevice(Box::new(device)));
+            positions.insert(at, usize::MAX);
+            ids.insert(at, crate::midi_out::tap_identity());
+            device_ids.insert(at, DeviceId::NONE);
+            params.insert(at, Vec::new());
+            if !instrument {
+                device_lanes.insert_slot(at + 1);
+                slots.insert(at + 1, DeviceSlot::Device(Box::new(crate::midi_out::SilentInstrument)));
+                positions.insert(at + 1, usize::MAX);
+                ids.insert(at + 1, crate::midi_out::SILENT_INFO.id.to_string());
+                device_ids.insert(at + 1, DeviceId::NONE);
+                params.insert(at + 1, Vec::new());
+                instrument = true;
+            }
+            crate::midi_out::ChainMidiOut { tap, to, channel }
+        });
         // MIDI effects with no instrument after them play the notes they change as the sine
         // tones the track would play without them (ADR 0004 › 14).
         let is_midi = |slot: &DeviceSlot| matches!(slot, DeviceSlot::MidiDevice(_));
@@ -513,6 +541,7 @@ impl Chain {
             key_reads: Vec::new(),
             key_readers: Vec::new(),
             taps: Default::default(),
+            midi_out,
         })
     }
 
@@ -579,6 +608,7 @@ impl Chain {
             key_reads: Vec::new(),
             key_readers: Vec::new(),
             taps: Default::default(),
+            midi_out: None,
         }
     }
 

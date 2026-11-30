@@ -369,6 +369,8 @@ pub(crate) struct MidiInputs {
     last_outputs: Vec<String>,
     /// The system's unique id for each output port there was then, as [`Self::ids`] for inputs.
     out_ids: std::collections::BTreeMap<String, String>,
+    /// The ports the tracks send their notes to (`docs/spec/midi-output.md`).
+    pub(crate) track_out: crate::track_midi_out::TrackOutputs,
 }
 
 /// How often the ports are looked at again for controllers plugged in or taken out.
@@ -393,6 +395,18 @@ impl MidiInputs {
             self.raw.iter().filter(|(_, held_id, _, _)| held_id == id).map(|(name, ..)| name.clone()).collect(),
             self.outs.iter().filter(|(_, held_id, _, _)| held_id == id).map(|(name, ..)| name.clone()).collect(),
         )
+    }
+
+    /// Keeps open the output ports in `wanted`, the ones the tracks send to now, among the
+    /// ports there were at the last look; closes the rest. Returns what the user should hear.
+    pub(crate) fn sync_track_outputs(&mut self, wanted: &[String]) -> Vec<String> {
+        let system = self.system.clone();
+        self.track_out.sync(system.as_ref(), wanted, &self.last_outputs, &[])
+    }
+
+    /// The output ports there were at the last look, by name.
+    pub(crate) fn output_ports(&self) -> &[String] {
+        &self.last_outputs
     }
 
     /// The system's ports for this look: the input ports there are now, with the system's id
@@ -447,6 +461,11 @@ impl MidiInputs {
             .filter(|(p, id)| self.out_ids.get(p).is_some_and(|held| held != id))
             .map(|(p, _)| p.clone())
             .collect();
+        // The tracks' output ports follow the ports there are; one that came back or
+        // re-enumerated is opened again.
+        let reopened: Vec<String> = returned_outs.union(&renumbered_outs).cloned().collect();
+        let wanted = self.track_out.wanted().to_vec();
+        let track_notices = self.track_out.sync(Some(&system), &wanted, &out_names, &reopened);
         self.ports = port_names.clone();
         self.last_outputs = out_names.clone();
         self.ids = ports.iter().cloned().collect();
@@ -464,7 +483,7 @@ impl MidiInputs {
             taken.extend(outs.iter().cloned());
             matched.push((claim.id, inputs, outs));
         }
-        let mut notices = Vec::new();
+        let mut notices = track_notices;
         // A returned or re-enumerated port's stale entries go first: its old connection died
         // with the device either way.
         let stale: BTreeSet<String> = returned.union(&renumbered).cloned().collect();

@@ -150,6 +150,7 @@ fn everything() -> Project {
         tracks: vec![
             Track {
                 color: None,
+                midi_output: MidiOutput { target: MidiTarget::Track(TrackId(2)), channel: None },
                 audio_input: AudioInput { channels: InputChannels::Mono(3), monitor: Monitor::Off },
                 ..track(1, false, Some(4), None)
             },
@@ -159,10 +160,12 @@ fn everything() -> Project {
                     channel: Some(16),
                     ..Default::default()
                 },
+                midi_output: MidiOutput { target: MidiTarget::Port("Digitone MIDI 1".into()), channel: Some(10) },
                 ..track(2, true, Some(2), Some(1))
             },
             Track {
                 midi_input: MidiInput { port: MidiPort::Nothing, channel: None, ..Default::default() },
+                midi_output: Default::default(),
                 audio_input: AudioInput { channels: InputChannels::Stereo(255), monitor: Monitor::In },
                 ..track(3, false, Some(5), Some(1))
             },
@@ -1642,6 +1645,12 @@ fn a_file_of_every_version_reads() {
             expected.crossfader = Crossfader::default();
             for track in &mut expected.tracks {
                 track.crossfade_assign = CrossfadeAssign::Off;
+            }
+        }
+        if version < 18 {
+            // A track's MIDI output came with version 18 (docs/spec/midi-output.md).
+            for track in &mut expected.tracks {
+                track.midi_output = MidiOutput::default();
             }
         }
         // Devices get their ids in document order when a file before version 6 is read.
