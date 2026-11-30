@@ -73,6 +73,13 @@ pub fn play(project: &Project, audio: &AudioPool, assets: &DeviceAssets, choice:
     std::thread::sleep(TAIL);
     let stretched = controller.stretch_underruns();
     let device = progress.underruns();
+    // EITR fork (F49): the measured output latency (the ring and the device's own delay) for the latency table.
+    println!(
+        "latency {:.2} ms (engine to device output), device callback {} frames, {} device underruns",
+        progress.latency().as_secs_f64() * 1000.0,
+        progress.callback_frames(),
+        device
+    );
     drop(stream);
     drop(controller);
     for warning in dropout_warnings(device, stretched) {

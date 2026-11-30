@@ -23,7 +23,8 @@ use crate::{Agents, CommandError, Player, Policy, Projects};
 /// driver whose sizes all fall outside this span is asked for none and keeps its own
 /// (`suhina-output` › `devices`), and WASAPI shared mode, where Windows sets the device's
 /// buffer, renders in blocks of the chosen size alone.
-pub const MIN_BUFFER_FRAMES: u32 = 64;
+/// EITR fork (F49): 32, the EITR engine's block on the Odin 2 headphones (upstream 64).
+pub const MIN_BUFFER_FRAMES: u32 = 32;
 pub const MAX_BUFFER_FRAMES: u32 = 4096;
 /// Highest sample rate a choice may ask for.
 pub const MAX_SAMPLE_RATE: u32 = 384_000;

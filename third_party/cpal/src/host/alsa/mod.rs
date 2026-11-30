@@ -90,7 +90,21 @@ mod enumerate;
 // buffers.
 
 const DEFAULT_DEVICE: &str = "default";
-const DEFAULT_PERIODS: alsa::pcm::Frames = 2;
+const DEFAULT_PERIODS_FALLBACK: alsa::pcm::Frames = 2;
+
+/// Periods per buffer: 2, or `CPAL_ALSA_PERIODS` (2 to 8) when set. EITR fork (F49): the
+/// Odin 2's pull-mode headphone PCM runs 32 x 3 like the EITR engine.
+#[allow(non_snake_case)]
+fn DEFAULT_PERIODS() -> alsa::pcm::Frames {
+    static PERIODS: std::sync::OnceLock<alsa::pcm::Frames> = std::sync::OnceLock::new();
+    *PERIODS.get_or_init(|| {
+        std::env::var("CPAL_ALSA_PERIODS")
+            .ok()
+            .and_then(|v| v.trim().parse::<alsa::pcm::Frames>().ok())
+            .filter(|n| (2..=8).contains(n))
+            .unwrap_or(DEFAULT_PERIODS_FALLBACK)
+    })
+}
 
 // Some ALSA plugins (e.g. alsaequal, certain USB drivers) are not reentrant.
 static ALSA_OPEN_MUTEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -1472,7 +1486,7 @@ fn supported_period_size_range(
     // cpal double-buffers (ring = DEFAULT_PERIODS × period), so the achievable
     // period maximum is also bounded by max_buffer / DEFAULT_PERIODS.
     let effective_max = match p.get_buffer_size_max() {
-        Ok(max_buf) if max_buf > 0 => max.min(max_buf / DEFAULT_PERIODS),
+        Ok(max_buf) if max_buf > 0 => max.min(max_buf / DEFAULT_PERIODS()),
         _ => max,
     };
     if effective_max >= min_frames {
@@ -1621,10 +1635,10 @@ fn set_hw_params_from_format(
             }
         }
 
-        let buffer_size = DEFAULT_PERIODS * period_size;
+        let buffer_size = DEFAULT_PERIODS() * period_size;
         if let Ok(max_buffer) = hw_params.get_buffer_size_max() {
             if max_buffer > 0 && buffer_size > max_buffer {
-                let effective_max = max_buffer / DEFAULT_PERIODS;
+                let effective_max = max_buffer / DEFAULT_PERIODS();
                 return Err(Error::with_message(
                     ErrorKind::UnsupportedConfig,
                     format!("Buffer size {period_size} exceeds the maximum supported value of {effective_max}"),
@@ -1649,7 +1663,7 @@ fn set_hw_params_from_format(
 
             // Set both period (to device's chosen value) and buffer (to 2 periods)
             hw_params.set_period_size_near(period_size, alsa::ValueOr::Nearest)?;
-            hw_params.set_buffer_size_near(DEFAULT_PERIODS * period_size)?;
+            hw_params.set_buffer_size_near(DEFAULT_PERIODS() * period_size)?;
 
             // Re-apply with new constraints
             pcm_handle.hw_params(&hw_params)?;
@@ -1672,7 +1686,7 @@ fn set_sw_params_from_format(
         alsa::Direction::Playback => {
             // Start playback when 2 periods are filled. This ensures consistent low-latency
             // startup regardless of total buffer size (whether 2 or more periods).
-            DEFAULT_PERIODS * period_size
+            DEFAULT_PERIODS() * period_size
         }
         alsa::Direction::Capture => 1,
     };

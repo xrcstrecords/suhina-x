@@ -77,6 +77,18 @@ pub const ENGINE_BLOCK: usize = 1024;
 /// Blocks the ring keeps ahead of the device: the latency from the engine to the device is up
 /// to this many blocks (more when the device takes more than a block at once).
 const RING_BLOCKS: usize = 4;
+/// [`RING_BLOCKS`], or `SUHINA_RING_BLOCKS` (1 to 4) when set. EITR fork (F49): one block
+/// ahead on a box whose audio thread is pinned and real-time, for the EITR engine's latency.
+fn ring_blocks() -> usize {
+    static BLOCKS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *BLOCKS.get_or_init(|| {
+        std::env::var("SUHINA_RING_BLOCKS")
+            .ok()
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            .filter(|n| (1..=RING_BLOCKS).contains(n))
+            .unwrap_or(RING_BLOCKS)
+    })
+}
 /// Blocks the ring keeps ahead while a track is armed (ADR 0017): a key pressed waits for a
 /// shallow queue, and the render thread has one device buffer's time to fill the next.
 const LIVE_RING_BLOCKS: usize = 1;
@@ -442,7 +454,7 @@ fn block_for(chosen: Option<u32>, overridden: Option<&str>) -> usize {
 /// cost is two blocks more of output latency, which the measured latency reports anyway.
 fn ring_target(block: usize, device_frames: usize, live: bool) -> usize {
     let device = device_frames.min(MAX_DEVICE_FRAMES);
-    if live { (LIVE_RING_BLOCKS * block).max(device) } else { (RING_BLOCKS * block).max(device + block) }
+    if live { (LIVE_RING_BLOCKS * block).max(device) } else { (ring_blocks() * block).max(device + block) }
 }
 
 /// The first channel (counted from 0) the cue is written to on a device with `channels`
