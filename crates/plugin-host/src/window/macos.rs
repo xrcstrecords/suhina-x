@@ -159,6 +159,9 @@ pub(crate) fn resize(id: WindowId, size: Size) {
 
 /// Whether the user asked window `id` to close since the last call: its close button made
 /// it leave the screen.
+/// Centring an editor in a larger window is done on X11 only for now.
+pub(crate) fn centre_content(_id: WindowId, _content: Size) {}
+
 pub(crate) fn take_close_request(id: WindowId) -> bool {
     with_state(id, |s| {
         s.close_requested |= !s.window.isVisible();

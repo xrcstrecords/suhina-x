@@ -373,7 +373,29 @@ mod imp;
 pub(crate) use imp::any_open;
 #[cfg(windows)]
 pub(crate) use imp::{Waker, wait};
-pub(crate) use imp::{Window, client_size, place, pump, resize, set_title, take_close_request};
+pub(crate) use imp::{Window, centre_content, client_size, place, pump, resize, set_title, take_close_request};
+
+/// The largest size of `base`'s shape that fits in `room`: what a window made larger than its
+/// editor (maximised, or full screen on a small device) asks a resizable editor for, so an editor
+/// that keeps its aspect fills the screen one way and is centred the other.
+pub(crate) fn fit_aspect(base: Size, room: Size) -> Size {
+    if base.width == 0 || base.height == 0 {
+        return room;
+    }
+    let scale = content_scale(base, room);
+    Size {
+        width: ((f64::from(base.width) * scale).round() as u32).clamp(1, room.width.max(1)),
+        height: ((f64::from(base.height) * scale).round() as u32).clamp(1, room.height.max(1)),
+    }
+}
+
+/// How much `base` may grow (or must shrink) to fit in `room`, its shape kept.
+pub(crate) fn content_scale(base: Size, room: Size) -> f64 {
+    if base.width == 0 || base.height == 0 || room.width == 0 || room.height == 0 {
+        return 1.0;
+    }
+    (f64::from(room.width) / f64::from(base.width)).min(f64::from(room.height) / f64::from(base.height))
+}
 
 /// Where an editor opens: a window of its own (owned by the engine's, when it named one with
 /// [`set_owner`]), or embedded inside the engine's window `parent`.

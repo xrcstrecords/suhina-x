@@ -284,6 +284,24 @@ pub(crate) fn resize(id: WindowId, size: Size) {
     });
 }
 
+/// Centres what the plug-in put in floating window `id` (its own child windows), `content` big,
+/// in the window's inside: an editor smaller than a maximised or full-screen window stands in
+/// its middle on the window's black, not at its top left. Nothing for an embedded window.
+pub(crate) fn centre_content(id: WindowId, content: Size) {
+    with_open(id, |open| {
+        if open.clip.is_some() {
+            return;
+        }
+        let Ok(Ok(tree)) = open.connection.query_tree(open.window).map(|c| c.reply()) else { return };
+        let x = i32::try_from(open.size.width.saturating_sub(content.width) / 2).unwrap_or(0);
+        let y = i32::try_from(open.size.height.saturating_sub(content.height) / 2).unwrap_or(0);
+        for child in tree.children {
+            let _ = open.connection.configure_window(child, &ConfigureWindowAux::new().x(x).y(y));
+        }
+        let _ = open.connection.flush();
+    });
+}
+
 /// Puts embedded window `id` at `placement` in the engine's window: the clip at the
 /// visible area, the view inside it so that the editor's origin lands at `(x, y)` of the
 /// engine's window. An empty visible area hides it. Nothing happens to a window that is

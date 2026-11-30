@@ -152,3 +152,16 @@ fn the_button_flips_the_shortcuts_and_tells_the_engine_once() {
     assert_eq!(take_shortcuts_toggled(), Some(false));
     assert_eq!(take_shortcuts_toggled(), None);
 }
+
+#[test]
+fn a_larger_window_asks_for_the_editors_shape_at_the_size_that_fits() {
+    let base = Size { width: 800, height: 600 };
+    let screen = Size { width: 1920, height: 1080 };
+    assert_eq!(fit_aspect(base, screen), Size { width: 1440, height: 1080 });
+    assert!((content_scale(base, screen) - 1.8).abs() < 1e-9);
+    // A wide editor fills the width.
+    let wide = Size { width: 1000, height: 400 };
+    assert_eq!(fit_aspect(wide, screen), Size { width: 1920, height: 768 });
+    // Nothing known about the editor: the room as it is.
+    assert_eq!(fit_aspect(Size { width: 0, height: 0 }, screen), screen);
+}
