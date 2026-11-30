@@ -113,6 +113,10 @@ struct ClapEditor {
     resizable: bool,
     /// A size the editor got since the engine was last told, by the plug-in or the user.
     resized: Option<crate::window::Size>,
+    /// The size the editor opened at: its shape, which a larger window keeps.
+    base: crate::window::Size,
+    /// The content scale last given a fixed editor (1 until a larger window asked for one).
+    scale: f64,
 }
 
 /// How the editor is embedded on this system: Win32 on Windows, Cocoa on macOS (there is no
@@ -640,7 +644,7 @@ impl ClapPlugin {
             return Err("the plug-in's editor did not open".into());
         }
         let _ = gui.show(&handle);
-        self.editor = Some(ClapEditor { window, size, resizable, resized: None });
+        self.editor = Some(ClapEditor { window, size, resizable, resized: None, base: size, scale: 1.0 });
         Ok(size)
     }
 
@@ -707,14 +711,35 @@ impl ClapPlugin {
             crate::window::resize(editor.window.id(), size);
             editor.size = size;
             editor.resized = Some(size);
-        } else if editor.resizable {
+        } else {
+            // The window got another size (the user, or a window manager that maximises it or
+            // shows it full screen): a resizable editor is asked for the largest size of its
+            // shape that fits; a fixed one for a content scale that fits (`gui.set_scale`).
+            // Either way the editor is centred in the window.
             let now = crate::window::client_size(editor.window.id());
             if now != editor.size && now.width > 0 && now.height > 0 {
+                let mut content = editor.base;
                 if let Some(gui) = gui {
-                    let asked = GuiSize { width: now.width, height: now.height };
-                    let fitted = gui.adjust_size(&handle, asked).unwrap_or(asked);
-                    let _ = gui.set_size(&handle, fitted);
+                    if editor.resizable {
+                        let fit = crate::window::fit_aspect(editor.base, now);
+                        let asked = GuiSize { width: fit.width, height: fit.height };
+                        let fitted = gui.adjust_size(&handle, asked).unwrap_or(asked);
+                        if gui.set_size(&handle, fitted).is_ok() {
+                            content = crate::window::Size { width: fitted.width, height: fitted.height };
+                        }
+                    } else {
+                        // Once a scale: a plug-in that answers it with a new size asks the
+                        // window for it, which a full-screen window keeps as it is.
+                        let scale = crate::window::content_scale(editor.base, now);
+                        if (scale - editor.scale).abs() > 0.01 && gui.set_scale(&handle, scale).is_ok() {
+                            editor.scale = scale;
+                        }
+                        if let Some(scaled) = gui.get_size(&handle) {
+                            content = crate::window::Size { width: scaled.width, height: scaled.height };
+                        }
+                    }
                 }
+                crate::window::centre_content(editor.window.id(), content);
                 editor.size = now;
                 editor.resized = Some(now);
             }

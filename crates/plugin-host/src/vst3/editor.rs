@@ -121,6 +121,10 @@ pub(crate) struct Editor {
     resizable: bool,
     /// A size the editor got since the engine was last told, by the plug-in or the user.
     resized: Option<Size>,
+    /// The size the editor opened at: its shape, which a larger window keeps.
+    base: Size,
+    /// The content scale last given a fixed view (1 until a larger window asked for one).
+    scale: f64,
 }
 
 /// The platform type a view is attached as on this system: Win32 on Windows, an `NSView` on
@@ -165,7 +169,7 @@ impl Editor {
             let _ = unsafe { view.setFrame(std::ptr::null_mut()) };
             return Err("the plug-in's editor did not open".into());
         }
-        Ok(Self { view, frame, window, size, resizable, resized: None })
+        Ok(Self { view, frame, window, size, resizable, resized: None, base: size, scale: 1.0 })
     }
 
     pub(crate) fn size(&self) -> Size {
@@ -215,17 +219,46 @@ impl Editor {
         self.frame.run();
         let now = window::client_size(self.window.id());
         if now != self.size && now.width > 0 && now.height > 0 {
-            if self.resizable {
-                let mut rect = ViewRect { left: 0, top: 0, right: now.width as i32, bottom: now.height as i32 };
+            // A window larger than the view (maximised, or full screen on a small device): a
+            // resizable view is asked for the largest size of its shape that fits; a fixed one
+            // for a content scale that fits (`IPlugViewContentScaleSupport`). Either way the
+            // view is centred in the window.
+            let content = if self.resizable {
+                let fit = window::fit_aspect(self.base, now);
+                let mut rect = ViewRect {
+                    left: 0,
+                    top: 0,
+                    right: i32::try_from(fit.width).unwrap_or(i32::MAX),
+                    bottom: i32::try_from(fit.height).unwrap_or(i32::MAX),
+                };
                 // SAFETY: a live view, asked whether it takes the size and then given it.
                 let _ = unsafe { self.view.checkSizeConstraint(&mut rect) };
                 // SAFETY: as above.
                 let _ = unsafe { self.view.onSize(&mut rect) };
-            }
+                size_of(&rect)
+            } else {
+                self.scale_to(window::content_scale(self.base, now))
+            };
+            window::centre_content(self.window.id(), content);
             self.size = now;
             self.resized = Some(now);
         }
         window::take_close_request(self.window.id())
+    }
+
+    /// Gives a fixed view the content scale `scale` once (a view that answers it asks its frame
+    /// for the new size); the view's size after.
+    fn scale_to(&mut self, scale: f64) -> Size {
+        if (scale - self.scale).abs() > 0.01
+            && let Some(support) = self.view.cast::<IPlugViewContentScaleSupport>()
+        {
+            // SAFETY: a live interface of the live view.
+            let _ = unsafe { support.setContentScaleFactor(scale as f32) };
+            self.scale = scale;
+        }
+        let mut rect = ViewRect { left: 0, top: 0, right: 0, bottom: 0 };
+        // SAFETY: a live view filling a rectangle.
+        if unsafe { self.view.getSize(&mut rect) } == kResultOk { size_of(&rect) } else { self.base }
     }
 
     /// A size the editor got since this was last asked, to tell the engine.

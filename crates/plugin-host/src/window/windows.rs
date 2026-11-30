@@ -482,6 +482,9 @@ pub(crate) fn set_title(id: WindowId, title: &str) {
 }
 
 /// Whether the user asked window `id` to close since the last call.
+/// Centring an editor in a larger window is done on X11 only for now.
+pub(crate) fn centre_content(_id: WindowId, _content: Size) {}
+
 pub(crate) fn take_close_request(id: WindowId) -> bool {
     with_state(id, |s| std::mem::take(&mut s.close_requested)).unwrap_or(false)
 }

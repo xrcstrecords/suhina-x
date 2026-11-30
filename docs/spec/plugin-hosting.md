@@ -676,7 +676,15 @@ from its main loop (`crates/plugin-host/src/run_loop.rs`): VST3's `IRunLoop` on 
 editor's frame and CLAP's `posix-fd-support` give it the descriptors it waits on (polled
 without waiting each turn) and timers; CLAP's `timer-support` serves timers on every system.
 Tested in CI under Xvfb with the VST3 test plug-in, floating and embedded in a window the
-test makes; no real Linux plug-in has been tried yet. macOS: floating editors open (the
+test makes; no real Linux plug-in has been tried yet.
+**A floating window larger than its editor** (maximised, or made full screen by the window
+manager, as on a small touch device): a resizable editor is asked for the largest size of the
+shape it opened with that fits (CLAP `adjust_size` then `set_size`; VST3 `checkSizeConstraint`
+then `onSize`), so an editor that keeps its aspect fills the window one way; a fixed one is
+given the content scale that fits, once (CLAP `gui.set_scale`, VST3
+`IPlugViewContentScaleSupport::setContentScaleFactor`), for a plug-in that scales its drawing.
+Whatever size it ends at, the editor is centred in the window on its black background (X11:
+the plug-in's child windows are moved; Windows and macOS keep it at the top left for now). macOS: floating editors open (the
 test VST3 through the engine's commands; real ones by hand, among them Xfer's Serum 2
 2.1.5 once its module's `bundleEntry` was handed the bundle's `CFBundle`, which its
 editor's view creation otherwise kept and dereferenced as null, #1223); Wayland comes later.

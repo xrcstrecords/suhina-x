@@ -117,7 +117,29 @@ mod imp;
 pub(crate) use imp::any_open;
 #[cfg(windows)]
 pub(crate) use imp::{Waker, wait};
-pub(crate) use imp::{Window, client_size, place, pump, resize, set_title, take_close_request};
+pub(crate) use imp::{Window, centre_content, client_size, place, pump, resize, set_title, take_close_request};
+
+/// The largest size of `base`'s shape that fits in `room`: what a window made larger than its
+/// editor (maximised, or full screen on a small device) asks a resizable editor for, so an editor
+/// that keeps its aspect fills the screen one way and is centred the other.
+pub(crate) fn fit_aspect(base: Size, room: Size) -> Size {
+    if base.width == 0 || base.height == 0 {
+        return room;
+    }
+    let scale = content_scale(base, room);
+    Size {
+        width: ((f64::from(base.width) * scale).round() as u32).clamp(1, room.width.max(1)),
+        height: ((f64::from(base.height) * scale).round() as u32).clamp(1, room.height.max(1)),
+    }
+}
+
+/// How much `base` may grow (or must shrink) to fit in `room`, its shape kept.
+pub(crate) fn content_scale(base: Size, room: Size) -> f64 {
+    if base.width == 0 || base.height == 0 || room.width == 0 || room.height == 0 {
+        return 1.0;
+    }
+    (f64::from(room.width) / f64::from(base.width)).min(f64::from(room.height) / f64::from(base.height))
+}
 
 /// Where an editor opens: a window of its own (owned by the engine's, when it named one with
 /// [`set_owner`]), or embedded inside the engine's window `parent`.
@@ -137,5 +159,23 @@ impl Window {
             Mode::Floating => Self::open(title, size, resizable),
             Mode::Embedded { parent } => Self::open_embedded(parent, size),
         }
+    }
+}
+
+#[cfg(test)]
+mod fit_tests {
+    use super::*;
+
+    #[test]
+    fn a_larger_window_asks_for_the_editors_shape_at_the_size_that_fits() {
+        let base = Size { width: 800, height: 600 };
+        let screen = Size { width: 1920, height: 1080 };
+        assert_eq!(fit_aspect(base, screen), Size { width: 1440, height: 1080 });
+        assert!((content_scale(base, screen) - 1.8).abs() < 1e-9);
+        // A wide editor fills the width.
+        let wide = Size { width: 1000, height: 400 };
+        assert_eq!(fit_aspect(wide, screen), Size { width: 1920, height: 768 });
+        // Nothing known about the editor: the room as it is.
+        assert_eq!(fit_aspect(Size { width: 0, height: 0 }, screen), screen);
     }
 }
