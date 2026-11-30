@@ -676,7 +676,11 @@ from its main loop (`crates/plugin-host/src/run_loop.rs`): VST3's `IRunLoop` on 
 editor's frame and CLAP's `posix-fd-support` give it the descriptors it waits on (polled
 without waiting each turn) and timers; CLAP's `timer-support` serves timers on every system.
 Tested in CI under Xvfb with the VST3 test plug-in, floating and embedded in a window the
-test makes; no real Linux plug-in has been tried yet. macOS: floating editors open (the
+test makes; no real Linux plug-in has been tried yet.
+**Escape closes a floating editor** (X11): its window grabs the key (keycode 9, Escape where
+the server takes the kernel's codes), so the plug-in's own windows inside never see it, and the
+editor closes as with its close button, also where the window manager draws no title bar
+(a full-screen window on a small touch screen). macOS: floating editors open (the
 test VST3 through the engine's commands; real ones by hand, among them Xfer's Serum 2
 2.1.5 once its module's `bundleEntry` was handed the bundle's `CFBundle`, which its
 editor's view creation otherwise kept and dereferenced as null, #1223); Wayland comes later.
