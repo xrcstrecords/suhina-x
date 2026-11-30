@@ -636,6 +636,22 @@ impl MidiInputs {
     /// running program), and why it could not be opened. The system's unique id rides along:
     /// it changes when the device re-enumerates, which is how a port that blinked off the bus
     /// too briefly for a scan is told after the fact.
+    /// The output ports there are now, each with whether a track sends to it and it is open
+    /// for that (`docs/spec/midi-output.md`).
+    fn describe_outputs(&self) -> Value {
+        let ports = self.system.as_ref().and_then(|s| s.outputs().ok()).unwrap_or_default();
+        let wanted = self.track_out.wanted();
+        Value::Array(
+            ports
+                .iter()
+                .map(|(name, id)| {
+                    let sent = wanted.contains(name);
+                    json!({ "name": name, "id": id, "sent": sent, "open": sent && self.last_outputs.contains(name) })
+                })
+                .collect(),
+        )
+    }
+
     fn describe(&self) -> Result<Value, CommandError> {
         let system = self.system.as_ref().ok_or_else(no_midi)?;
         let ports =
@@ -684,7 +700,7 @@ static MIDI_COMMANDS: &[CommandSpec<Projects>] = &[
     },
     CommandSpec {
         id: "midi.inputs",
-        label: "List the MIDI input ports with whether each is on and open; what the open ones play goes to the armed tracks of the project that plays (track.setArm)",
+        label: "List the MIDI input ports with whether each is on and open; what the open ones play goes to the armed tracks of the project that plays (track.setArm); and the output ports a track's MIDI To can name, with whether a track sends to each (track.setMidiOutput)",
         params: &[],
         kind: CommandKind::on(crate::commands::Target::Audio, crate::commands::Effect::Read),
         run: inputs,
@@ -711,7 +727,8 @@ pub fn midi_commands() -> &'static [CommandSpec<Projects>] {
 fn inputs(projects: &mut Projects, _: &Value) -> Result<Value, CommandError> {
     let notices = projects.midi_sync();
     let midi = projects.midi_mut();
-    let mut result = json!({ "inputs": midi.describe()?, "connected": midi.input.is_connected() });
+    let outputs = midi.describe_outputs();
+    let mut result = json!({ "inputs": midi.describe()?, "outputs": outputs, "connected": midi.input.is_connected() });
     if !notices.is_empty() {
         result["notices"] = json!(notices);
     }

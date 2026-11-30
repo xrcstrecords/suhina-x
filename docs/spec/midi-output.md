@@ -70,6 +70,8 @@ specification for the messages, and our own tests. No code was taken from elsewh
 
 - `track.setMidiOutput` `{ track, to?, channel? }`: `to` is `"none"`, a port's name, or
   `"track:<id>"`; `channel` 1 to 16 or 0 for every channel. A part left out stays.
+- `midi.inputs` also lists the output ports there are (`outputs`: `name`, `id`, `sent` when a
+  track sends to it, `open`).
 - `project.tracks` shows each track's `midi_output`: `{ "to": "none" | port | { "track": id },
   "channel" }`.
 
