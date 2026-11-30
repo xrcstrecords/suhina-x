@@ -9,12 +9,15 @@ use std::ffi::c_void;
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{
-    AtomEnum, ConfigureWindowAux, ConnectionExt as _, CreateWindowAux, EventMask, PropMode, WindowClass,
+    AtomEnum, ConfigureWindowAux, ConnectionExt as _, CreateWindowAux, EventMask, ModMask, PropMode, WindowClass,
 };
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
 use super::{Placement, Size, WindowId};
+
+/// The X key code of Escape where the server takes the kernel's codes (evdev + 8).
+const ESCAPE: u8 = 9;
 
 x11rb::atom_manager! {
     Atoms: AtomsCookie {
@@ -135,6 +138,19 @@ impl Window {
                     )
                     .map_err(error)?;
             }
+            // Escape in the editor closes it, as a dialog's would: a key grab on the window
+            // takes the key from the plug-in's own windows inside it (they are another client's
+            // even in this process), so a device with no title bar to tap (a gamepad's back
+            // button sends Escape) can leave the editor. Keycode 9 is Escape on every X server
+            // that takes the kernel's key codes (Xorg's evdev, Xwayland).
+            let _ = connection.grab_key(
+                false,
+                window,
+                ModMask::ANY,
+                ESCAPE,
+                x11rb::protocol::xproto::GrabMode::ASYNC,
+                x11rb::protocol::xproto::GrabMode::ASYNC,
+            );
             connection.map_window(window).map_err(error)?;
             connection.flush().map_err(error)?;
             Ok(())
@@ -357,6 +373,10 @@ pub(crate) fn pump() {
                         if message.window == open.window && first == open.atoms.WM_DELETE_WINDOW {
                             open.close_requested = true;
                         }
+                    }
+                    // Escape, from the grab on a floating editor's window: as its close button.
+                    Event::KeyPress(key) if key.event == open.window && key.detail == ESCAPE && open.clip.is_none() => {
+                        open.close_requested = true;
                     }
                     Event::ConfigureNotify(configured) if configured.window == open.window => {
                         open.size = Size { width: u32::from(configured.width), height: u32::from(configured.height) };

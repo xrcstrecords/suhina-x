@@ -684,7 +684,11 @@ then `onSize`), so an editor that keeps its aspect fills the window one way; a f
 given the content scale that fits, once (CLAP `gui.set_scale`, VST3
 `IPlugViewContentScaleSupport::setContentScaleFactor`), for a plug-in that scales its drawing.
 Whatever size it ends at, the editor is centred in the window on its black background (X11:
-the plug-in's child windows are moved; Windows and macOS keep it at the top left for now). macOS: floating editors open (the
+the plug-in's child windows are moved; Windows and macOS keep it at the top left for now).
+**Escape closes a floating editor** (X11): its window grabs the key (keycode 9, Escape where
+the server takes the kernel's codes), so the plug-in's own windows inside never see it, and the
+editor closes as with its close button. A device with no title bar to tap (a gamepad whose
+back button sends Escape) can leave the editor that way. macOS: floating editors open (the
 test VST3 through the engine's commands; real ones by hand, among them Xfer's Serum 2
 2.1.5 once its module's `bundleEntry` was handed the bundle's `CFBundle`, which its
 editor's view creation otherwise kept and dereferenced as null, #1223); Wayland comes later.
