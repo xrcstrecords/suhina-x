@@ -1020,8 +1020,13 @@ fn the_io_fields_are_reached_and_opened_from_the_keys() {
     }
     harness.key_press(Key::Enter);
     harness.run();
-    let routed = harness.state().session().unwrap().project().tracks.iter().any(|t| {
-        matches!(t.midi_output.target, suhina_engine::model::MidiTarget::Track(_))
-    });
+    let routed = harness
+        .state()
+        .session()
+        .unwrap()
+        .project()
+        .tracks
+        .iter()
+        .any(|t| matches!(t.midi_output.target, suhina_engine::model::MidiTarget::Track(_)));
     assert!(routed, "the second entry, a track, was picked");
 }
