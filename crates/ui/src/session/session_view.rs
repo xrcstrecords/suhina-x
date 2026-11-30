@@ -97,6 +97,12 @@ pub struct SessionViewState {
     /// A scene to scroll into view on the next frame: the row of a slot selected from the
     /// keyboard.
     pub reveal_scene: Option<usize>,
+    /// The mixer strips show their I/O sections (the I/O button over Main's strip).
+    pub show_io: bool,
+    /// The field of the selected strip's I/O section the mixer's keys are on (`mixer_io::Cursor`),
+    /// and Enter pressed on it, for the strip to open its list.
+    pub io_focus: Option<usize>,
+    pub io_open: bool,
     /// A column header being dragged to move its track, and where it was let go.
     track_drag: Option<nesting::TrackDrag>,
     track_drop: Option<(nesting::TrackDrag, f32)>,
@@ -647,8 +653,11 @@ pub fn show(
     let level = state.meters.main;
     // The main meter stands where a track's does: beside the fader, or at the top of the strip
     // while the mixer is too low for a fader.
-    let shared =
-        crate::session::mixer_strip::Shared { reserve_input: state.reserve_input, fader: state.strip_fader_shown() };
+    let shared = crate::session::mixer_strip::Shared {
+        reserve_input: state.reserve_input,
+        fader: state.strip_fader_shown(),
+        io: state.show_io,
+    };
     let parts = crate::session::mixer_strip::layout_in(
         crate::session::mixer_strip::Host::In(&style_class),
         main_mixer,
@@ -657,6 +666,13 @@ pub fn show(
         shared,
         crate::session::mixer_strip::Strip::Main,
     );
+    // The I/O button where Main's name would be: it shows or hides every strip's I/O section.
+    if let Some(row) = parts.name {
+        io_button(ui, &painter.with_clip_rect(main_mixer), row, state);
+    }
+    if let Some(section) = parts.io {
+        crate::session::mixer_io::show_main(&painter.with_clip_rect(main_mixer), section, &grid.output_device);
+    }
     if let Some(list) = parts.devices {
         crate::session::mixer_strip::main_devices(
             ui,
@@ -698,6 +714,34 @@ pub fn show(
     }
     let bounds = mixer_bounds(area.height(), grid.scenes.len(), rows_top + rows_bottom);
     mixer_edge(ui, &painter, (area, mixer), mixer_height, bounds, state);
+}
+
+/// The I/O button over Main's strip, at its right end: lit while the strips show their I/O
+/// sections; a click or a tap shows or hides them.
+fn io_button(ui: &Ui, painter: &egui::Painter, row: Rect, state: &mut SessionViewState) {
+    let width = 30.0_f32.min(row.width());
+    let rect = Rect::from_min_max(Pos2::new(row.right() - width, row.top()), row.max);
+    let response = widgets::button_area(
+        ui,
+        rect.intersect(painter.clip_rect()),
+        Id::unique("mixer-io-toggle"),
+        if state.show_io { "Hide the mixer's I/O" } else { "Show the mixer's I/O" },
+    );
+    let widgets::Lit { el, toggle, lit } = widgets::lit_toggle_words(
+        ui,
+        &response,
+        crate::kit::element::BUTTON.id("mixer-io"),
+        &[crate::kit::element::Checked],
+        state.show_io,
+        "toggle",
+    );
+    let (fill, ink) = toggle.at(lit);
+    widgets::toggle_surface(painter, rect, &el, &response, fill, toggle.image(lit), 2.0);
+    drop(el);
+    widgets::text_in(painter, rect, Align2::CENTER_CENTER, "I/O", theme::ui_font(theme::TEXT_SMALL), ink);
+    if response.clicked() {
+        state.show_io = !state.show_io;
+    }
 }
 
 /// The main strip's metronome button: a click turns the click on or off; held, a slider shows
@@ -890,9 +934,13 @@ fn draw_column(
         &mixer_painter,
         mixer_rect,
         column,
-        &bands.outputs,
+        &crate::session::mixer_io::Ports {
+            midi_in: bands.midi_ports,
+            midi_out: bands.midi_output_ports,
+            input_channels: bands.input_channels,
+            groups: &bands.outputs,
+        },
         track_number,
-        bands.input_channels,
         state,
         id,
         actions,

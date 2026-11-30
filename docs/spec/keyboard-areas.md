@@ -11,6 +11,7 @@ covers:
   - crates/ui/src/kit/menu.rs
   - crates/ui/src/app/export_dialog.rs
   - crates/ui/tests/mixer_strip.rs
+  - crates/ui/src/session/mixer_io.rs
 ---
 
 # Keyboard areas
@@ -63,7 +64,7 @@ Besides menus, dialogs and text fields, the arrows, Enter and Escape act in one 
 | --- | --- | --- | --- |
 | Browser | as above | as above | as above |
 | Launcher slots | move the selected slot, which scrolls into view | launch it | (the shortcuts' own) |
-| Mixer | Left / Right choose the track (its strip lights) | show the track's devices | back to the slots |
+| Mixer | Left / Right choose the track (its strip lights); with the I/O section shown, Down / Up walk its fields | open the lit field's list (the monitoring: next value); on the strip itself, show the track's devices | back to the slots |
 | Devices | Left / Right choose the device on the track | open its plug-in editor | back to the slots |
 
 The keys move between areas two ways:
@@ -72,9 +73,9 @@ The keys move between areas two ways:
   **Shift+F6** (`view.previousArea`) goes the other way. Both are keymap actions and can be
   rebound. In the Arrangement only the browser and the view itself take part.
 - **An arrow at an area's edge** goes to the area beside it, as they lie on the screen: Left at
-  the slots' left edge goes to the browser, Down past the last scene to the mixer, Down from the
-  mixer to the devices; Up goes back, and Right on a browser row that opens nothing goes to the
-  slots.
+  the slots' left edge goes to the browser, Down past the last scene to the mixer, Down from
+  the mixer (past the I/O fields, when they show) to the devices; Up goes back, and Right on a
+  browser row that opens nothing goes to the slots.
 
 Entering an area picks something in it when nothing is: the first row, the first slot of the
 selected track, the selected track's strip, its first device. A press of the pointer gives the
@@ -85,6 +86,5 @@ reaches them in fewer presses.
 
 ## Not yet (TODO)
 
-- The mixer's controls (volume, pan, sends, the I/O choosers) from the keys: Enter in the mixer
-  shows the devices; the strip's choosers take a tap or a click, and then the menu keys.
+- The mixer's other controls (volume, pan, sends) from the keys.
 - The device panel's parameters from the keys.

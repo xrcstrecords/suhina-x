@@ -40,6 +40,25 @@ pub(crate) fn next_place(from: Place, back: bool, shown: impl Fn(Place) -> bool)
     from
 }
 
+/// Where Up or Down goes from `at` among a strip's `fields` I/O fields (`None` is the strip
+/// itself): to another field, back to the strip, or out of the mixer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum IoStep {
+    Field(Option<usize>),
+    Leave,
+}
+
+pub(crate) fn io_step(at: Option<usize>, down: bool, fields: usize) -> IoStep {
+    match (at, down) {
+        (None, true) if fields > 0 => IoStep::Field(Some(0)),
+        (None, _) => IoStep::Leave,
+        (Some(i), true) if i + 1 < fields => IoStep::Field(Some(i + 1)),
+        (Some(_), true) => IoStep::Leave,
+        (Some(0), false) => IoStep::Field(None),
+        (Some(i), false) => IoStep::Field(Some(i - 1)),
+    }
+}
+
 /// The item `step` (−1 or +1) from `current` among `count`, or `None` past either end.
 pub(crate) fn step_index(current: Option<usize>, step: isize, count: usize) -> Option<usize> {
     if count == 0 {
@@ -90,6 +109,7 @@ impl App {
             }
             Place::Launcher => {
                 self.key_area = KeyArea::Launcher;
+                self.view.io_focus = None;
                 if self.shown == View::Session && self.view.selected_slot.is_none() {
                     let first = self.mixer_tracks().first().copied();
                     let track = self.view.selected.filter(|t| *t != TrackId::MAIN).or(first);
@@ -109,6 +129,7 @@ impl App {
             }
             Place::Devices => {
                 self.key_area = KeyArea::Devices;
+                self.view.io_focus = None;
                 if let Some(track) = self.view.selected {
                     self.view.open_devices = Some(track);
                     if self.selected_device.as_ref().is_none_or(|(t, _)| *t != track)
@@ -148,13 +169,27 @@ impl App {
                     self.view.reveal = Some(*track);
                 }
             }
-            (KeyArea::Mixer, "selection.up") => {
-                self.view.selected_slot = None;
-                self.enter_place(Place::Launcher);
+            (KeyArea::Mixer, "selection.up" | "selection.down") => {
+                // Through the strip's I/O fields while they show, then out of the mixer.
+                let down = action == "selection.down";
+                let fields = if self.view.show_io { crate::session::mixer_io::FIELDS } else { 0 };
+                match io_step(self.view.io_focus, down, fields) {
+                    IoStep::Field(at) => self.view.io_focus = at,
+                    IoStep::Leave => {
+                        self.view.io_focus = None;
+                        if down {
+                            self.enter_place(Place::Devices);
+                        } else {
+                            self.view.selected_slot = None;
+                            self.enter_place(Place::Launcher);
+                        }
+                    }
+                }
             }
-            (KeyArea::Mixer, "selection.down") => self.enter_place(Place::Devices),
             (KeyArea::Mixer, "selection.launch") => {
-                if let Some(track) = self.view.selected {
+                if self.view.io_focus.is_some() {
+                    self.view.io_open = true;
+                } else if let Some(track) = self.view.selected {
                     self.view.open_devices = Some(track);
                 }
             }
@@ -210,6 +245,7 @@ impl App {
     pub(super) fn pointer_takes_keys(&mut self, ui: &Ui) {
         if ui.input(|i| i.pointer.any_pressed()) {
             self.key_area = KeyArea::Launcher;
+            self.view.io_focus = None;
         }
     }
 }
@@ -276,6 +312,16 @@ mod tests {
         app.do_action("view.nextArea", &mut actions);
         assert_eq!(app.key_area, KeyArea::Launcher);
         assert!(actions.is_empty(), "moving between areas runs no command: {actions:?}");
+    }
+
+    #[test]
+    fn up_and_down_walk_the_io_fields_between_the_strip_and_the_areas_beside() {
+        assert_eq!(io_step(None, true, 5), IoStep::Field(Some(0)));
+        assert_eq!(io_step(Some(4), true, 5), IoStep::Leave);
+        assert_eq!(io_step(Some(0), false, 5), IoStep::Field(None));
+        assert_eq!(io_step(None, false, 5), IoStep::Leave);
+        // The section hidden: Up and Down leave the mixer at once.
+        assert_eq!(io_step(None, true, 0), IoStep::Leave);
     }
 
     #[test]
