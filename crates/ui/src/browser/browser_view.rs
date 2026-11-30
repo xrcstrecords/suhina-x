@@ -561,43 +561,88 @@ fn search_field(ui: &mut Ui, rect: Rect, state: &mut BrowserState, key: &str, ou
     );
 }
 
-/// Moves the selection `step` rows (from the search field's arrow keys).
-/// The arrow keys while a row of the list was pressed last: up and down move the selection (and
-/// its preview), right opens a folder or goes into an open one, left closes one or goes up to
-/// the folder it is in. Taken before the window's shortcuts see them.
+/// The keys while a row of the list was pressed last (or F6 gave the list the keys): up and
+/// down move the selection (and its preview), right opens a folder or goes into an open one,
+/// left closes one or goes up to the folder it is in. Enter does what a double-click on the row
+/// does: a project opens, a sample, preset, device or plug-in goes to the selected track, a
+/// folder opens or closes. Escape goes up to the folder the row is in, and at the top gives the
+/// keys back to the window. Right on a row that opens nothing gives them back too, as the
+/// Launcher lies right of the browser (`docs/spec/keyboard-areas.md`). Taken before the
+/// window's shortcuts see them.
 pub fn list_keys(ui: &Ui, state: &mut BrowserState) {
     if !state.list_focused || state.search_focused {
         return;
     }
-    let (down, up, left, right) = ui.input_mut(|i| {
+    let (down, up, left, right, enter, escape) = ui.input_mut(|i| {
         (
             i.consume_key(Modifiers::NONE, Key::ArrowDown),
             i.consume_key(Modifiers::NONE, Key::ArrowUp),
             i.consume_key(Modifiers::NONE, Key::ArrowLeft),
             i.consume_key(Modifiers::NONE, Key::ArrowRight),
+            i.consume_key(Modifiers::NONE, Key::Enter),
+            // Escape during a drag from the list is the drag's: it cancels it.
+            state.drag.is_none() && i.consume_key(Modifiers::NONE, Key::Escape),
         )
     });
+    list_key(state, ListKey { down, up, left, right, enter, escape });
+}
+
+/// The keys [`list_keys`] took this frame.
+#[derive(Debug, Default, Clone, Copy)]
+pub(crate) struct ListKey {
+    pub down: bool,
+    pub up: bool,
+    pub left: bool,
+    pub right: bool,
+    pub enter: bool,
+    pub escape: bool,
+}
+
+/// What [`list_keys`] does with the keys, apart from reading them.
+pub(crate) fn list_key(state: &mut BrowserState, key: ListKey) {
+    let ListKey { down, up, left, right, enter, escape } = key;
     if down || up {
         move_selection(state, if down { 1 } else { -1 });
     }
-    if !(left || right) {
+    if enter && !state.selected.is_empty() {
+        state.activate = true;
+    }
+    if !(left || right || escape) {
         return;
     }
     let rows = state.rows();
-    let Some(current) = state.selected.last().and_then(|s| rows.iter().position(|r| r.item.key == s.key)) else {
+    let current = state.selected.last().and_then(|s| rows.iter().position(|r| r.item.key == s.key));
+    let Some(row) = current.and_then(|c| rows.get(c)) else {
+        if escape {
+            state.list_focused = false;
+            state.stop_preview = true;
+        }
         return;
     };
-    let Some(row) = rows.get(current) else { return };
+    let current = current.unwrap_or(0);
     let (opens, open, depth, node) = (row.opens, row.open, row.depth, row.node().to_string());
+    let parent = rows.get(..current).and_then(|r| r.iter().rposition(|r| r.depth < depth));
     if right && opens && !open {
         state.toggle(&node);
     } else if right && open {
         move_selection(state, 1);
+    } else if right {
+        state.list_focused = false;
     } else if left && open {
         state.toggle(&node);
-    } else if left && let Some(parent) = rows.get(..current).and_then(|r| r.iter().rposition(|r| r.depth < depth)) {
+    } else if (left || escape)
+        && let Some(parent) = parent
+    {
         move_selection(state, parent as isize - current as isize);
+    } else if escape {
+        state.list_focused = false;
+        state.stop_preview = true;
     }
+}
+
+/// Moves the selection `step` rows, selecting the first row when none is.
+pub(crate) fn step_selection(state: &mut BrowserState, step: isize) {
+    move_selection(state, step);
 }
 
 fn move_selection(state: &mut BrowserState, step: isize) {
@@ -1279,6 +1324,11 @@ fn results_view(
             state.toggle(row.node());
         }
     }
+    // Enter in the focused list: the selected row, as if double-clicked on its name.
+    let keyed = std::mem::take(&mut state.activate);
+    if keyed && double.is_none() {
+        double = state.selected.last().and_then(|s| rows.iter().position(|r| r.item.key == s.key));
+    }
     if let Some(index) = double
         && let Some(row) = rows.get(index)
     {
@@ -1287,10 +1337,14 @@ fn results_view(
         // first one toggled already, so the double would open and close it again (#293); and
         // not on a heading or a folder, whose single clicks toggle above, so a double-click
         // leaves it open. A device that opens on its presets is added, as any device is.
-        let on_chevron = row.opens
+        let on_chevron = !keyed
+            && row.opens
             && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| p.x < chevron_zone(area.left(), row.depth));
         if on_chevron && row.item.kind != ItemKind::Preset {
             // Its first click toggled it, and adding it as well would be a second action.
+        } else if keyed && row.opens && matches!(row.item.kind, ItemKind::Heading | ItemKind::Folder) {
+            // Enter on a heading or a folder of the tree opens or closes it, as a click does.
+            state.toggle(row.node());
         } else if row.opens && !on_chevron && row.item.kind == ItemKind::Preset {
             state.toggle(row.node());
         } else if row.item.kind == ItemKind::Project {

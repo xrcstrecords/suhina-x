@@ -501,6 +501,12 @@ fn draw_export(
         buttons.push(dialog::Action::new("Export", "Export the mix to the file"));
     }
     let clicked = dialog::actions(ui, &painter, panel, &buttons).and_then(|index| buttons.get(index)).map(|b| b.text);
+    // Enter anywhere in the dialog is its default button, Export, unless a list is open (its
+    // Enter picks an entry) or a field has the keys (its own Enter counted above).
+    let entered = entered
+        || (!egui::Popup::is_any_open(ui.ctx())
+            && !ui.ctx().text_edit_focused()
+            && ui.input(|i| i.key_pressed(Key::Enter)));
     let chosen = if state.busy { None } else { state.job().filter(|_| clicked == Some("Export") || entered) };
     if cancels && (clicked == Some("Cancel") || ui.input(|i| i.key_pressed(Key::Escape))) {
         return Some(ExportChoice::Cancel);

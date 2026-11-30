@@ -94,6 +94,9 @@ pub struct SessionViewState {
     /// A track to scroll into view on the next frame: one just added or selected from the
     /// keyboard (#918).
     pub reveal: Option<TrackId>,
+    /// A scene to scroll into view on the next frame: the row of a slot selected from the
+    /// keyboard.
+    pub reveal_scene: Option<usize>,
     /// A column header being dragged to move its track, and where it was let go.
     track_drag: Option<nesting::TrackDrag>,
     track_drop: Option<(nesting::TrackDrag, f32)>,
@@ -181,6 +184,19 @@ impl SessionViewState {
             self.selected_tracks.clone()
         };
         tracks.into_iter().filter(|t| *t != TrackId::MAIN).collect()
+    }
+}
+
+/// The scroll that shows the span `len` long from `start`, from `scroll` in a view `view` long:
+/// unchanged while the span shows, else just far enough to show it whole (its start, if it is
+/// longer than the view).
+pub(crate) fn reveal_span(start: f32, len: f32, scroll: f32, view: f32) -> f32 {
+    if start < scroll || len > view {
+        start
+    } else if start + len > scroll + view {
+        start + len - view
+    } else {
+        scroll
     }
 }
 
@@ -363,6 +379,10 @@ pub fn show(
             }
             left += width;
         }
+    }
+    if let Some(scene) = state.reveal_scene.take() {
+        let top = rows_top + scene as f32 * slot_pitch();
+        state.scroll.y = reveal_span(top, slot_height(), state.scroll.y, body.height());
     }
     // Past the last track, room for the buttons that add one, so they keep their width (and
     // their text) however many tracks there are.

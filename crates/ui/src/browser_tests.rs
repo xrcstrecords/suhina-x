@@ -169,3 +169,31 @@ fn the_same_item_listed_twice_has_two_row_ids() {
     assert_ne!(row_id("C:/Samples/2 - Kick.wav", 3), row_id("C:/Samples/2 - Kick.wav", 9));
     assert_eq!(row_id("C:/Samples/2 - Kick.wav", 3), row_id("C:/Samples/2 - Kick.wav", 3));
 }
+
+#[test]
+fn enter_adds_the_selected_row_and_escape_at_the_top_gives_the_keys_back() {
+    use crate::browser::browser_view::{ListKey, list_key, step_selection};
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let folder = std::env::temp_dir().join(format!("suhina-browser-keys-{}-{nanos}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    for name in ["kick.wav", "snare.wav"] {
+        std::fs::write(folder.join(name), b"x").unwrap();
+    }
+    let mut projects = Projects::new();
+    projects.file_library_mut().add_folder(&folder).unwrap();
+    let mut state = BrowserState { search: ".wav".into(), list_focused: true, ..BrowserState::default() };
+    state.refresh_rows(&mut projects).unwrap();
+    step_selection(&mut state, 1);
+    assert!(!state.selected.is_empty());
+    list_key(&mut state, ListKey { enter: true, ..ListKey::default() });
+    assert!(state.activate, "Enter asks the list to add the selected row when it is drawn");
+    // Escape goes up the tree a folder at a time, then leaves the list.
+    for _ in 0..10 {
+        if !state.list_focused {
+            break;
+        }
+        list_key(&mut state, ListKey { escape: true, ..ListKey::default() });
+    }
+    assert!(!state.list_focused);
+    std::fs::remove_dir_all(&folder).ok();
+}

@@ -75,6 +75,8 @@ impl App {
                 // action then does nothing, so the file and what happens on a key press agree.
             }
             "view.browser" => self.toggle_browser(),
+            "view.nextArea" => self.cycle_key_area(false),
+            "view.previousArea" => self.cycle_key_area(true),
             "view.sampleMap" => {
                 if self.close_settings() {
                     self.toggle_large_map();
@@ -932,6 +934,9 @@ impl App {
                 let beat = if beat.is_finite() { (beat.max(0.0) * 1000.0).round() / 1000.0 } else { 0.0 };
                 actions.push(Action::new("marker.add", json!({ "beat": beat })));
             }
+            // The mixer's and the device panel's arrows and Enter, while they have the keys.
+            "selection.launch" | "selection.up" | "selection.down" | "selection.left" | "selection.right"
+                if self.area_key(action, actions) => {}
             "selection.launch" => {
                 if let (View::Session, Some((track, scene))) = (self.shown, self.view.selected_slot) {
                     actions.push(Action::new("clip.launch", json!({ "track": track.0, "scene": scene })));
@@ -951,7 +956,13 @@ impl App {
                 }
             }
             "selection.up" | "selection.down" | "selection.left" | "selection.right" => {
-                let (View::Session, Some(from)) = (self.shown, self.view.selected_slot) else { return };
+                let (View::Session, Some(from)) = (self.shown, self.view.selected_slot) else {
+                    // Nothing selected yet: the first press selects a slot to move from.
+                    if self.shown == View::Session {
+                        self.enter_place(key_areas::Place::Launcher);
+                    }
+                    return;
+                };
                 let step = match action {
                     "selection.up" => Step::Up,
                     "selection.down" => Step::Down,
@@ -959,8 +970,13 @@ impl App {
                     _ => Step::Right,
                 };
                 let grid = self.session().map(|s| TrackGrid::build(s.project(), None));
-                if let Some((track, scene)) = grid.and_then(|g| session_view::step_slot(&g, from, step)) {
-                    self.view.select_slot(track, scene);
+                match grid.and_then(|g| session_view::step_slot(&g, from, step)) {
+                    Some((track, scene)) => {
+                        self.view.select_slot(track, scene);
+                        self.view.reveal = Some(track);
+                        self.view.reveal_scene = Some(scene);
+                    }
+                    None => self.launcher_edge(step),
                 }
             }
             "project.next" | "project.previous" if self.projects.len() < 2 => {}

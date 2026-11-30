@@ -55,3 +55,14 @@ fn the_mixer_grows_no_higher_than_leaves_the_slot_rows_and_their_insets() {
     let body = view - header_height() - 1.0 - padded - 1.0;
     assert_eq!(body, (scenes as f32 + 1.0) * slot_pitch() + 14.0, "the body holds every row and the insets");
 }
+
+#[test]
+fn a_slot_chosen_from_the_keys_scrolls_into_view() {
+    use super::reveal_span;
+    // Shown already: the view stays.
+    assert_eq!(reveal_span(40.0, 20.0, 0.0, 100.0), 0.0);
+    // Below the view: scrolled just far enough.
+    assert_eq!(reveal_span(120.0, 20.0, 0.0, 100.0), 40.0);
+    // Above it: scrolled up to its start.
+    assert_eq!(reveal_span(10.0, 20.0, 50.0, 100.0), 10.0);
+}

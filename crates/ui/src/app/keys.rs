@@ -25,7 +25,8 @@ impl App {
             && !dialog
             && !(self.settings_open && !self.page.window)
             && !ui.ctx().text_edit_focused()
-            && !self.color_window_owns_keyboard(ui.ctx());
+            && !self.color_window_owns_keyboard(ui.ctx())
+            && !egui::Popup::is_any_open(ui.ctx());
         let lost = ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::WindowFocused(false))));
         let Some(project) = self.projects.active().and_then(|id| self.projects.get(id)).map(Session::project) else {
             return;
@@ -127,6 +128,12 @@ impl App {
         {
             return;
         }
+        // An open menu holds the arrows, Enter and Escape: egui moves through its entries
+        // (`keys_for_shortcuts` leaves it its focus), and no shortcut acts behind it.
+        if egui::Popup::is_any_open(ui.ctx()) {
+            return;
+        }
+        self.pointer_takes_keys(ui);
         // With the computer keyboard on, its keys play notes and run no shortcut (#944).
         self.typing_keys(ui);
         // A row of the browser pressed last: the arrows move through its list.
@@ -140,6 +147,10 @@ impl App {
             if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
                 self.piano_roll.close_menu(ui.ctx());
             }
+            return;
+        }
+        // Escape in the mixer or the device panel gives the keys back to the slots.
+        if self.area_escape(ui) {
             return;
         }
         // Escape twice in a row (the focus mode, › Pulled to the top), seen before the piano
@@ -173,7 +184,12 @@ impl App {
 /// A control a screen reader focuses keeps it for the frame it asked in, so that the frame can
 /// scroll it into view (egui 0.37 hands that focus over before the frame, not as the control is
 /// drawn).
+/// An open menu is the exception: egui's keys move through its entries, Enter picks one and
+/// Escape closes it (`docs/spec/keyboard-areas.md`).
 pub(super) fn keys_for_shortcuts(ctx: &egui::Context) {
+    if egui::Popup::is_any_open(ctx) {
+        return;
+    }
     let focused = ctx.memory(|m| m.focused());
     let typing = focused.is_some_and(|id| egui::text_edit::TextEditState::load(ctx, id).is_some());
     let asked =

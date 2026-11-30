@@ -59,8 +59,14 @@ impl App {
             Entry::Separator,
             // EITR fork (F49): in the EITR startup-menu slot, quitting returns to that menu (the slot's
             // launcher runs eitr-select switch menu when Suhina ends); SUHINA_QUIT_LABEL names it so.
-            Item::new("menu.quit", std::env::var("SUHINA_QUIT_LABEL").ok().filter(|l| !l.trim().is_empty()).unwrap_or_else(|| "Quit".into()))
-                .into(),
+            Item::new(
+                "menu.quit",
+                std::env::var("SUHINA_QUIT_LABEL")
+                    .ok()
+                    .filter(|l| !l.trim().is_empty())
+                    .unwrap_or_else(|| "Quit".into()),
+            )
+            .into(),
         ];
         let edit = vec![
             item("edit.undo", "Undo").enabled(can_undo).into(),
