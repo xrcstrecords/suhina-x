@@ -120,6 +120,14 @@ The wheel scrolls the view (Shift and the wheel, or a sideways swipe, along the 
 Holding the middle mouse button over the slots, the headers or the mixer moves the view with
 the pointer both ways, as in the Arrangement, with a grabbing cursor; nothing under it is
 clicked, launched or selected (#920).
+**One finger (or the left button)** dragged from where nothing takes a drag (an empty slot,
+the space right of the tracks, the scene column, a mixer strip's background) moves the view the
+same way: both ways over the slots, sideways over the mixer; let go, it glides on and slows to a
+stop. A drag on a clip still moves the clip, on a header still moves the track, on a control
+still sets it; a tap still selects or launches. While the tracks do not all fit, a **scroll
+bar** runs along the bottom of the slots (12 points, about 23 pixels on the EITR-X panel): its
+thumb shows the part in view, and dragging it or tapping the bar moves the view sideways.
+Swiping never switches the view; a slot chosen from the keys scrolls into view.
 
 ### Track header
 
@@ -328,7 +336,8 @@ when controllers are built; keys keep working as below.
   runs nothing.
 - **The I/O button** (*I/O*, at the right end of Main's strip top, lit while on) shows or hides
   an I/O section on every strip, under its name, as other DAWs' mixers do. It shows from mixer
-  height 300 (`IO_AT`, the section and a fader of some length under it) and takes the audio
+  height 220 (`IO_AT`: the section and a short fader under it; the EITR-X panel at its zoom has
+  about 268) and takes the audio
   block's place while it shows. It is window state, off when the window opens. Every chooser in
   it is a drop-down whose list opens under the field; a tap opens it, and the menu keys work in
   it ([keyboard areas](keyboard-areas.md)). Captions in capitals, top to bottom:

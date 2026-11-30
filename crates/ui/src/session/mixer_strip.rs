@@ -97,7 +97,7 @@ pub const OUTPUT_AT: f32 = 192.0;
 pub const DEVICES_AT: f32 = 260.0;
 /// The height the I/O section appears at (while it is shown): the section, and a fader of some
 /// length under it.
-pub const IO_AT: f32 = 300.0;
+pub const IO_AT: f32 = 220.0;
 /// The gap under the I/O section.
 const UNDER_IO: f32 = 4.0;
 /// The A/B/off button beside a track's pan, in points.
