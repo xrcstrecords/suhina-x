@@ -130,7 +130,7 @@ pub struct Action {
 }
 
 /// Actions the window does itself or on the selection, with their labels.
-const WINDOW_ACTIONS: [(&str, &str, &str); 107] = [
+const WINDOW_ACTIONS: [(&str, &str, &str); 109] = [
     ("selection.color", "Open the selected tracks' color window", "Tracks"),
     ("file.new", "New project or open one", "File"),
     ("file.open", "Open a project", "File"),
@@ -149,6 +149,8 @@ const WINDOW_ACTIONS: [(&str, &str, &str); 107] = [
     ("view.editor", "Hide the clip editor, or show it again", "View"),
     ("view.mappingMode", "Map keys to clip slots, scenes and stop buttons, or stop mapping", "View"),
     ("view.browser", "Show or hide the browser", "View"),
+    ("view.nextArea", "Give the arrow keys to the next area: browser, slots, mixer, devices", "View"),
+    ("view.previousArea", "Give the arrow keys to the area before", "View"),
     ("browser.search", "Search in the browser", "View"),
     ("view.quickAdd", "Search devices, plug-ins and samples and add one (quick add)", "View"),
     ("view.sampleMap", "Show or hide the sample map in the main area", "View"),
@@ -569,7 +571,7 @@ const PRESET_KEY: &str = "preset";
 /// The duplicate key of Draw-first, and the browser's key otherwise.
 const CTRL_B: Shortcut = Shortcut::new(Modifiers::COMMAND, Key::B);
 
-const DEFAULTS: [(&str, &[&str]); 107] = [
+const DEFAULTS: [(&str, &[&str]); 109] = [
     ("selection.color", &["F2"]),
     ("file.new", &["Ctrl+N"]),
     ("track.addAudio", &["Ctrl+T"]),
@@ -588,6 +590,8 @@ const DEFAULTS: [(&str, &[&str]); 107] = [
     ("view.editor", &["Ctrl+Shift+E"]),
     ("view.mappingMode", &["Ctrl+M"]),
     ("view.browser", &["Ctrl+B"]),
+    ("view.nextArea", &["F6"]),
+    ("view.previousArea", &["Shift+F6"]),
     ("browser.search", &["Ctrl+F"]),
     ("view.quickAdd", &["Ctrl+P"]),
     ("view.sampleMap", &["Ctrl+Alt+Shift+M"]),

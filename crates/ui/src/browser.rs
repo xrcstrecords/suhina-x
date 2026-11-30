@@ -406,6 +406,9 @@ pub struct BrowserState {
     /// A row of the list was pressed last, not anything outside the browser: the arrow keys move
     /// through the list.
     pub list_focused: bool,
+    /// Enter was pressed in the focused list: the selected row opens or is added, as a
+    /// double-click on it does, when the list is drawn next.
+    pub activate: bool,
     /// Escape in the search field asked for the preview to stop.
     pub stop_preview: bool,
     /// The sidebar's field for a folder to add, while it shows.
@@ -521,6 +524,7 @@ impl Default for BrowserState {
             select_search: false,
             search_focused: false,
             list_focused: false,
+            activate: false,
             stop_preview: false,
             new_folder: None,
             drop_tag: None,

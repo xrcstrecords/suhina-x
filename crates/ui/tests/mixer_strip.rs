@@ -983,3 +983,40 @@ fn ctrl_d_duplicates_a_device_picked_in_a_strips_list() {
         assert_eq!(devices(&harness).map(|d| d.len()), Some(2), "{preset:?}: one undo step");
     }
 }
+
+/// A menu opened with the pointer is worked from the keys too:
+/// Down moves the highlight to its first entry and on, Enter picks, Escape closes it
+/// (`docs/spec/keyboard-areas.md` › Menus).
+#[test]
+fn a_dropdown_is_worked_from_the_keys() {
+    let mut harness = window_at(OUTPUT_AT);
+    harness
+        .state_mut()
+        .projects_mut()
+        .execute("track.group", &serde_json::json!({ "tracks": ["Keys"], "name": "Synths" }))
+        .unwrap();
+    harness.run();
+    let output_name = |h: &Harness<'static, App>| {
+        let p = h.state().session().unwrap().project();
+        let drums = p.tracks.iter().find(|t| t.name == "Drums").and_then(|t| t.channel);
+        let to = p.channels.iter().find(|c| Some(c.id) == drums).and_then(|c| c.output);
+        p.tracks.iter().find(|t| t.channel.is_some() && t.channel == to).map(|t| t.name.clone())
+    };
+    // Escape closes the menu and changes nothing.
+    harness.get_by_label("Drums strip output: Main").click();
+    harness.run();
+    assert!(harness.query_by_label("Main").is_some());
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(harness.query_by_label("Main").is_none(), "Escape closed the menu");
+    // Down, Down, Enter: Main, then Synths, picked.
+    harness.get_by_label("Drums strip output: Main").click();
+    harness.run();
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(output_name(&harness).as_deref(), Some("Synths"));
+}

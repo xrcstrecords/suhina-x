@@ -90,3 +90,14 @@ fn ctrl_and_shift_clicks_select_several_slots() {
     state.clear_slots();
     assert!(state.picked_slots().is_empty());
 }
+
+#[test]
+fn a_slot_chosen_from_the_keys_scrolls_into_view() {
+    use super::reveal_span;
+    // Shown already: the view stays.
+    assert_eq!(reveal_span(40.0, 20.0, 0.0, 100.0), 0.0);
+    // Below the view: scrolled just far enough.
+    assert_eq!(reveal_span(120.0, 20.0, 0.0, 100.0), 40.0);
+    // Above it: scrolled up to its start.
+    assert_eq!(reveal_span(10.0, 20.0, 50.0, 100.0), 10.0);
+}

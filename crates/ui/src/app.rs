@@ -22,6 +22,7 @@ pub mod export_dialog;
 mod exports;
 pub mod folder_drop_dialog;
 mod group_removal_dialog;
+mod key_areas;
 mod keys;
 pub mod loading_dialog;
 mod menu_bar;
@@ -552,6 +553,10 @@ pub struct App {
     /// A device panel was the last thing clicked (a click in the view clears it): Delete and the
     /// mute key act on the selected device then, even while a clip is selected too.
     device_focus: bool,
+    /// The area the arrows, Enter and Escape act in (`docs/spec/keyboard-areas.md`): the
+    /// Launcher's slots, its mixer or the device panel; the browser has the keys while its
+    /// `list_focused` is set.
+    key_area: key_areas::KeyArea,
     /// The devices picked together (Ctrl or Shift clicks), on the selected device's track; the
     /// strips' lists and the chain light them, and Delete, copy and paste act on them.
     device_picks: Vec<(TrackId, detail_view::DeviceAt)>,
@@ -889,6 +894,7 @@ impl App {
             clip_opened: false,
             selected_device: None,
             device_focus: false,
+            key_area: key_areas::KeyArea::Launcher,
             device_picks: Vec::new(),
             after_removal: None,
             queued: Vec::new(),

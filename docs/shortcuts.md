@@ -24,7 +24,11 @@ change. An action is one of:
 
 Keys go to the actions, not to moving between buttons: Tab and the arrow keys never move the
 keyboard focus from widget to widget (a button holding it would also make every shortcut wait).
-Only a text field keeps the keys while it is being typed in.
+Only a text field keeps the keys while it is being typed in, and an open menu while it is open:
+the arrows move through its entries, Right and Left open and close a submenu, Enter picks and
+Escape closes one level. The arrows, Enter and Escape act in one area at a time (the browser,
+the Launcher's slots, its mixer, the device panel); F6 and Shift+F6 go round them, and an arrow
+at an area's edge goes to the one beside it ([spec](spec/keyboard-areas.md)).
 
 ## Changing keys
 
@@ -120,6 +124,7 @@ Arrangement or the Launcher (the clip and slot keys below, the Arrangement's too
 | Play notes from the computer keyboard, or stop (`view.computerKeyboard`; the control bar's Keys button): A W S E D F T G Y H U J K and O L P ; play the armed tracks, Z and X move the octave, C and V the velocity, and while it is on those keys run no shortcut ([recording](spec/recording.md)) | Ctrl+K |
 | Map keys to clip slots, scenes and stop buttons, or stop mapping (`view.mappingMode`; [Launcher view](spec/ui-session-view.md#launch-keys)). A key mapped to a slot wins over its shortcut while the Launcher view is shown | Ctrl+M |
 | Show or hide the browser (`view.browser`) | Ctrl+B |
+| Give the arrows, Enter and Escape to the next area, or the one before: browser, slots, mixer, devices (`view.nextArea`, `view.previousArea`; [spec](spec/keyboard-areas.md)) | F6; Shift+F6 |
 | Show or hide the sample map in the main area (`view.sampleMap`; Escape on the map closes it too) | Ctrl+Alt+Shift+M |
 | Insert an empty MIDI clip over the time selection (`clip.insertMidi`) | Ctrl+Shift+M |
 | Show or hide every track's automation lanes (`view.automation`) | A |

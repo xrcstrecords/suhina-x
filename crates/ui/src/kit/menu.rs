@@ -201,7 +201,10 @@ impl<'a> Entry<'a> {
                     .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
                 sub = sub.config(config);
             }
-            sub.show(ui, &response, content);
+            sub.show(ui, &response, |ui| {
+                content(ui);
+                escape_one_level(ui);
+            });
         }
         response
     }
@@ -217,6 +220,16 @@ impl<'a> Entry<'a> {
         // A compact row is as tall as the menu's rows are set (lower than a full row).
         let height = if self.small { ui.spacing().interact_size.y.max(1.0) } else { theme::ROW };
         Face { small: self.small, height, trailing: self.trailing, enabled: self.enabled }
+    }
+}
+
+/// Escape in the deepest open submenu closes that submenu alone and puts the keys back on the
+/// entry that opened it, as Left does; egui would close the whole menu. Called inside the
+/// submenu, after its entries.
+fn escape_one_level(ui: &Ui) {
+    let deepest = egui::containers::menu::MenuState::from_ui(ui, |state, _| state.open_item.is_none());
+    if deepest && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        ui.memory_mut(|m| m.move_focus(egui::FocusDirection::Left));
     }
 }
 
