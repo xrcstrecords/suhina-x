@@ -600,6 +600,7 @@ fn one_device_started_for_a_render_sounds_as_the_plug_in_alone() {
         plugin: "test:vst3".into(),
         channels: 2,
         max_frames: suhina_plugins::offline::BLOCK_FRAMES,
+        block_frames: suhina_plugins::offline::BLOCK_FRAMES,
         sample_rate: f64::from(SR),
         timeout: PATIENT,
         group: None,

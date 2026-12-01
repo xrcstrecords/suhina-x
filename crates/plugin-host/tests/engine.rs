@@ -40,6 +40,7 @@ fn catalog() -> Catalog {
         ("crash-after:40", vec!["audio-effect"]),
         ("hang-after:40", vec!["audio-effect"]),
         ("delay-after:60:480", vec!["audio-effect"]),
+        ("vst3-block", vec!["audio-effect"]),
     ] {
         let path = PathBuf::from(format!("test:{name}"));
         let info = PluginInfo {
@@ -235,6 +236,7 @@ fn start(spec: &str) -> (Plugin, Hosted) {
         plugin: spec.into(),
         channels: 2,
         max_frames: suhina_engine::MAX_BLOCK_FRAMES as u32,
+        block_frames: suhina_engine::MAX_BLOCK_FRAMES as u32,
         sample_rate: f64::from(SR),
         timeout: PATIENT,
         group: None,
@@ -999,4 +1001,28 @@ fn plug_in_chains_render_the_same_on_several_threads_as_on_one() {
     assert_eq!(alone.len(), parallel.len());
     let differ = alone.iter().zip(&parallel).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
     assert_eq!(differ, 0, "4 threads render {differ} samples other than one");
+}
+
+/// The session starts a plug-in prepared for the engine's block (32 frames, as on a small
+/// box), not the engine's largest: a plug-in whose latency follows the block it is set up for
+/// (`test:vst3-block`, the block and 255 frames) then delays the mix by 287 frames, not 1279.
+/// The engine's longer blocks reach it in pieces of 32.
+#[test]
+fn a_session_prepares_its_plug_ins_for_the_engines_block() {
+    let mut p = project(256.0, false, vec![plugin_device("vst3-block")]);
+    p.assign_ids().unwrap();
+    let mut renderer = Renderer::stopped(&p, &AudioPool::new(), SR, suhina_session::devices()).unwrap();
+    renderer.set_offline(true);
+    renderer.set_plugin_block(32);
+    let controller = renderer.controller();
+    let mut session = Session::new(p);
+    session.attach_player(Player::new(controller, None));
+    session.rack_mut().set_env(env());
+    session.execute("transport.play", &json!({})).unwrap();
+    until(&mut session, &mut renderer, "starting", |s| s["status"] == "running");
+    let status = session.execute("device.plugin", &json!({ "track": 1, "device": 0 })).unwrap();
+    assert_eq!(status["latency"], 32 + 255);
+    session.sync_plugins();
+    play(&mut renderer, 2);
+    assert_eq!(renderer.latency(), 32 + 255, "the mix waits for the plug-in's latency at 32 frames");
 }

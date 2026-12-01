@@ -107,6 +107,23 @@ fn without_a_host_every_block_misses_or_is_busy() {
 }
 
 #[test]
+fn the_host_sees_the_block_the_plug_in_is_prepared_for_while_the_buffers_keep_their_size() {
+    let mut link = Link::create(2, 1024).unwrap_or_else(|e| panic!("{e}"));
+    // Until the engine says otherwise, the plug-in is prepared for the whole buffer.
+    assert_eq!(link.block_frames(), 1024);
+    assert_eq!(link.set_block_frames(32), 32);
+    let served = Served::open(&link.address()).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!((served.block_frames(), served.max_frames()), (32, 1024));
+    // A reconfiguration's new block is seen by a host that has the link open already.
+    assert_eq!(link.set_block_frames(256), 256);
+    assert_eq!(served.block_frames(), 256);
+    // Never more than the buffers hold, never nothing.
+    assert_eq!(link.set_block_frames(5000), 1024);
+    assert_eq!(link.set_block_frames(0), 1);
+    assert_eq!(served.block_frames(), 1);
+}
+
+#[test]
 fn a_host_waiting_for_blocks_gives_up_at_its_timeout() {
     let link = Link::create(2, 64).unwrap_or_else(|e| panic!("{e}"));
     let mut served = Served::open(&link.address()).unwrap_or_else(|e| panic!("{e}"));

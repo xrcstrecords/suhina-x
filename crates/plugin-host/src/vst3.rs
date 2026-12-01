@@ -17,8 +17,9 @@
 //!
 //! A plug-in is named `vst3:<bundle or file>` (the first audio class in it) or
 //! `vst3:<bundle or file>#<class id>`, the class id as 32 hex digits; `test:vst3` is a gain
-//! built into the host for tests ([`crate::test_vst3`]), and `test:vst3-mix` the same gain mixing
-//! its first two channels into the first.
+//! built into the host for tests ([`crate::test_vst3`]), `test:vst3-mix` the same gain mixing
+//! its first two channels into the first, and `test:vst3-block` one whose latency follows the
+//! block it is set up for.
 
 #[cfg(target_os = "macos")]
 mod bundle;
@@ -280,11 +281,11 @@ impl ModuleFile {
         })
     }
 
-    fn test(mix: bool, gate: bool) -> Self {
+    fn test(mix: bool, gate: bool, block: bool) -> Self {
         Self {
             #[cfg(target_os = "macos")]
             _bundle: None,
-            factory: crate::test_vst3::factory(mix, gate),
+            factory: crate::test_vst3::factory(mix, gate, block),
             library: None,
         }
     }
@@ -469,9 +470,9 @@ fn shared_module(key: PathBuf, open: impl FnOnce() -> Result<ModuleFile, String>
 
 /// The module and class a plug-in name points at.
 fn open(spec: &str) -> Result<(Module, Option<TUID>), String> {
-    if spec == "test:vst3" || spec == "test:vst3-mix" || spec == "test:vst3-gate" {
-        let (mix, gate) = (spec == "test:vst3-mix", spec == "test:vst3-gate");
-        return Ok((shared_module(PathBuf::from(spec), || Ok(ModuleFile::test(mix, gate)))?, None));
+    if matches!(spec, "test:vst3" | "test:vst3-mix" | "test:vst3-gate" | "test:vst3-block") {
+        let (mix, gate, block) = (spec == "test:vst3-mix", spec == "test:vst3-gate", spec == "test:vst3-block");
+        return Ok((shared_module(PathBuf::from(spec), || Ok(ModuleFile::test(mix, gate, block)))?, None));
     }
     let file = spec.strip_prefix("vst3:").ok_or_else(|| format!("not a VST3 plug-in: {spec:?}"))?;
     let (path, cid) = match file.rsplit_once('#') {
@@ -692,6 +693,9 @@ pub(crate) struct Vst3Plugin {
     /// sample rate.
     buses: (Vec<usize>, Vec<usize>),
     sample_rate: f64,
+    /// The longest block it is set up for (`maxSamplesPerBlock`): the engine's block, which
+    /// the link says, never the link's whole buffer.
+    block_frames: u32,
     /// Its number in the process, which its audio thread serves as.
     instance: u32,
     /// What its audio thread played since the last trace line; written by that thread, traced
@@ -812,6 +816,7 @@ impl Vst3Plugin {
             restart,
             buses: (Vec::new(), Vec::new()),
             sample_rate,
+            block_frames: served.block_frames(),
             instance,
             connections: None,
             controller,
@@ -851,12 +856,11 @@ impl Vst3Plugin {
         plugin.supports_ara = plugin.ara.is_some() || (may_edit_clips && crate::ara::supported(&plugin.component));
 
         let processor = plugin.component.cast::<IAudioProcessor>().ok_or("the plug-in does not process audio")?;
-        let max_frames = served.max_frames();
         plugin.buses = plugin.set_up_buses(&processor);
         let mut setup = ProcessSetup {
             processMode: ProcessModes_::kRealtime as int32,
             symbolicSampleSize: SymbolicSampleSizes_::kSample32 as int32,
-            maxSamplesPerBlock: max_frames as int32,
+            maxSamplesPerBlock: plugin.block_frames as int32,
             sampleRate: sample_rate,
         };
         // SAFETY: a live processor; the setup struct lives for the call.
@@ -941,16 +945,18 @@ impl Vst3Plugin {
         Ok(self.latency)
     }
 
-    pub(crate) fn reconfigure(&mut self, sample_rate: f64) -> Result<u32, String> {
-        if self.sample_rate == sample_rate {
+    /// Sets the plug-in up again at `sample_rate` for blocks of at most `block_frames` (the
+    /// engine has written it to the link too), when either changed.
+    pub(crate) fn reconfigure(&mut self, sample_rate: f64, block_frames: u32) -> Result<u32, String> {
+        if self.sample_rate == sample_rate && self.block_frames == block_frames {
             return Ok(self.latency);
         }
-        let latency = self.reactivate_at(Some(sample_rate))?;
+        let latency = self.reactivate_at(Some((sample_rate, block_frames)))?;
         self.latency = latency;
         Ok(latency)
     }
 
-    fn reactivate_at(&mut self, sample_rate: Option<f64>) -> Result<u32, String> {
+    fn reactivate_at(&mut self, setup: Option<(f64, u32)>) -> Result<u32, String> {
         self.flush.store(true, Ordering::Release);
         if !self.stop_audio(crate::UNLOAD_WAIT) {
             return Err("its audio thread does not stop".into());
@@ -960,11 +966,12 @@ impl Vst3Plugin {
         let processor = self.component.cast::<IAudioProcessor>().ok_or("the plug-in does not process audio")?;
         // SAFETY: a live component; processing has stopped.
         let _ = unsafe { self.component.setActive(0) };
-        if let Some(sample_rate) = sample_rate {
+        if let Some((sample_rate, block_frames)) = setup {
+            let block_frames = block_frames.clamp(1, served.max_frames().max(1));
             let mut setup = ProcessSetup {
                 processMode: ProcessModes_::kRealtime as int32,
                 symbolicSampleSize: SymbolicSampleSizes_::kSample32 as int32,
-                maxSamplesPerBlock: served.max_frames() as int32,
+                maxSamplesPerBlock: block_frames as int32,
                 sampleRate: sample_rate,
             };
             // SAFETY: the audio thread has joined and the live component is inactive;
@@ -973,6 +980,7 @@ impl Vst3Plugin {
                 return Err("the plug-in refused the new audio configuration".into());
             }
             self.sample_rate = sample_rate;
+            self.block_frames = block_frames;
         }
         // SAFETY: as above, set up as when it loaded.
         if !ok(unsafe { self.component.setActive(1) }) {

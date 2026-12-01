@@ -484,8 +484,10 @@ impl PluginProcessor for Hosted {
     fn smooth_transport_stop(&self) -> bool {
         self.gate.is_some()
     }
-    fn reconfigure(&mut self, sample_rate: u32, timeout: Duration) -> Result<u32, String> {
-        let latency = self.audio.reconfigure(f64::from(sample_rate), timeout).map_err(|e| e.to_string())?;
+    fn reconfigure(&mut self, sample_rate: u32, block_frames: usize, timeout: Duration) -> Result<u32, String> {
+        let block_frames = u32::try_from(block_frames).unwrap_or(u32::MAX);
+        let latency =
+            self.audio.reconfigure(f64::from(sample_rate), block_frames, timeout).map_err(|e| e.to_string())?;
         self.events.clear();
         self.notes.clear();
         self.params.clear();

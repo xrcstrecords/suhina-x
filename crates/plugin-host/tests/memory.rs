@@ -20,6 +20,7 @@ fn launch(group: &str) -> Launch {
         plugin: "test:gain".into(),
         channels: 2,
         max_frames: 64,
+        block_frames: 64,
         sample_rate: 48_000.0,
         timeout: PATIENT,
         group: Some(group.into()),

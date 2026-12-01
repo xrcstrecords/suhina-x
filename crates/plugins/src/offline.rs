@@ -29,7 +29,7 @@ pub struct Rendered {
 }
 
 /// Runs interleaved stereo `input` through the plug-in `launch` names, then `tail_frames` of
-/// silence so effects ring out. `launch.channels` and `launch.max_frames` are set here.
+/// silence so effects ring out. `launch.channels`, `launch.max_frames` and `launch.block_frames` are set here.
 pub fn render(launch: Launch, input: &[f32], tail_frames: usize) -> Result<Rendered, PluginError> {
     render_with_state(launch, None, input, tail_frames)
 }
@@ -56,6 +56,7 @@ pub fn render_with_events(
 ) -> Result<Rendered, PluginError> {
     launch.channels = 2;
     launch.max_frames = BLOCK_FRAMES;
+    launch.block_frames = BLOCK_FRAMES;
     let (mut plugin, mut audio) = Plugin::start(launch)?;
     let mut state_refused = None;
     if let Some(state) = state {

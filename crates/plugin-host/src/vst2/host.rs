@@ -442,7 +442,11 @@ pub(crate) struct Vst2Plugin {
     defaults: std::cell::RefCell<Vec<f32>>,
     version: i32,
     sample_rate: f64,
+    /// Frames the link's buffers hold.
     max_frames: usize,
+    /// The longest block it is told of (`effSetBlockSize`): the engine's block, which the link
+    /// says, never the link's whole buffer.
+    block_frames: usize,
     shared: Arc<Shared>,
     /// The open editor's window, when one is open, and what it is at, on the main thread.
     editor: Option<Vst2Editor>,
@@ -472,6 +476,7 @@ impl Vst2Plugin {
         sample_rate: f64,
     ) -> Result<Self, String> {
         let max_frames = served.max_frames() as usize;
+        let block_frames = served.block_frames() as usize;
         // SAFETY: the effect the entry gave back, read by value once, on this thread. The
         // call fields, flags and counts are copied here and never read from the plug-in's
         // struct again, so no thread races the plug-in over them.
@@ -500,7 +505,7 @@ impl Vst2Plugin {
             size_window: AtomicU64::new(0),
             effect: effect as usize,
             sample_rate: AtomicU64::new(sample_rate.to_bits()),
-            block_size: AtomicUsize::new(max_frames),
+            block_size: AtomicUsize::new(block_frames),
             time: TimeSlot::new(sample_rate),
         });
         // Register before the plug-in is opened: a plug-in may call its host as it opens.
@@ -530,6 +535,7 @@ impl Vst2Plugin {
             version: read.version,
             sample_rate,
             max_frames,
+            block_frames,
             shared,
             reads: crate::param_notes::ParamNotes::fresh_reads(),
             idle: false,
@@ -571,7 +577,7 @@ impl Vst2Plugin {
             (0..plugin.params).map(|i| plugin.parameter(i32::try_from(i).unwrap_or(0)).unwrap_or_default()).collect(),
         );
         plugin.send(EffectOp::SetSampleRate, 0, 0, std::ptr::null_mut(), sample_rate as f32)?;
-        let size = isize::try_from(max_frames).unwrap_or(0);
+        let size = isize::try_from(block_frames).unwrap_or(0);
         plugin.send(EffectOp::SetBlockSize, 0, size, std::ptr::null_mut(), 0.0)?;
         // Its name, for errors and traces; a plug-in that gives none keeps its file's.
         let mut field = vec![0 as std::ffi::c_char; vestige::VestigeMaxNameLen];
@@ -768,8 +774,11 @@ impl Vst2Plugin {
 
     /// Stops the audio thread (which suspends the plug-in), sets the new rate and size, and
     /// starts a new audio thread on the same link; the latency as it stands then.
-    pub(crate) fn reconfigure(&mut self, sample_rate: f64) -> Result<u32, String> {
-        if self.sample_rate == sample_rate {
+    /// `block_frames` is the longest block from now on (the engine has written it to the link
+    /// too).
+    pub(crate) fn reconfigure(&mut self, sample_rate: f64, block_frames: u32) -> Result<u32, String> {
+        let block_frames = (block_frames as usize).clamp(1, self.max_frames.max(1));
+        if self.sample_rate == sample_rate && self.block_frames == block_frames {
             return Ok(self.latency);
         }
         if !self.stop_audio(crate::UNLOAD_WAIT) {
@@ -778,9 +787,11 @@ impl Vst2Plugin {
         let served =
             self.audio.take().ok_or("it has no audio thread")?.join().map_err(|_| "its audio thread failed")?;
         self.send(EffectOp::SetSampleRate, 0, 0, std::ptr::null_mut(), sample_rate as f32)?;
-        let size = isize::try_from(self.max_frames).unwrap_or(0);
+        let size = isize::try_from(block_frames).unwrap_or(0);
         self.send(EffectOp::SetBlockSize, 0, size, std::ptr::null_mut(), 0.0)?;
         self.sample_rate = sample_rate;
+        self.block_frames = block_frames;
+        self.shared.block_size.store(block_frames, Ordering::Relaxed);
         self.shared.sample_rate.store(sample_rate.to_bits(), Ordering::Relaxed);
         self.shared.time.sample_rate.store(sample_rate.to_bits(), Ordering::Relaxed);
         // SAFETY: as at load, on this thread, its audio stopped.

@@ -16,7 +16,7 @@ use crate::shm::{Access, Shared};
 use crate::{IpcError, MAX_CHANNELS, MAX_FOLLOWERS, MAX_FRAMES};
 
 const MAGIC: u32 = 0x4C57_4950;
-const VERSION: u32 = 5;
+const VERSION: u32 = 6;
 /// The header's size; the buffers start after it.
 const HEADER_BYTES: usize = 256;
 // Byte offsets of the header fields. The words the two sides write sit on cache lines of their
@@ -25,6 +25,10 @@ const AT_MAGIC: usize = 0;
 const AT_VERSION: usize = 4;
 const AT_CHANNELS: usize = 8;
 const AT_MAX_FRAMES: usize = 12;
+/// The largest block the engine hands the plug-in, in frames, which the host prepares it for
+/// (VST3 `maxSamplesPerBlock`, CLAP `max_frames_count`): at most the buffers' `max_frames`.
+/// The engine writes it while the link is quiescent (as it is made, before a reconfiguration).
+const AT_BLOCK_FRAMES: usize = 16;
 const AT_REQUEST: usize = 64;
 // Changes for both a new block and a host-side interruption. A futex wait must
 // observe this word so an interruption between checking and sleeping is not lost.
@@ -72,6 +76,7 @@ impl Region {
         region.word(AT_MAGIC).store(MAGIC, Ordering::Relaxed);
         region.word(AT_VERSION).store(VERSION, Ordering::Relaxed);
         region.word(AT_CHANNELS).store(channels, Ordering::Relaxed);
+        region.word(AT_BLOCK_FRAMES).store(max_frames, Ordering::Relaxed);
         region.word(AT_MAX_FRAMES).store(max_frames, Ordering::Release);
         Ok(region)
     }
@@ -128,6 +133,19 @@ impl Region {
 
     pub(crate) fn max_frames(&self) -> u32 {
         self.max_frames
+    }
+
+    /// The largest block the plug-in is prepared for: what the engine set, within 1 …
+    /// `max_frames` whatever the other side wrote.
+    pub(crate) fn block_frames(&self) -> u32 {
+        self.word(AT_BLOCK_FRAMES).load(Ordering::Acquire).clamp(1, self.max_frames.max(1))
+    }
+
+    /// Sets the largest block the plug-in is prepared for, within 1 … `max_frames`; returns it.
+    pub(crate) fn set_block_frames(&self, frames: u32) -> u32 {
+        let frames = frames.clamp(1, self.max_frames.max(1));
+        self.word(AT_BLOCK_FRAMES).store(frames, Ordering::Release);
+        frames
     }
 
     /// Samples in each buffer.
