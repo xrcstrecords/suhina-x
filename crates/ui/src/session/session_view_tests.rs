@@ -55,3 +55,35 @@ fn the_mixer_grows_no_higher_than_leaves_the_slot_rows_and_their_insets() {
     let body = view - header_height() - 1.0 - padded - 1.0;
     assert_eq!(body, (scenes as f32 + 1.0) * slot_pitch() + 14.0, "the body holds every row and the insets");
 }
+
+#[test]
+fn the_io_button_grows_a_low_mixer_and_hiding_the_io_puts_its_height_back() {
+    let mut state = SessionViewState { mixer_height: 166.0, ..SessionViewState::default() };
+    toggle_io(&mut state, 166.0);
+    assert!(state.show_io);
+    assert_eq!((state.mixer_height, state.io_restore), (IO_MIXER_HEIGHT, Some(166.0)));
+    toggle_io(&mut state, IO_MIXER_HEIGHT);
+    assert!(!state.show_io);
+    assert_eq!((state.mixer_height, state.io_restore), (166.0, None));
+}
+
+#[test]
+fn the_io_button_leaves_a_mixer_tall_enough_as_it_is() {
+    let mut state = SessionViewState { mixer_height: 500.0, ..SessionViewState::default() };
+    toggle_io(&mut state, 500.0);
+    assert_eq!((state.show_io, state.mixer_height, state.io_restore), (true, 500.0, None));
+    toggle_io(&mut state, 500.0);
+    assert_eq!((state.show_io, state.mixer_height), (false, 500.0));
+}
+
+#[test]
+fn with_the_io_shown_the_mixer_may_grow_over_the_slots_to_fit_it() {
+    // Many scenes leave the mixer only its default height under the slots.
+    let (_, most) = mixer_bounds(900.0, 40, 2.0, false);
+    assert!(most < IO_MIXER_HEIGHT, "{most}");
+    let (_, most) = mixer_bounds(900.0, 40, 2.0, true);
+    assert!(most >= IO_MIXER_HEIGHT, "{most}");
+    // A window too low for it keeps the mixer under the header; the section scrolls.
+    let (_, most) = mixer_bounds(250.0, 40, 2.0, true);
+    assert!(most <= 250.0, "{most}");
+}
