@@ -63,6 +63,7 @@ fn project(tracks: u32) -> Project {
             lanes: vec![ContentLane { target: None, data: LaneData::Notes(notes.into()) }].into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         ..Project::default()
     };

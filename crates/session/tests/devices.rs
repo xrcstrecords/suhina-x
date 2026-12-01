@@ -1392,6 +1392,7 @@ fn composed_sampler_persists_relocates_and_renders_through_the_project_chain() {
         name: "Note".into(),
         length: 1.,
         scale: None,
+        scale_follows: false,
         extensions: Default::default(),
         lanes: vec![ContentLane {
             target: None,

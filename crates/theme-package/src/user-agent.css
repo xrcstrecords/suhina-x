@@ -134,7 +134,9 @@ tablet-bar,
 deck,
 menu-grid,
 keyboard,
-project-sheet { overflow: hidden; }
+project-sheet,
+tablet-mixer,
+tablet-sheet { overflow: hidden; }
 
 /* What floats over the window blurs the window's own layers behind it. */
 popup,

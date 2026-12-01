@@ -112,7 +112,9 @@ pub struct Project {
     pub arrangement: Arrangement,
     pub launcher: Launcher,
     pub extensions: Extensions,
-    /// The scale a new MIDI clip takes, if any; clips made before it was set keep theirs
+    /// The project's key: the scale of every MIDI clip that follows it
+    /// ([`ClipContent::scale_follows`], new MIDI clips do) and of the tablet deck's pads, keys and
+    /// chords; none when it is not set
     /// ([ADR 0001](../../docs/decisions/0001-daw-neutral-model.md) › Amendment: clip scales).
     pub default_scale: Option<Scale>,
     /// The project's controller mappings: keys and MIDI notes that run a command, so far the
@@ -732,6 +734,11 @@ pub struct ClipContent {
     /// The scale the notes are written in, if any: the piano roll marks its keys
     /// ([ADR 0001](../../docs/decisions/0001-daw-neutral-model.md) › Amendment: clip scales).
     pub scale: Option<Scale>,
+    /// The notes follow the project's key ([`Project::default_scale`]) rather than a scale of
+    /// their own: what the piano roll marks and the MIDI effects use is the project's, and
+    /// `scale` is not used. New MIDI clips follow it; setting a clip's own scale, or none, ends
+    /// it ([`Project::scale_of`]).
+    pub scale_follows: bool,
     /// The clips that play it are linked copies on purpose: an edit through one changes them all,
     /// with no copy on write, until a clip is unlinked (`docs/spec/arrangement-editing.md` ›
     /// Linked copies).
@@ -1822,6 +1829,11 @@ impl Project {
 
     pub fn content(&self, id: ContentId) -> Option<&ClipContent> {
         self.contents.iter().find(|c| c.id == id)
+    }
+
+    /// The scale `content`'s notes are in: the project's key when it follows it, else its own.
+    pub fn scale_of(&self, content: &ClipContent) -> Option<Scale> {
+        if content.scale_follows { self.default_scale } else { content.scale }
     }
 
     /// Every clip, on the arrangement or in a launcher slot, that plays the content `id`.

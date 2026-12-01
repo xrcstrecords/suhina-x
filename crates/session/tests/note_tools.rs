@@ -37,6 +37,7 @@ fn project_built(notes: Vec<Note>) -> Project {
         lanes: lanes.into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     };
     let lane = |n: Vec<Note>| vec![ContentLane { target: None, data: LaneData::Notes(n.into()) }];
     let audio = AudioRegion::new("a.wav");

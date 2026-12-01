@@ -335,7 +335,7 @@ pub(crate) fn border(painter: &Painter, rect: Rect, radius: f32, style: &super::
     }
 }
 
-/// A dotted border (`border-style: dotted`): round dots as wide as each side's border, a dot's
+/// A dotted border (`border-style: dotted`): square dots as wide as each side's border, a dot's
 /// width apart, inside `rect`. Sides of one width follow the corners; sides of different widths
 /// are dotted straight, each along its own edge.
 pub(crate) fn dotted_border(painter: &Painter, rect: Rect, radius: f32, sides: [f32; 4], color: Color32) {
@@ -386,7 +386,8 @@ pub(crate) fn rounded_path(rect: Rect, radius: f32) -> Vec<egui::Pos2> {
     points
 }
 
-/// Round dots `width` across along `path`, a dot's width apart: spaced evenly so that a closed
+/// Square dots `width` across along `path`, upright whatever the path's direction (so the dots
+/// round a corner stay squares), a dot's width apart: spaced evenly so that a closed
 /// path's last gap is as wide as the others, and an open one starts and ends on a dot.
 pub(crate) fn dots_along(painter: &Painter, path: &[egui::Pos2], width: f32, color: Color32, closed: bool) {
     if path.len() < 2 || width.is_nan() || width <= 0.0 || color.a() == 0 {
@@ -412,7 +413,10 @@ pub(crate) fn dots_along(painter: &Painter, path: &[egui::Pos2], width: f32, col
             let span = a.distance(*b);
             if at <= walked + span || segment + 1 == segments.len() {
                 let t = if span > 0.0 { ((at - walked) / span).clamp(0.0, 1.0) } else { 0.0 };
-                painter.circle_filled(a.lerp(*b, t), width / 2.0, color);
+                // An upright square, its corners rounded by at most a point, as the EITR
+                // panels draw their dotted lines.
+                let square = Rect::from_center_size(a.lerp(*b, t), Vec2::splat(width));
+                painter.rect_filled(square, (width * 0.2).min(1.0), color);
                 break;
             }
             walked += span;

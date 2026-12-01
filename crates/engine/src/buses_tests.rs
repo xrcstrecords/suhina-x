@@ -42,6 +42,7 @@ pub(crate) fn grouped(group_devices: Vec<Device>, outside: bool) -> Project {
             lanes: vec![ContentLane { target: None, data: LaneData::Notes(vec![note(0.0, 1.0, 69)].into()) }].into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         arrangement: Arrangement {
             lanes: players

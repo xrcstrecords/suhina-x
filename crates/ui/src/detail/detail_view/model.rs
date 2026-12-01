@@ -825,7 +825,7 @@ pub fn build_with(
                     candidates: None,
                     bar_beats: bar,
                     length_beats: placed.length,
-                    scale: content.and_then(|c| c.scale),
+                    scale: content.and_then(|c| project.scale_of(c)),
                     swing: placed.swing,
                     global_swing: project.transport.swing,
                 }),

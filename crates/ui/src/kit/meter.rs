@@ -295,8 +295,8 @@ pub fn show(
     }
 }
 
-/// A level as a column of square dots (`meter-style: dots`): as many as fit the bar's length at
-/// a dot's width apart, each lit up to `to` in the level's color, or its hot color from `hot_from`
+/// A level as a column of square dots (`meter-style: dots`): `meter-segments` of them along the
+/// bar, each lit up to `to` in the level's color, or its hot color from `hot_from`
 /// on; the others in the rails' `unlit` color.
 fn dots(
     painter: &egui::Painter,
@@ -306,8 +306,10 @@ fn dots(
     (normal, hot, unlit): (egui::Color32, egui::Color32, egui::Color32),
 ) {
     let (across, along) = if upright { (bar.width(), bar.height()) } else { (bar.height(), bar.width()) };
-    let size = across.clamp(1.0, 6.0);
-    let count = ((along + size * 0.6) / (size * 1.6)).floor().clamp(1.0, 256.0) as usize;
+    // `meter { meter-segments }` gives the count (24 when the theme sets none).
+    let count = usize::from(super::skin::current().segments.clamp(4, 64));
+    // A dot fills most of its share of the length, never more than the bar is wide.
+    let size = across.clamp(1.0, 6.0).min(along / count as f32 * 0.7).max(1.0);
     let pitch = along / count as f32;
     for index in 0..count {
         let from = index as f32 / count as f32;
@@ -323,7 +325,7 @@ fn dots(
         } else {
             Pos2::new(bar.left() + pitch * (index as f32 + 0.5), bar.center().y)
         };
-        painter.rect_filled(Rect::from_center_size(center, Vec2::splat(size)), size * 0.2, color);
+        painter.rect_filled(Rect::from_center_size(center, Vec2::splat(size)), (size * 0.2).min(1.0), color);
     }
 }
 

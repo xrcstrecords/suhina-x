@@ -29,7 +29,21 @@ pub(crate) fn scale_of_clip(p: &Project, params: &Value) -> Result<Option<Scale>
     // A MIDI clip's scale marks the piano roll's keys; an audio clip's says the key of its audio
     // (`docs/spec/clip-panel.md` › Scale).
     let (_, content, _) = locate(p, params)?;
-    Ok(p.content(content).and_then(|c| c.scale))
+    Ok(p.content(content).and_then(|c| p.scale_of(c)))
+}
+
+/// Whether the MIDI clip `params` names follows the project's key.
+fn follows(p: &Project, params: &Value) -> Result<bool, CommandError> {
+    let (_, content, _) = locate(p, params)?;
+    Ok(p.content(content).is_some_and(|c| c.scale_follows))
+}
+
+/// Whether `params.follow` asks the clip to follow the project's key.
+fn follow_asked(params: &Value) -> Result<bool, CommandError> {
+    match Args::new(params).value("follow") {
+        None => Ok(false),
+        Some(value) => value.as_bool().ok_or_else(|| "follow must be true or false".into()),
+    }
 }
 
 /// Whether `params.off` asks for no scale.
@@ -62,23 +76,43 @@ fn wanted(params: &Value, current: Option<Scale>) -> Result<Option<Scale>, Comma
     Scale::new(root, mode).map(Some).ok_or_else(|| "root must be 0 to 11".into())
 }
 
-/// `clip.setScale`: sets the scale of a MIDI clip's content, or clears it with `off: true`.
+/// `clip.setScale`: sets the scale of a MIDI clip's content, clears it with `off: true`, or
+/// makes it follow the project's key with `follow: true`.
 pub(crate) fn set_scale(session: &mut Session, params: &Value) -> Result<Value, CommandError> {
     let current = scale_of_clip(&session.project, params)?;
+    let was_following = follows(&session.project, params)?;
+    if follow_asked(params)? {
+        let given = |key: &str| Args::new(params).has(key);
+        if given("root") || given("mode") || off(params)? {
+            return Err("give follow: true alone, not with root, mode or off".into());
+        }
+        let key = session.project.default_scale;
+        if was_following {
+            return Ok(json!({ "scale": scale_value(key), "follows": true, "changed": false }));
+        }
+        return copy_on_write(&mut session.project, params, |p| {
+            let (_, id, _) = locate(p, params)?;
+            let content = p.contents.iter_mut().find(|c| c.id == id).ok_or("the clip's content is missing")?;
+            content.scale = None;
+            content.scale_follows = true;
+            Ok(json!({ "scale": scale_value(key), "follows": true, "changed": true }))
+        });
+    }
     let scale = wanted(params, current)?;
-    if scale == current {
-        return Ok(json!({ "scale": scale_value(scale), "changed": false }));
+    if scale == current && !was_following {
+        return Ok(json!({ "scale": scale_value(scale), "follows": false, "changed": false }));
     }
     copy_on_write(&mut session.project, params, |p| {
         let (_, id, _) = locate(p, params)?;
         let content = p.contents.iter_mut().find(|c| c.id == id).ok_or("the clip's content is missing")?;
         content.scale = scale;
-        Ok(json!({ "scale": scale_value(scale), "changed": true }))
+        content.scale_follows = false;
+        Ok(json!({ "scale": scale_value(scale), "follows": false, "changed": true }))
     })
 }
 
-/// `project.setDefaultScale`: the scale new MIDI clips take, or none with `off: true`. Clips that
-/// exist keep theirs.
+/// `project.setDefaultScale`: the project's key, or none with `off: true`. The clips that follow it
+/// (new MIDI clips do) take it; clips with a scale of their own keep theirs.
 pub(crate) fn set_default_scale(session: &mut Session, params: &Value) -> Result<Value, CommandError> {
     let current = session.project.default_scale;
     let scale = wanted(params, current)?;
@@ -89,5 +123,10 @@ pub(crate) fn set_default_scale(session: &mut Session, params: &Value) -> Result
 /// `clip.scale`: the scale of the MIDI clip `params` names and the project's default scale.
 pub(crate) fn clip_scale(session: &mut Session, params: &Value) -> Result<Value, CommandError> {
     let scale = scale_of_clip(&session.project, params)?;
-    Ok(json!({ "scale": scale_value(scale), "default_scale": scale_value(session.project.default_scale) }))
+    let follows = follows(&session.project, params)?;
+    Ok(json!({
+        "scale": scale_value(scale),
+        "follows": follows,
+        "default_scale": scale_value(session.project.default_scale),
+    }))
 }

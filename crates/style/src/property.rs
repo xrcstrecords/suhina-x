@@ -260,7 +260,7 @@ properties! {
     HeaderTint, "header-tint", Integer, Value::Integer(-1), false, "How strongly a track's color tints its Arrangement header, 0 to 100.";
     ParamLabel, "param-label", Keyword(PARAM_LABEL), Value::Keyword(""), true, "Where a device's generated parameters show their names: left, top or hidden.";
     MeterStyle, "meter-style", Keyword(METER_STYLE), Value::Keyword(""), false, "How level meters draw: continuous, segmented, dots (a column of square dots), needle or frames (artwork).";
-    MeterSegments, "meter-segments", Integer, Value::Integer(0), false, "Segments of a segmented meter, 4 to 64.";
+    MeterSegments, "meter-segments", Integer, Value::Integer(0), false, "Segments of a segmented meter, 4 to 64; on `meter`, the dots of a dotted one (`meter-style: dots`).";
     MeterIntensity, "meter-intensity", Integer, Value::Integer(-1), false, "How strongly a meter's level shows, 0 to 100.";
     ArtworkFps, "artwork-fps", Integer, Value::Integer(0), false, "Frames per second of animated artwork, 1 to 30.";
     Liquid, "liquid", Text(liquid), Value::Text(String::new()), false, "Glass strengths: auto, or three integers from 0 to 100 for panels, tracks and clips.";

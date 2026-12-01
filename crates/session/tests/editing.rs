@@ -66,6 +66,7 @@ fn midi_project_built(notes: Vec<Note>, clips: Vec<Clip>) -> Project {
         lanes: vec![ContentLane { target: None, data: LaneData::Notes(notes.into()) }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     });
     let lane = p.arrangement.lanes.iter_mut().find(|l| l.track == Some(TrackId(1))).unwrap();
     lane.clips = clips;

@@ -197,6 +197,7 @@ fn everything() -> Project {
                 .into(),
                 extensions: ext("MidiClip"),
                 scale: None,
+                scale_follows: false,
             },
             ClipContent {
                 linked: false,
@@ -217,6 +218,7 @@ fn everything() -> Project {
                 .into(),
                 extensions: Extensions::default(),
                 scale: None,
+                scale_follows: false,
             },
         ],
         arrangement: Arrangement {
@@ -1194,6 +1196,7 @@ fn an_empty_audio_region_is_left_alone_by_rebase_audio() {
         lanes: vec![ContentLane { target: None, data: LaneData::Audio(AudioRegion { ..AudioRegion::new("") }) }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     });
     rebase_audio(&mut project, Path::new("/nowhere"), Path::new("/elsewhere"), &|_, _| None);
     let LaneData::Audio(region) = &project.contents[2].lanes[0].data else { return };
@@ -1511,6 +1514,14 @@ fn a_mapping_to_a_place_or_an_id_with_no_device_is_an_error() {
 /// channel. A field added to the model is added here too, so the shape test below sees it.
 fn every_feature() -> Project {
     let mut project = everything();
+    // Version 19: the project's key and a content that follows it.
+    project.default_scale = suhina_model::Scale::new(9, suhina_model::ScaleMode::Minor);
+    if let Some(content) =
+        project.contents.iter_mut().find(|c| c.lanes.iter().any(|l| matches!(l.data, LaneData::Notes(_))))
+    {
+        content.scale = None;
+        content.scale_follows = true;
+    }
     // Version 17: the crossfader and one track's side.
     project.crossfader = Crossfader(0.25);
     project.tracks[0].crossfade_assign = CrossfadeAssign::B;
@@ -1651,6 +1662,13 @@ fn a_file_of_every_version_reads() {
             // A track's MIDI output came with version 18 (docs/spec/midi-output.md).
             for track in &mut expected.tracks {
                 track.midi_output = MidiOutput::default();
+            }
+        }
+        if version < 19 {
+            // The project's key and contents that follow it came with version 19.
+            expected.default_scale = None;
+            for content in &mut expected.contents {
+                content.scale_follows = false;
             }
         }
         // Devices get their ids in document order when a file before version 6 is read.

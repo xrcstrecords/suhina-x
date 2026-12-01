@@ -62,11 +62,20 @@ pub enum DeckMode {
     Steps,
     /// A piano keyboard that plays the selected track.
     Keys,
+    /// Pads that play the chords of the project's key on the selected track.
+    Chords,
 }
 
 impl DeckMode {
-    pub const ALL: [DeckMode; 6] =
-        [DeckMode::Pads, DeckMode::Knobs, DeckMode::Mute, DeckMode::Mix, DeckMode::Steps, DeckMode::Keys];
+    pub const ALL: [DeckMode; 7] = [
+        DeckMode::Pads,
+        DeckMode::Keys,
+        DeckMode::Chords,
+        DeckMode::Knobs,
+        DeckMode::Mute,
+        DeckMode::Mix,
+        DeckMode::Steps,
+    ];
 
     /// The words on its button in the middle bar.
     pub fn label(self) -> &'static str {
@@ -77,6 +86,7 @@ impl DeckMode {
             DeckMode::Mix => "MIX",
             DeckMode::Steps => "STEPS",
             DeckMode::Keys => "KEYS",
+            DeckMode::Chords => "CHORDS",
         }
     }
 
@@ -89,6 +99,7 @@ impl DeckMode {
             DeckMode::Mix => "mix",
             DeckMode::Steps => "steps",
             DeckMode::Keys => "keys",
+            DeckMode::Chords => "chords",
         }
     }
 

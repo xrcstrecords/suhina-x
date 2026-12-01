@@ -250,6 +250,40 @@ pub const TABLET_SCENES: &[(&str, Step)] = &[
     ("tablet-launcher", |h| tablet(h, None, "PADS")),
     ("tablet-arranger", |h| tablet(h, Some("ARRANGE"), "MUTE")),
     ("tablet-mixer", |h| tablet(h, Some("MIXER"), "MIX")),
+    ("tablet-mixer-folded", |h| {
+        tablet(h, Some("MIXER"), "PADS")?;
+        click(h, "Strip Keys")?;
+        click(h, "FOLD")
+    }),
+    ("tablet-mixer-io", tablet_mixer_io),
+    ("tablet-mixer-devices", |h| {
+        tablet(h, Some("MIXER"), "MIX")?;
+        click(h, "Mixer DEVICES")
+    }),
+    ("tablet-mixer-sheet", |h| {
+        tablet_mixer_io(h)?;
+        click(h, "IN Keys")
+    }),
+    ("tablet-pads", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "Project")?;
+        click(h, "key ROOT >")?;
+        click(h, "key ROOT >")?;
+        click(h, "Project")
+    }),
+    ("tablet-chords", |h| {
+        tablet(h, None, "CHORDS")?;
+        click(h, "Project")?;
+        click(h, "key ROOT >")?;
+        click(h, "key SCALE >")?;
+        click(h, "Project")
+    }),
+    ("tablet-project-key", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "Project")?;
+        click(h, "key ROOT >")?;
+        click(h, "key < ROOT")
+    }),
     ("tablet-clip", |h| {
         tablet(h, None, "PADS")?;
         double_click(h, "Select Walk on Bass (scene 2)")?;
@@ -297,6 +331,7 @@ pub const TABLET_SCENES: &[(&str, Step)] = &[
     ("tablet-scale-720-clip", tablet_clip),
     ("tablet-scale-125-mixer", tablet_mixer_io),
     ("tablet-scale-150-mixer", tablet_mixer_io),
+    ("tablet-scale-150-mixer-mix", |h| tablet(h, Some("MIXER"), "MIX")),
     ("tablet-keyboard", |h| {
         tablet(h, None, "PADS")?;
         click(h, "MENU")?;
@@ -315,7 +350,7 @@ fn tablet_clip(h: &mut Window) -> Result<(), String> {
 /// The mixer page with the strips' I/O sections shown.
 fn tablet_mixer_io(h: &mut Window) -> Result<(), String> {
     tablet(h, Some("MIXER"), "MIX")?;
-    click(h, "I/O")
+    click(h, "Mixer I/O")
 }
 
 /// The size in points a tablet scene is drawn at: a scale scene's screen at its interface scale.
@@ -576,6 +611,7 @@ fn with_audio() -> Result<App, String> {
         lanes: vec![ContentLane { target: None, data: LaneData::Audio(region) }].into(),
         extensions: Default::default(),
         scale: None,
+        scale_follows: false,
     });
     let audio = ClipAudio {
         warped: true,

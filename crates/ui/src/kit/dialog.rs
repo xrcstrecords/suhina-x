@@ -37,6 +37,36 @@ fn tablet(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp::<bool>(tablet_id())).unwrap_or(false)
 }
 
+/// How much bigger tablet mode draws the dialogs than the mouse interface.
+pub const TABLET_ZOOM: f32 = 2.2;
+
+/// In tablet mode, the zoom of a dialog drawn on a layer of its own ([`zoom_layer`]); `None` in
+/// the mouse interface.
+pub fn tablet_zoom(ctx: &egui::Context) -> Option<f32> {
+    tablet(ctx).then_some(TABLET_ZOOM)
+}
+
+/// The window's room as a dialog on a layer of its own lays itself out in it: the whole window,
+/// or in tablet mode the part of it that [`zoom_layer`] blows up to the whole window.
+pub fn room(ctx: &egui::Context) -> egui::Rect {
+    let window = ctx.content_rect();
+    match tablet_zoom(ctx) {
+        Some(zoom) => egui::Rect::from_min_size(window.min, window.size() / zoom),
+        None => window,
+    }
+}
+
+/// In tablet mode, draws the dialog on `layer` [`TABLET_ZOOM`] times its size over the window
+/// (it was laid out in [`room`]); in the mouse interface as it is.
+pub fn zoom_layer(ctx: &egui::Context, layer: egui::LayerId) {
+    let window = ctx.content_rect();
+    let transform = match tablet_zoom(ctx) {
+        Some(zoom) => egui::emath::TSTransform::new(window.min.to_vec2() * (1.0 - zoom), zoom),
+        None => egui::emath::TSTransform::IDENTITY,
+    };
+    ctx.set_transform_layer(layer, transform);
+}
+
 pub fn enter(name: &str) -> Entered {
     DIALOG.attribute("name", name).enter()
 }

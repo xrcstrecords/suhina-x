@@ -1222,6 +1222,12 @@ names! {
     KEYBOARD = "keyboard";
     KEYBOARD_KEY = "keyboard-key";
     PROJECT_SHEET = "project-sheet";
+    TABLET_MIXER = "tablet-mixer";
+    TABLET_STRIP = "tablet-strip";
+    STRIP_NAME = "strip-name";
+    PEAK = "peak";
+    TABLET_SHEET = "tablet-sheet";
+    TABLET_FOCUS = "tablet-focus";
 }
 
 #[cfg(test)]

@@ -73,6 +73,7 @@ fn project_built() -> Project {
         .into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     };
     let clip = |content: u32, enabled: bool| Clip {
         id: Default::default(),

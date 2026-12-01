@@ -1665,6 +1665,23 @@ pub fn knob(painter: &Painter, center: Pos2, size: f32, position: f32, pointer: 
     }
 }
 
+/// A knob lit in `accent` where the sheet draws knobs as rings of dots (tablet mode's strips,
+/// lit in their track's color); else [`knob`].
+pub fn knob_lit(
+    painter: &Painter,
+    center: Pos2,
+    size: f32,
+    position: f32,
+    accent: Color32,
+    response: Option<&Response>,
+) {
+    let (body, _) = knob_roles();
+    if !super::skin::has_own(body) && dotted_knob(painter, center, size, position, accent, response) {
+        return;
+    }
+    knob(painter, center, size, position, Color32::WHITE, response);
+}
+
 /// A knob drawn as a ring of dots with a needle, where the sheet gives `knob-ring` a dotted border
 /// (`knob-ring { border-style: dotted; }`) and the theme no body artwork: 13 square dots round
 /// 270°, lit up to `position` in `lit` (the knob's `accent-color`), the others in `knob-ring`'s
@@ -1694,7 +1711,7 @@ fn dotted_knob(
         let angle = degrees.to_radians();
         let at = center + Vec2::new(angle.sin(), -angle.cos()) * size * 0.38;
         let color = if degrees <= value + 0.1 { lit } else { unlit };
-        painter.rect_filled(Rect::from_center_size(at, Vec2::splat(dot)), dot * 0.2, color);
+        painter.rect_filled(Rect::from_center_size(at, Vec2::splat(dot)), (dot * 0.2).min(1.0), color);
     }
     let angle = value.to_radians();
     let tip = center + Vec2::new(angle.sin(), -angle.cos()) * size * 0.22;

@@ -773,6 +773,7 @@ fn a_stretch_goes_past_the_audio_and_a_midi_clip_before_its_notes() {
         lanes: vec![ContentLane { target: None, data: LaneData::Audio(AudioRegion::new("loop.wav")) }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     });
     let drums = project.tracks.first().map(|t| t.id).unwrap_or(TrackId(1));
     if let Some(lane) = project.arrangement.lanes.iter_mut().find(|l| l.track == Some(drums)) {

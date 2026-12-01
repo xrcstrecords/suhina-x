@@ -75,6 +75,7 @@ impl App {
                     Sheet::None => {}
                 }
             });
+        self.tablet.sheet_items = self.tablet.nav_count;
         // The sheet over the page and the browser, under the menus its controls open.
         ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, id));
         if let Sheet::Settings(_) = sheet {
@@ -112,6 +113,7 @@ impl App {
         let pages = settings_view::Page::ALL;
         let tile_width = ((inner.width() + TILE_GAP) / pages.len() as f32 - TILE_GAP).clamp(96.0, ICON_TILE.x);
         let per_row = ((inner.width() + TILE_GAP) / (tile_width + TILE_GAP)).floor().max(1.0) as usize;
+        self.tablet.sheet_columns = per_row;
         for (index, (page, _)) in pages.iter().enumerate() {
             let at = Pos2::new(
                 inner.left() + (index % per_row) as f32 * (tile_width + TILE_GAP),
@@ -119,7 +121,8 @@ impl App {
             );
             let tile = Rect::from_min_size(at, Vec2::new(tile_width, ICON_TILE.y));
             let (icon, word) = page_icon(*page);
-            if icon_tile(ui, tile, icon, word, &format!("Settings {word}"), false).clicked() {
+            let entered = self.nav_item(ui, tile);
+            if icon_tile(ui, tile, icon, word, &format!("Settings {word}"), false).clicked() || entered {
                 self.tablet.sheet = Sheet::Settings(*page);
             }
         }
@@ -131,15 +134,17 @@ impl App {
             let at = Pos2::new(inner.left() + index as f32 * (tile_width + TILE_GAP), top);
             let tile = Rect::from_min_size(at, Vec2::new(tile_width, ICON_TILE.y));
             let lit = open == Some(index);
-            if icon_tile(
-                ui,
-                tile,
-                menu_icon(menu.title),
-                &menu.title.to_uppercase(),
-                &format!("Menu {}", menu.title),
-                lit,
-            )
-            .clicked()
+            let entered = self.nav_item(ui, tile);
+            if entered
+                || icon_tile(
+                    ui,
+                    tile,
+                    menu_icon(menu.title),
+                    &menu.title.to_uppercase(),
+                    &format!("Menu {}", menu.title),
+                    lit,
+                )
+                .clicked()
             {
                 self.tablet.sheet = Sheet::Menu(if lit { None } else { Some(index) });
             }
@@ -171,7 +176,9 @@ impl App {
                     let style = el::LIST_ROW.response(&response).enter();
                     let ink = widgets::hover_face(ui, ui.painter(), line, &style, &response, false, 4.0);
                     widgets::text_in(ui.painter(), words, Align2::LEFT_CENTER, label, font(), ink);
-                    if response.clicked() {
+                    drop(style);
+                    let entered = *enabled && self.nav_item(ui, line);
+                    if response.clicked() || entered {
                         let id = id.clone();
                         self.tablet.sheet = Sheet::None;
                         self.run_menu_item(&id, ui.ctx(), actions);
@@ -392,7 +399,49 @@ impl App {
                 widgets::text_in(ui.painter(), line, Align2::RIGHT_CENTER, text, theme::mono_font(16.0), value.color());
             }
         }
+        // The project's key: its root and its scale, each stepped; OFF clears it. The pads, keys
+        // and chords play it, and the MIDI clips that follow it take it.
+        let key = self.project_key();
+        let top = settings.top() + 36.0 + 3.0 * ITEM + 12.0;
+        heading(ui, Rect::from_min_max(Pos2::new(settings.left(), top), settings.max), "KEY");
+        let root_row = Rect::from_min_size(Pos2::new(settings.left(), top + 36.0), Vec2::new(width, ITEM));
+        let mode_row = Rect::from_min_size(Pos2::new(settings.left(), root_row.bottom() + 6.0), Vec2::new(width, ITEM));
+        let off_row = Rect::from_min_size(Pos2::new(settings.left(), mode_row.bottom() + 6.0), Vec2::new(width, ITEM));
+        let root_name = key.map_or("-", suhina_engine::model::Scale::root_name);
+        let mode_name = key.map_or("-", |k| super::tablet::short_mode(k.mode));
+        let mut row = super::tablet::Row::new(root_row);
+        let root_step = super::tablet::stepper(ui, &mut row, "ROOT", (root_name, None), "key");
+        let mut row = super::tablet::Row::new(mode_row);
+        let mode_step = super::tablet::stepper(ui, &mut row, "SCALE", (mode_name, None), "key");
+        if let Some(params) = key_step(key, root_step, mode_step) {
+            actions.push(Action::new("project.setDefaultScale", params));
+        }
+        let mut row = super::tablet::Row::new(off_row);
+        let off = row.take(super::tablet::width_for(ui, "NO KEY"));
+        if super::tablet::button(ui, off, "NO KEY", "tablet", key.is_none()).clicked() && key.is_some() {
+            actions.push(Action::new("project.setDefaultScale", json!({ "off": true })));
+        }
     }
+}
+
+/// The `project.setDefaultScale` parameters a step of the key's root (`root`, -1 or 1) or of its
+/// scale (`mode`) asks for, from `key` (C major when the project has none); `None` for no step.
+pub(super) fn key_step(key: Option<suhina_engine::model::Scale>, root: i32, mode: i32) -> Option<serde_json::Value> {
+    use suhina_engine::model::ScaleMode;
+    if root == 0 && mode == 0 {
+        return None;
+    }
+    let (now_root, now_mode) = key.map_or((0, ScaleMode::Major), |k| (k.root(), k.mode));
+    // From no key, the first step sets C major.
+    let (new_root, new_mode) = if key.is_none() {
+        (0, ScaleMode::Major)
+    } else {
+        let count = ScaleMode::ALL.len() as i32;
+        let at = ScaleMode::ALL.iter().position(|m| *m == now_mode).unwrap_or(0) as i32;
+        let mode = ScaleMode::ALL.get((at + mode).rem_euclid(count) as usize).copied().unwrap_or(now_mode);
+        ((i32::from(now_root) + root).rem_euclid(12) as u8, mode)
+    };
+    Some(json!({ "root": new_root, "mode": new_mode.name() }))
 }
 
 #[cfg(test)]

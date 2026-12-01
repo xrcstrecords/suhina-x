@@ -1152,7 +1152,7 @@ fn plan_clip(
                         gain_right,
                         bus,
                         meter,
-                        scale: crate::musical_scale(content.scale),
+                        scale: crate::musical_scale(project.scale_of(content)),
                     });
                 }
             }

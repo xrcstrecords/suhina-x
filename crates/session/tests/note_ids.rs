@@ -26,6 +26,7 @@ fn content(id: u32, notes: Vec<Note>) -> ClipContent {
         lanes: vec![ContentLane { target: None, data: LaneData::Notes(notes.into()) }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     }
 }
 

@@ -64,6 +64,7 @@ fn project_built() -> Project {
         lanes: vec![ContentLane { target: None, data }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     };
     let audio = AudioRegion {
         file: "a.wav".into(),
@@ -116,7 +117,7 @@ fn project_built() -> Project {
 /// The scale of the content arrangement clip `index` plays.
 fn scale_at(session: &Session, index: usize) -> Option<Scale> {
     let clip = &session.project().arrangement.lanes[0].clips[index];
-    session.project().content(clip.content).and_then(|c| c.scale)
+    session.project().content(clip.content).and_then(|c| session.project().scale_of(c))
 }
 
 fn scale(root: u8, mode: ScaleMode) -> Option<Scale> {
@@ -128,7 +129,7 @@ fn set_scale_sets_the_root_and_mode_and_undo_takes_it_back() {
     let mut session = Session::new(project());
     let done =
         run(&mut session, "clip.setScale", json!({ "track": "Keys", "index": 0, "root": "F#", "mode": "minor" }));
-    assert_eq!(done, Ok(json!({ "scale": { "root": "F#", "mode": "minor" }, "changed": true })));
+    assert_eq!(done, Ok(json!({ "scale": { "root": "F#", "mode": "minor" }, "follows": false, "changed": true })));
     assert_eq!(scale_at(&session, 0), scale(6, ScaleMode::Minor));
     // The content was shared: this clip got its own copy, the duplicate and the slot keep theirs.
     assert_ne!(session.project().arrangement.lanes[0].clips[0].content, ContentId(1));
@@ -142,7 +143,7 @@ fn set_scale_sets_the_root_and_mode_and_undo_takes_it_back() {
     assert_eq!(scale_at(&session, 0), scale(2, ScaleMode::Dorian));
     assert_eq!(
         run(&mut session, "clip.scale", json!({ "track": 1, "index": 0 })),
-        Ok(json!({ "scale": { "root": "D", "mode": "dorian" }, "default_scale": null }))
+        Ok(json!({ "scale": { "root": "D", "mode": "dorian" }, "follows": false, "default_scale": null }))
     );
 
     // Each call is one undo step; the first undo of all three brings back the shared content.
@@ -176,7 +177,7 @@ fn off_clears_the_scale_and_a_call_that_changes_nothing_is_no_undo_step() {
 
     run(&mut session, "edit.redo", json!({})).unwrap();
     let done = run(&mut session, "clip.setScale", json!({ "track": 1, "scene": 0, "off": true }));
-    assert_eq!(done, Ok(json!({ "scale": null, "changed": true })));
+    assert_eq!(done, Ok(json!({ "scale": null, "follows": false, "changed": true })));
     assert_eq!(slot(&session), None);
     run(&mut session, "edit.undo", json!({})).unwrap();
     assert_eq!(slot(&session), scale(0, ScaleMode::Major));
@@ -227,7 +228,7 @@ fn bad_input_is_refused_and_changes_nothing() {
 }
 
 #[test]
-fn new_midi_clips_take_the_default_scale_and_existing_ones_keep_theirs() {
+fn new_midi_clips_follow_the_project_key_and_existing_ones_keep_theirs() {
     let mut session = Session::new(project());
     let done = run(&mut session, "project.setDefaultScale", json!({ "root": "A", "mode": "minor" }));
     assert_eq!(done, Ok(json!({ "default_scale": { "root": "A", "mode": "minor" }, "changed": true })));
@@ -238,24 +239,41 @@ fn new_midi_clips_take_the_default_scale_and_existing_ones_keep_theirs() {
     );
     assert_eq!(scale_at(&session, 0), None, "a clip that exists keeps no scale");
 
-    // clip.create in an empty slot and in the arrangement: both take A minor.
+    // clip.create in an empty slot and in the arrangement: both follow the key, A minor.
     run(&mut session, "clip.create", json!({ "track": 1, "scene": 1 })).unwrap();
     let made = session.project().launcher.columns[0].slots[1].clip.as_ref().unwrap().content;
-    assert_eq!(session.project().content(made).and_then(|c| c.scale), scale(9, ScaleMode::Minor));
+    let content = session.project().content(made).unwrap();
+    assert!(content.scale_follows);
+    assert_eq!(session.project().scale_of(content), scale(9, ScaleMode::Minor));
     let at = run(&mut session, "clip.create", json!({ "track": 1, "start": 16 })).unwrap();
     let index = at["index"].as_u64().unwrap() as usize;
     assert_eq!(scale_at(&session, index), scale(9, ScaleMode::Minor));
     let shown = run(&mut session, "clip.scale", json!({ "track": 1, "index": index })).unwrap();
     assert_eq!(shown["scale"], json!({ "root": "A", "mode": "minor" }));
+    assert_eq!(shown["follows"], json!(true));
 
-    // Off: the next clip has none; undo brings the default back, one step.
+    // The key changes: the clips that follow it change with it, in one undo step.
+    run(&mut session, "project.setDefaultScale", json!({ "root": "D", "mode": "dorian" })).unwrap();
+    assert_eq!(scale_at(&session, index), scale(2, ScaleMode::Dorian));
+    run(&mut session, "edit.undo", json!({})).unwrap();
+    assert_eq!(scale_at(&session, index), scale(9, ScaleMode::Minor));
+
+    // A scale of its own ends following; follow: true takes it back to the key.
+    run(&mut session, "clip.setScale", json!({ "track": 1, "index": index, "root": "E", "mode": "phrygian" })).unwrap();
+    run(&mut session, "project.setDefaultScale", json!({ "root": "C", "mode": "major" })).unwrap();
+    assert_eq!(scale_at(&session, index), scale(4, ScaleMode::Phrygian), "its own scale stays");
+    let done = run(&mut session, "clip.setScale", json!({ "track": 1, "index": index, "follow": true }));
+    assert_eq!(done, Ok(json!({ "scale": { "root": "C", "mode": "major" }, "follows": true, "changed": true })));
+    assert!(
+        run(&mut session, "clip.setScale", json!({ "track": 1, "index": index, "follow": true, "off": true })).is_err()
+    );
+
+    // Off: the clips that follow have no scale; undo brings the key back, one step.
     run(&mut session, "project.setDefaultScale", json!({ "off": true })).unwrap();
     assert_eq!(session.project().default_scale, None);
+    assert_eq!(scale_at(&session, index), None);
     run(&mut session, "edit.undo", json!({})).unwrap();
-    assert_eq!(session.project().default_scale, scale(9, ScaleMode::Minor));
-    run(&mut session, "project.setDefaultScale", json!({ "off": true })).unwrap();
-    let at = run(&mut session, "clip.create", json!({ "track": 1, "start": 32 })).unwrap();
-    assert_eq!(scale_at(&session, at["index"].as_u64().unwrap() as usize), None);
+    assert_eq!(session.project().default_scale, scale(0, ScaleMode::Major));
 }
 
 #[test]

@@ -110,7 +110,7 @@ knob-ring { border-style: dotted; border-color: #2A2D33; }
 knob-pointer { color: var(--ink); }
 
 /* Meters: columns of dots. */
-meter { meter-style: dots; background-color: transparent; }
+meter { meter-style: dots; meter-segments: 30; background-color: transparent; }
 meter-level { color: #61993B; background-color: #22252B; }
 meter-level[kind="hot"] { color: #F7B500; }
 meter-clip { background-color: #E5372B; }
@@ -167,3 +167,41 @@ keyboard-key[kind="hide"] { color: var(--dim); }
 /* The browser in tablet mode: its words this high in the screen's own pixels at any interface
    scale (a 14 pt file dialog at double scale), the browser zoomed to it. */
 tablet-browser { font-size: 37px; }
+
+/* Tablet mode's mixer page: each strip tinted with its track's color under a solid name block,
+   dotted in the color, solid on the selected one; knobs lit in the track's color; pills outlined
+   in the color while they route something; M blue, S yellow, R red; the peak readouts green,
+   yellow near full scale and red once clipped; the keys' focus a thick white outline. */
+tablet-mixer { background-color: var(--ground); }
+tablet-strip { background-color: var(--ground); accent-color: attr(color type(<color>)); border: 2px dotted attr(color type(<color>)); radius: 10px; }
+tablet-strip[selected] { border: 3px solid attr(color type(<color>)); }
+tablet-strip[kind="main"] { background-color: #101114; accent-color: transparent; border: 2px dotted var(--line); }
+strip-name { background-color: attr(color type(<color>)); color: #0C0C0E; radius: 8px; }
+strip-name[kind="main"] { background-color: var(--ink); color: #0C0C0E; }
+knob[kind="strip"] { accent-color: attr(color type(<color>)); }
+button[kind="pill"] { background-color: transparent; color: var(--ink); border: 2px dotted var(--line); radius: 24px; }
+button[kind="pill"][checked] { background-color: transparent; color: var(--ink); border: 2px solid attr(color type(<color>)); radius: 24px; }
+button[kind="device-row"] { background-color: transparent; color: var(--ink); border: 2px dotted #3A3E46; radius: 6px; accent-color: #3A3E46; }
+button[kind="device-row"][state="off"] { color: var(--dim); }
+button[kind="add-device"] { color: var(--dim); }
+button[kind="strip-mute"][checked] { background-color: #2F7FE0; color: #0C0C0E; border: 2px solid #2F7FE0; radius: 6px; }
+button[kind="strip-solo"][checked] { background-color: #F7B500; color: #0C0C0E; border: 2px solid #F7B500; radius: 6px; }
+button[kind="strip-arm"][checked] { background-color: #E5392E; color: #0C0C0E; border: 2px solid #E5392E; radius: 6px; }
+button[kind="page-mode"][checked] { background-color: var(--ink); color: #0C0C0E; border-style: solid; border-color: var(--ink); radius: 6px; }
+fader[kind="tablet"] { background-color: #2A2D33; accent-color: attr(color type(<color>)); color: var(--ink); }
+peak { color: #61993B; }
+peak[kind="hot"] { color: #F7B500; }
+peak[kind="clip"] { color: #E5372B; }
+label[kind="db"] { color: var(--ink); }
+tablet-sheet { background-color: #0B0C0E; color: var(--ink); border: 3px solid var(--ink); radius: 16px; padding: 18px; }
+list-row[kind="sheet"] { color: var(--ink); border: 2px dotted var(--line); radius: 8px; }
+list-row[kind="sheet"][selected] { background-color: var(--ink); color: #0C0C0E; border-style: solid; }
+tablet-focus { border: 4px solid var(--ink); radius: 10px; }
+
+/* The keys of the deck in the project's scale: in it bright, its root in the accent, out of it dim. */
+deck-pad[kind="white"][scale="out"] { background-color: #0A0B0D; color: var(--dim); }
+deck-pad[kind="white"][scale="root"] { border: 2px solid var(--tint); }
+deck-pad[kind="black"][scale="in"] { border-color: var(--line); }
+deck-pad[kind="black"][scale="root"] { border: 2px solid var(--tint); }
+deck-pad[kind="root"] { border-style: solid; }
+deck-pad[kind="chord"] { font-size: 18px; }

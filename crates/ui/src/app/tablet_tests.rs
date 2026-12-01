@@ -34,11 +34,11 @@ fn a_bar_lays_its_buttons_out_from_both_sides_and_leaves_the_rest_between() {
 }
 
 #[test]
-fn tablet_mode_starts_on_the_launcher_with_follow_on_and_every_mixer_section_shown() {
+fn tablet_mode_starts_on_the_launcher_with_follow_on_and_the_mixers_first_bank() {
     let tablet = TabletUi::default();
     assert_eq!(tablet.page, Page::Launcher);
     assert_eq!(tablet.sheet, Sheet::None);
-    assert!(tablet.follow && tablet.mixer_devices && tablet.mixer_sends);
+    assert!(tablet.follow && tablet.io_sheet.is_none() && tablet.bank == 0);
     assert!(!tablet.shift && !tablet.clip_folded);
 }
 

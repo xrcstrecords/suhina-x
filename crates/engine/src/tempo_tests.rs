@@ -46,6 +46,7 @@ fn project(lane: LaneData, length: f64) -> Project {
             lanes: vec![ContentLane { target: None, data: lane }].into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         arrangement: Arrangement {
             lanes: vec![ArrangementLane {

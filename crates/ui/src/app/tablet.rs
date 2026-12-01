@@ -28,7 +28,7 @@ const GAP: f32 = 6.0;
 /// The least room the project display keeps in the top bar.
 const LCD_LEAST: f32 = 280.0;
 /// How much bigger tablet mode draws the dialogs than the mouse interface.
-pub(super) const DIALOG_ZOOM: f32 = 2.2;
+pub(super) const DIALOG_ZOOM: f32 = crate::kit::dialog::TABLET_ZOOM;
 /// The room round a bar's contents.
 const INSET: f32 = 8.0;
 /// The words on the buttons, where the theme sets no `font-size`.
@@ -63,13 +63,12 @@ pub(super) struct TabletUi {
     pub bar: usize,
     /// The Arrangement keeps the play position in view.
     pub follow: bool,
-    /// The mixer page shows the strips' device lists and sends.
-    pub mixer_devices: bool,
-    pub mixer_sends: bool,
     /// The clip page's properties column is folded to the edge.
     pub clip_folded: bool,
-    /// The notes the pads and keys hold down: the control and its key.
-    pub held: Vec<(Id, u8)>,
+    /// The notes the pads, keys and chords hold down: the control, its keys and where they sound.
+    pub held: Vec<super::tablet_deck::HeldNotes>,
+    /// The fingers on the screen (`tablet_touch`).
+    pub touches: super::tablet_touch::Touches,
     /// `device.fold` asked to fold or unfold the selected device.
     pub fold_asked: bool,
     /// The room the page had in the last frame: where the sheets go.
@@ -82,6 +81,33 @@ pub(super) struct TabletUi {
     pub zoomed_layers: std::collections::HashMap<egui::LayerId, egui::emath::TSTransform>,
     /// The keyboard on the screen, while a text field has the keys.
     pub keyboard: super::tablet_keyboard::KeyboardState,
+    /// What the top of the mixer's strips shows.
+    pub mixer_mode: super::tablet_mixer::MixerMode,
+    /// The mixer's bank of eight strips, from 0.
+    pub bank: usize,
+    /// The list a pill of the mixer opened: the track and which pill.
+    pub io_sheet: Option<(TrackId, super::tablet_mixer::IoKind)>,
+    /// The peaks the mixer's readouts hold, by track id (the main one by `u64::MAX`), linear.
+    pub peaks: std::collections::HashMap<u64, f32>,
+    /// The arrow keys (a game pad's D-pad) are in use: the item they are on shows its outline.
+    pub nav_shown: bool,
+    /// The item of the selected strip the arrow keys are on.
+    pub mixer_focus: usize,
+    /// The row of the sheet over the page the arrow keys are on, and how many it has.
+    pub sheet_focus: usize,
+    pub sheet_items: usize,
+    /// Where SHIFT was drawn: a finger held on it holds SHIFT down.
+    pub shift_rect: Rect,
+    /// How many items the keys can reach on the sheet drawn this frame, so far.
+    pub nav_count: usize,
+    /// Enter was pressed in this frame (its number): the item the keys are on acts.
+    pub nav_enter: Option<u64>,
+    /// This frame's number.
+    pub frame: u64,
+    /// How many items a row of the sheet over the page has: what Up and Down step by.
+    pub sheet_columns: usize,
+    /// How many items the selected strip of the mixer has for the keys.
+    pub mixer_items: usize,
 }
 
 impl Default for TabletUi {
@@ -94,15 +120,28 @@ impl Default for TabletUi {
             octave: 0,
             bar: 0,
             follow: true,
-            mixer_devices: true,
-            mixer_sends: true,
             clip_folded: false,
             held: Vec::new(),
+            touches: super::tablet_touch::Touches::default(),
             fold_asked: false,
             page_rect: Rect::NOTHING,
             dragging: None,
             zoomed_layers: std::collections::HashMap::new(),
             keyboard: super::tablet_keyboard::KeyboardState::default(),
+            mixer_mode: super::tablet_mixer::MixerMode::Mix,
+            bank: 0,
+            io_sheet: None,
+            peaks: std::collections::HashMap::new(),
+            nav_shown: false,
+            mixer_focus: 0,
+            sheet_focus: 0,
+            sheet_items: 0,
+            shift_rect: Rect::NOTHING,
+            nav_count: 0,
+            nav_enter: None,
+            frame: 0,
+            sheet_columns: 1,
+            mixer_items: 0,
         }
     }
 }
@@ -232,6 +271,13 @@ pub(super) fn fit(asked: f32, room: f32) -> (f32, Option<f32>) {
 /// The font of tablet mode's words: the theme's `font-family` and `font-size` where it sets them.
 pub(super) fn font() -> egui::FontId {
     theme::ui_font(TEXT)
+}
+
+/// Tablet mode's font, `times` its size: a sheet's rows and titles.
+pub(super) fn font_sized(times: f32) -> egui::FontId {
+    let mut font = font();
+    font.size *= times;
+    font
 }
 
 /// A button's width for `label`: its words and room on each side.
@@ -434,6 +480,25 @@ pub(super) fn position_text(beat: f64, tempo: f64, numerator: u32, denominator: 
     (position, format!("{}:{:02}", whole / 60, whole % 60))
 }
 
+/// A scale's mode as the project display shows it: MAJ, MIN, DOR and the like.
+pub(super) fn short_mode(mode: suhina_engine::model::ScaleMode) -> &'static str {
+    use suhina_engine::model::ScaleMode;
+    match mode {
+        ScaleMode::Major => "MAJ",
+        ScaleMode::Minor => "MIN",
+        ScaleMode::HarmonicMinor => "HMIN",
+        ScaleMode::MelodicMinor => "MMIN",
+        ScaleMode::Dorian => "DOR",
+        ScaleMode::Phrygian => "PHR",
+        ScaleMode::Lydian => "LYD",
+        ScaleMode::Mixolydian => "MIX",
+        ScaleMode::Locrian => "LOC",
+        ScaleMode::MajorPentatonic => "MPENT",
+        ScaleMode::MinorPentatonic => "mPENT",
+        ScaleMode::Blues => "BLUES",
+    }
+}
+
 impl App {
     /// Whether the window shows tablet mode this frame: the setting on and a project open.
     pub(super) fn tablet_shows(&self) -> bool {
@@ -498,9 +563,7 @@ impl App {
         let logical = Rect::from_min_size(window.min, window.size() / zoom);
         let transform = egui::emath::TSTransform::new(window.min.to_vec2() * (1.0 - zoom), zoom);
         let before = ctx.memory(|m| m.areas().visible_layer_ids());
-        crate::kit::dialog::set_tablet(ctx, true);
         draw(self, logical);
-        crate::kit::dialog::set_tablet(ctx, false);
         let after = ctx.memory(|m| m.areas().visible_layer_ids());
         for opened in after.difference(&before) {
             if opened.order != egui::Order::Background && !self.tablet.zoomed_layers.contains_key(opened) {
@@ -578,6 +641,12 @@ impl App {
             let folded = detail_view::device_folded(ctx, track, &at);
             detail_view::set_device_folded(ctx, track, &at, !folded);
         }
+        // The arrows, Enter and Escape of the keyboard on the screen and the clip page, before
+        // what the keyboard typed goes to its field.
+        self.tablet.frame = ctx.cumulative_pass_nr();
+        if self.tablet_shows() {
+            self.tablet_nav_keys(ctx);
+        }
         // What the keyboard on the screen typed goes to its field.
         self.tablet_keyboard_input(ctx);
         // A tap on the folded clip column's strip unfolds it.
@@ -585,6 +654,9 @@ impl App {
             self.tablet.clip_folded = false;
         }
         let shows = self.tablet_shows();
+        self.tablet.touches.update(ctx);
+        // The dialogs take tablet mode's looks and size while it shows.
+        crate::kit::dialog::set_tablet(ctx, shows);
         detail_view::set_tablet(ctx, shows);
         self.piano_roll.strip.on = shows && self.tablet.page == Page::Clip;
         detail_view::set_clip_column_folded(ctx, shows && self.tablet.clip_folded);
@@ -601,7 +673,9 @@ impl App {
         }
         // Escape leaves a sheet, then the clip page for the page it was opened from.
         if !ctx.egui_wants_keyboard_input() && ctx.input(|i| i.key_pressed(Key::Escape)) {
-            if let Sheet::Settings(_) = self.tablet.sheet {
+            if self.tablet.io_sheet.is_some() {
+                self.tablet.io_sheet = None;
+            } else if let Sheet::Settings(_) = self.tablet.sheet {
                 self.tablet.sheet = Sheet::Menu(None);
             } else if self.tablet.sheet != Sheet::None {
                 self.tablet.sheet = Sheet::None;
@@ -611,13 +685,8 @@ impl App {
                 self.tablet_go(from, actions);
             }
         }
-        self.view.tablet = match self.tablet.page {
-            Page::Mixer => Some(crate::session::session_view::TabletLayout::Mixer {
-                devices: self.tablet.mixer_devices,
-                sends: self.tablet.mixer_sends,
-            }),
-            _ => Some(crate::session::session_view::TabletLayout::Launcher),
-        };
+        // Every page but the mixer's (its own strips) lays the Launcher view out alike.
+        self.view.tablet = Some(crate::session::session_view::TabletLayout::Launcher);
         // The Launcher and the mixer are the Launcher view; the Arrangement its own.
         match self.tablet.page {
             Page::Launcher | Page::Mixer if self.shown != View::Session => self.shown = View::Session,
@@ -796,6 +865,10 @@ impl App {
         let (position, time) = position_text(grid.beat, grid.tempo_bpm, numerator, denominator);
         let cpu = cpu.map_or_else(|| "CPU -".to_owned(), |milli| format!("CPU {}%", milli / 10));
         let tempo = format!("{:.1}", grid.tempo_bpm);
+        // The project's key; a tap on the display opens the project sheet, where it is set.
+        let key = self
+            .project_key()
+            .map_or_else(|| "NO KEY".to_owned(), |k| format!("{} {}", k.root_name(), short_mode(k.mode)));
         let painter = ui.painter();
         let title = el::LABEL.attribute("kind", "title").enter();
         let half = inner.width() * 0.42;
@@ -803,8 +876,10 @@ impl App {
         widgets::text_in(painter, name_rect, Align2::LEFT_CENTER, &name, theme::ui_font(TEXT + 4.0), title.color());
         drop(title);
         let label = el::LABEL.enter();
-        let fields = [cpu, tempo, position, time];
         let room = Rect::from_min_max(Pos2::new(name_rect.right(), inner.top()), inner.max);
+        // A narrow display (a big interface scale) keeps the tempo, the key and the position.
+        let fields: Vec<String> =
+            if room.width() < 5.0 * 84.0 { vec![tempo, key, position] } else { vec![cpu, tempo, key, position, time] };
         let each = room.width() / fields.len() as f32;
         for (index, text) in fields.iter().enumerate() {
             let cell = Rect::from_min_size(
@@ -821,7 +896,14 @@ impl App {
     fn tablet_middle_bar(&mut self, ui: &mut Ui, rect: Rect, actions: &mut Vec<Action>) {
         let mut row = Row::flow(ui, rect, "middle");
         let page = self.tablet.page;
-        if button(ui, row.take(width_for(ui, "SHIFT")), "SHIFT", "tablet", self.tablet.shift).clicked() {
+        let shift_rect = row.take(width_for(ui, "SHIFT"));
+        self.tablet.shift_rect = shift_rect;
+        let held = self.tablet.touches.active && self.tablet.touches.down_in(shift_rect);
+        if button(ui, shift_rect, "SHIFT", "tablet", self.tablet.shift || held).clicked() && !self.tablet.touches.active
+        {
+            self.tablet.shift = !self.tablet.shift;
+        } else if self.tablet.touches.active && self.tablet.touches.taps_in(shift_rect) > 0 {
+            // A tap latches SHIFT; a finger held on it holds it only while it stays.
             self.tablet.shift = !self.tablet.shift;
         }
         row.space(GAP);
@@ -867,21 +949,24 @@ impl App {
         }
         match page {
             Page::Mixer => {
-                for (label, on) in [
-                    ("SENDS", self.tablet.mixer_sends),
-                    ("DEVICES", self.tablet.mixer_devices),
-                    ("I/O", self.settings.view.mixer_io),
-                ] {
-                    if button(ui, row.take_right(width_for(ui, label)), label, "tablet", on).clicked() {
-                        match label {
-                            "SENDS" => self.tablet.mixer_sends = !on,
-                            "DEVICES" => self.tablet.mixer_devices = !on,
-                            _ => {
-                                self.settings.view.mixer_io = !on;
-                                self.view.show_io = !on;
-                                self.settings_changed = true;
-                            }
-                        }
+                // BANK < [1-8] BANK >, then MIX, I/O and DEVICES.
+                let count = self.session().map_or(0, |s| s.project().tracks.iter().filter(|t| !t.folder).count());
+                let banks = count.div_ceil(super::tablet_mixer::BANK).max(1);
+                let first = self.tablet.bank * super::tablet_mixer::BANK + 1;
+                let shown = format!("{first}-{}", (first + super::tablet_mixer::BANK - 1).min(count.max(first)));
+                match stepper_right(ui, &mut row, "BANK", (&shown, None), "") {
+                    -1 => self.tablet.bank = self.tablet.bank.saturating_sub(1),
+                    1 => self.tablet.bank = (self.tablet.bank + 1).min(banks - 1),
+                    _ => {}
+                }
+                row.space(GAP * 2.0);
+                for mode in super::tablet_mixer::MixerMode::ALL.iter().rev() {
+                    let label = mode.label();
+                    let rect = row.take_right(width_for(ui, label).max(84.0));
+                    let name = format!("Mixer {label}");
+                    if button_named(ui, rect, label, &name, "page-mode", self.tablet.mixer_mode == *mode).clicked() {
+                        self.tablet.mixer_mode = *mode;
+                        self.tablet.mixer_focus = 0;
                     }
                 }
             }
@@ -894,7 +979,7 @@ impl App {
                 }
                 // The bar of the steps, or the octave of the pads and keys.
                 // < BAR and BAR > choose the bar in STEPS and the octave in PADS and KEYS.
-                if matches!(mode, DeckMode::Steps | DeckMode::Pads | DeckMode::Keys) {
+                if matches!(mode, DeckMode::Steps | DeckMode::Pads | DeckMode::Keys | DeckMode::Chords) {
                     let shown = match mode {
                         DeckMode::Steps => number(self.tablet.bar + 1),
                         _ => self.tablet.octave.to_string(),

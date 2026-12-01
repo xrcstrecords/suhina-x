@@ -384,7 +384,18 @@ impl App {
                 }
             });
         };
-        if ctx.embed_viewports() {
+        if crate::kit::dialog::tablet_zoom(ctx).is_some() {
+            // Tablet mode: a dialog over the window in the EITR dialogs' looks, as big as they
+            // are, in the middle of the window; never a window of its own.
+            let room = crate::kit::dialog::room(ctx);
+            let size = Vec2::new(WIDTH, height.min(room.height() - 8.0));
+            let shown =
+                crate::kit::floating::area(ctx, Id::unique("track-color-window"), crate::kit::floating::Kind::Own)
+                    .order(egui::Order::Middle)
+                    .fixed_pos(room.center() - size * 0.5)
+                    .show(ctx, |ui| render(ui, true));
+            crate::kit::dialog::zoom_layer(ctx, shown.response.layer_id);
+        } else if ctx.embed_viewports() {
             // Where windows cannot open (the tests), the tool is a dialog over the window: one
             // box, the dialog's, not one in an egui Window's frame.
             crate::kit::floating::area(ctx, Id::unique("track-color-window"), crate::kit::floating::Kind::Own)

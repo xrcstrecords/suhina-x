@@ -1,0 +1,256 @@
+// Copyright (C) 2026 The Suhina contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Tablet mode's keys (`docs/spec/tablet-mode.md` › Keys and game pad): the arrows, Enter and
+//! Escape, as a game pad's D-pad and its A and X buttons send them. The arrows move what is
+//! selected (a strip on the mixer, the slot on the Launcher, the note on the clip page, the
+//! device on the device page, an item of a sheet, a key of the keyboard on the screen), Enter
+//! acts on it and Escape closes the top sheet or the keyboard, or goes back a level. The item
+//! the keys are on shows the theme's `tablet-focus` outline while the keys are in use; a touch
+//! hides it.
+
+use super::tablet::Sheet;
+use super::*;
+use crate::settings::tablet_settings::Page;
+
+/// An arrow or Enter, as the keymap's `selection.*` actions name them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum NavKey {
+    Up,
+    Down,
+    Left,
+    Right,
+    Enter,
+}
+
+impl NavKey {
+    pub(super) fn of_action(action: &str) -> Option<Self> {
+        match action {
+            "selection.up" => Some(NavKey::Up),
+            "selection.down" => Some(NavKey::Down),
+            "selection.left" => Some(NavKey::Left),
+            "selection.right" => Some(NavKey::Right),
+            "selection.launch" => Some(NavKey::Enter),
+            _ => None,
+        }
+    }
+}
+
+/// Where an arrow moves the focus among `count` items laid `columns` to a row, from `at`: Left
+/// and Right one item, Up and Down a row, kept inside the list.
+pub(super) fn step_focus(at: usize, key: NavKey, count: usize, columns: usize) -> usize {
+    if count == 0 {
+        return 0;
+    }
+    let columns = columns.max(1);
+    let at = at.min(count - 1);
+    match key {
+        NavKey::Left => at.saturating_sub(1),
+        NavKey::Right => (at + 1).min(count - 1),
+        NavKey::Up => at.saturating_sub(columns),
+        NavKey::Down => (at + columns).min(count - 1),
+        NavKey::Enter => at,
+    }
+}
+
+impl App {
+    /// At the start of a frame in tablet mode: the keys the keyboard on the screen takes (its
+    /// arrows move along its keys, Enter presses the one it is on, Escape hides it), the clip
+    /// page's Left and Right (the note before or after), and whether the focus shows.
+    pub(super) fn tablet_nav_keys(&mut self, ctx: &egui::Context) {
+        self.tablet.nav_count = 0;
+        let frame = ctx.cumulative_pass_nr();
+        if self.tablet.nav_enter.is_some_and(|at| frame > at + 1) {
+            self.tablet.nav_enter = None;
+        }
+        let (arrows, pressed_pointer) = ctx.input(|i| {
+            let arrows = i.events.iter().any(|e| {
+                matches!(e, egui::Event::Key { key, pressed: true, .. } if matches!(key,
+                    egui::Key::ArrowUp | egui::Key::ArrowDown | egui::Key::ArrowLeft | egui::Key::ArrowRight | egui::Key::Enter))
+            });
+            (arrows, i.pointer.any_pressed())
+        });
+        if arrows {
+            self.tablet.nav_shown = true;
+        } else if pressed_pointer || self.tablet.touches.list.iter().any(|t| t.new) {
+            self.tablet.nav_shown = false;
+        }
+        // The keyboard on the screen, while it shows: its keys take the arrows, Enter and Escape.
+        let keyboard = &mut self.tablet.keyboard;
+        if let Some(target) = keyboard.target.filter(|t| keyboard.hidden_for != Some(*t)) {
+            let rows = super::tablet_keyboard::rows();
+            let mut press = None;
+            let mut hide = false;
+            ctx.input_mut(|i| {
+                i.events.retain(|event| {
+                    let egui::Event::Key { key, pressed: true, modifiers, .. } = event else { return true };
+                    if !modifiers.is_none() {
+                        return true;
+                    }
+                    let (row, column) = keyboard.focus.unwrap_or((2, 0));
+                    let width = |r: usize| rows.get(r).map_or(1, Vec::len);
+                    match key {
+                        egui::Key::ArrowUp => {
+                            let up = row.saturating_sub(1);
+                            keyboard.focus = Some((up, column.min(width(up) - 1)));
+                        }
+                        egui::Key::ArrowDown => {
+                            let down = (row + 1).min(rows.len() - 1);
+                            keyboard.focus = Some((down, column.min(width(down) - 1)));
+                        }
+                        egui::Key::ArrowLeft => keyboard.focus = Some((row, column.saturating_sub(1))),
+                        egui::Key::ArrowRight => keyboard.focus = Some((row, (column + 1).min(width(row) - 1))),
+                        egui::Key::Enter => {
+                            press = rows.get(row).and_then(|r| r.get(column)).map(|(k, _)| *k);
+                            keyboard.focus = Some((row, column));
+                        }
+                        egui::Key::Escape => hide = true,
+                        _ => return true,
+                    }
+                    false
+                });
+            });
+            if hide {
+                keyboard.hidden_for = Some(target);
+                ctx.memory_mut(|m| m.surrender_focus(target));
+            } else if let Some(key) = press {
+                self.tablet_keyboard_press(ctx, key);
+            }
+            return;
+        }
+        // The clip page: Left and Right select the note before or after (the piano roll's
+        // `pianoRoll.selectPreviousNote` and `selectNextNote`); Up and Down move it as there.
+        if self.tablet.page == Page::Clip && self.tablet.sheet == Sheet::None && !ctx.egui_wants_keyboard_input() {
+            ctx.input_mut(|i| {
+                for event in &mut i.events {
+                    if let egui::Event::Key { key, modifiers, .. } = event
+                        && modifiers.is_none()
+                    {
+                        let to = match key {
+                            egui::Key::ArrowLeft => Some(egui::Key::ArrowDown),
+                            egui::Key::ArrowRight => Some(egui::Key::ArrowUp),
+                            _ => None,
+                        };
+                        if let Some(to) = to {
+                            *key = to;
+                            *modifiers = egui::Modifiers::COMMAND;
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    /// An arrow or Enter in tablet mode (`selection.*`): the sheet over the page has them first,
+    /// then the mixer page and the device page. Whether it was taken; the Launcher and the
+    /// Arrangement keep their own.
+    pub(super) fn tablet_key(&mut self, action: &str, actions: &mut Vec<Action>) -> bool {
+        if !self.tablet_shows() {
+            return false;
+        }
+        let Some(key) = NavKey::of_action(action) else { return false };
+        self.tablet.nav_shown = true;
+        let frame = self.tablet.frame;
+        if self.tablet.io_sheet.is_some() || self.tablet.sheet != Sheet::None {
+            if key == NavKey::Enter {
+                self.tablet.nav_enter = Some(frame);
+            } else {
+                let columns = if self.tablet.io_sheet.is_some() { 1 } else { self.tablet.sheet_columns };
+                self.tablet.sheet_focus = step_focus(self.tablet.sheet_focus, key, self.tablet.sheet_items, columns);
+            }
+            return true;
+        }
+        match self.tablet.page {
+            Page::Mixer => {
+                match key {
+                    NavKey::Left | NavKey::Right => {
+                        let tracks: Vec<TrackId> = self
+                            .session()
+                            .map(|s| TrackGrid::build(s.project(), None))
+                            .map(|g| super::tablet_mixer::strip_tracks(&g).iter().map(|c| c.track).collect())
+                            .unwrap_or_default();
+                        let at = self.tablet_track().and_then(|t| tracks.iter().position(|x| *x == t));
+                        let next = match (at, key) {
+                            (None, _) => 0,
+                            (Some(i), NavKey::Left) => i.saturating_sub(1),
+                            (Some(i), _) => (i + 1).min(tracks.len().saturating_sub(1)),
+                        };
+                        if let Some(track) = tracks.get(next) {
+                            self.select_tracks(vec![*track]);
+                            self.tablet.bank = next / super::tablet_mixer::BANK;
+                        }
+                    }
+                    NavKey::Up => self.tablet.mixer_focus = self.tablet.mixer_focus.saturating_sub(1),
+                    NavKey::Down => {
+                        self.tablet.mixer_focus =
+                            (self.tablet.mixer_focus + 1).min(self.tablet.mixer_items.saturating_sub(1));
+                    }
+                    NavKey::Enter => self.tablet.nav_enter = Some(frame),
+                }
+                true
+            }
+            Page::Device => {
+                match key {
+                    NavKey::Left => self.do_action("device.selectPrevious", actions),
+                    NavKey::Right => self.do_action("device.selectNext", actions),
+                    NavKey::Enter => self.do_action("view.plugin", actions),
+                    NavKey::Up | NavKey::Down => self.do_action("device.fold", actions),
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// One item the keys can reach on the sheet drawn now, in `rect`: its outline while the keys
+    /// are on it. Whether Enter acted on it.
+    pub(super) fn nav_item(&mut self, ui: &Ui, rect: Rect) -> bool {
+        let index = self.tablet.nav_count;
+        self.tablet.nav_count += 1;
+        let focused = self.tablet.nav_shown && index == self.tablet.sheet_focus;
+        if focused {
+            super::tablet_mixer::focus_ring(ui, rect);
+        }
+        if focused && self.tablet.nav_enter.is_some() {
+            self.tablet.nav_enter = None;
+            return true;
+        }
+        false
+    }
+
+    /// The notes the deck's pads, keys and chords hold now: each control's keys and the track
+    /// they sound on (`None` for the live input), for tests.
+    #[doc(hidden)]
+    pub fn tablet_deck_held(&self) -> Vec<(Vec<u8>, Option<u64>)> {
+        self.tablet
+            .held
+            .iter()
+            .map(|h| {
+                let track = match h.target {
+                    Some(super::tablet_deck::DeckTarget::Track(t)) => Some(t),
+                    _ => None,
+                };
+                (h.keys.clone(), track)
+            })
+            .collect()
+    }
+
+    /// Whether the list a mixer pill opened shows, for tests.
+    #[doc(hidden)]
+    pub fn tablet_io_sheet_open(&self) -> bool {
+        self.tablet.io_sheet.is_some()
+    }
+
+    /// Whether Enter acts on the mixer's item `index` of the selected strip: taken once.
+    pub(super) fn nav_enter_on(&mut self, focused: bool) -> bool {
+        if focused && self.tablet.nav_enter.is_some() {
+            self.tablet.nav_enter = None;
+            return true;
+        }
+        false
+    }
+}
+
+#[cfg(test)]
+#[path = "tablet_nav_tests.rs"]
+mod tests;

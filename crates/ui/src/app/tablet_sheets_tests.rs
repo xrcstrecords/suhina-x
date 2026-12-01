@@ -42,3 +42,14 @@ fn every_page_of_settings_has_an_icon_and_a_name_of_its_own() {
         assert!(shown.iter().skip(index + 1).all(|(other, other_name)| other != icon && other_name != name), "{name}");
     }
 }
+
+#[test]
+fn the_key_steps_its_root_round_twelve_and_its_scale_round_the_list() {
+    use suhina_engine::model::{Scale, ScaleMode};
+    assert_eq!(key_step(None, 0, 0), None);
+    assert_eq!(key_step(None, 1, 0), Some(serde_json::json!({ "root": 0, "mode": "major" })), "from none: C major");
+    let b = Scale::new(11, ScaleMode::Minor);
+    assert_eq!(key_step(b, 1, 0), Some(serde_json::json!({ "root": 0, "mode": "minor" })));
+    let c = Scale::new(0, ScaleMode::Major);
+    assert_eq!(key_step(c, 0, -1), Some(serde_json::json!({ "root": 0, "mode": "blues" })));
+}

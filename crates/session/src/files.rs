@@ -688,8 +688,9 @@ pub(crate) fn place_clip(
 ) -> Result<Value, CommandError> {
     let id = ContentId(p.contents.iter().map(|c| c.id.0).max().unwrap_or(0).checked_add(1).ok_or("too many clips")?);
     let length = source.length;
-    // A new MIDI clip takes the project's default scale (ADR 0001 › Amendment: clip scales).
-    let scale = if matches!(source.lane, LaneData::Notes(_)) { p.default_scale } else { None };
+    // A new MIDI clip follows the project's key (ADR 0001 › Amendment: clip scales, the
+    // project key).
+    let follows = matches!(source.lane, LaneData::Notes(_));
     p.contents.push(ClipContent {
         linked: false,
         id,
@@ -697,7 +698,8 @@ pub(crate) fn place_clip(
         length,
         lanes: vec![ContentLane { target: None, data: source.lane }].into(),
         extensions: Default::default(),
-        scale,
+        scale: None,
+        scale_follows: follows,
     });
     let clip_id = p.new_clip_id()?;
     let mut clip = Clip {

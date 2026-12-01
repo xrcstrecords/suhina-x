@@ -23,6 +23,7 @@ fn project() -> Project {
         lanes: lanes.into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     };
     let notes = vec![Note::new(0.0, 0.25, 60, 0.8), Note::new(0.25, 0.25, 62, 0.8)];
     suhina_test_support::with_ids(Project {

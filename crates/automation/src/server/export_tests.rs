@@ -24,6 +24,7 @@ fn project() -> Project {
                 .into(),
             extensions: suhina_engine::model::Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         arrangement: Arrangement {
             lanes: vec![ArrangementLane {

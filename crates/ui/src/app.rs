@@ -39,7 +39,10 @@ mod tablet;
 mod tablet_deck;
 mod tablet_icons;
 mod tablet_keyboard;
+mod tablet_mixer;
+mod tablet_nav;
 mod tablet_sheets;
+mod tablet_touch;
 mod tabs;
 mod themed_toolbar;
 mod typing_keys;
@@ -3972,7 +3975,13 @@ impl App {
                             self.view.selected = Some(first);
                         }
                         self.frame_trace.mark("view setup");
-                        session_view::show(ui, grid, &progress, &mut self.view, &mut actions);
+                        if self.tablet_page() == Some(crate::settings::tablet_settings::Page::Mixer) {
+                            // Tablet mode's mixer page: its own strips over the whole page.
+                            let rect = ui.available_rect_before_wrap();
+                            self.tablet_mixer(ui, rect, grid, &mut actions);
+                        } else {
+                            session_view::show(ui, grid, &progress, &mut self.view, &mut actions);
+                        }
                         self.arrangement.selected_tracks.clone_from(&self.view.selected_tracks);
                         self.frame_trace.mark("launcher view");
                         self.frame_trace.note(|| format!("launcher view, {} tracks", grid.columns.len()));

@@ -444,6 +444,7 @@ fn keys_project(tracks: usize) -> Project {
             .into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         arrangement: Arrangement {
             lanes: vec![ArrangementLane {

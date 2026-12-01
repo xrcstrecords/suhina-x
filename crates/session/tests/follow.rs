@@ -34,6 +34,7 @@ fn project_built() -> Project {
             .into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     };
     Project {
         tracks: vec![Track {

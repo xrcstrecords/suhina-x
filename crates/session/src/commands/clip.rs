@@ -933,7 +933,7 @@ pub(super) static COMMANDS: &[CommandSpec] = &[
     },
     CommandSpec {
         id: "clip.scale",
-        label: "The scale of a MIDI clip (root and mode, or null for none) and the project's default scale for new clips",
+        label: "The scale of a MIDI clip (root and mode, or null for none), whether it follows the project's key, and the project's key (default_scale)",
         params: &[CLIP_TRACK, CLIP, CLIP_INDEX, CLIP_SCENE],
         kind: CommandKind::READ,
         run: crate::scales::clip_scale,
@@ -941,7 +941,7 @@ pub(super) static COMMANDS: &[CommandSpec] = &[
     },
     CommandSpec {
         id: "clip.setScale",
-        label: "Set the scale of a clip: a MIDI clip's marks the piano roll's keys, an audio clip's says the key of its audio; clear it with off; a content other clips also play is copied for this clip first",
+        label: "Set the scale of a clip: a MIDI clip's marks the piano roll's keys, an audio clip's says the key of its audio; clear it with off, or follow the project's key with follow; a content other clips also play is copied for this clip first",
         params: &[
             CLIP_TRACK,
             CLIP,
@@ -950,6 +950,11 @@ pub(super) static COMMANDS: &[CommandSpec] = &[
             SCALE_ROOT,
             SCALE_MODE,
             optional("off", ParamType::Bool, "true clears the scale; not with root or mode"),
+            optional(
+                "follow",
+                ParamType::Bool,
+                "true: the clip follows the project's key (project.setDefaultScale), as new MIDI clips do; alone",
+            ),
         ],
         kind: CommandKind::EDIT,
         run: crate::scales::set_scale,

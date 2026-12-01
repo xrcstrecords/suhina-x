@@ -60,6 +60,7 @@ pub(super) fn notes(id: u32, notes: Vec<Note>) -> ClipContent {
         lanes: vec![ContentLane { target: None, data: LaneData::Notes(notes.into()) }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     }
 }
 
@@ -698,6 +699,7 @@ fn launched_audio_loops_from_its_start_marker() {
         lanes: vec![ContentLane { target: None, data: LaneData::Audio(region) }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     };
     // Loop beats 0..1 (0..0.5 s of the file), starting at beat 0.5.
     let c = Clip { offset: 0.5, audio: region_audio, ..clip(1, 1.0, true) };
@@ -744,6 +746,7 @@ fn a_launched_clip_s_plan_leaves_its_stretcher_to_the_stretch_thread() {
         lanes: vec![ContentLane { target: None, data: LaneData::Audio(region) }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     };
     let c = Clip { audio: region_audio, ..clip(1, 3.0, true) };
     let p = project(vec![content], vec![vec![with(c.clone())]]);
@@ -784,6 +787,7 @@ fn launched_unwarped_audio_loops_over_the_whole_file() {
         lanes: vec![ContentLane { target: None, data: LaneData::Audio(region) }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     };
     let launch = [(0.0, LaunchCommand::LaunchClip { column: 0, slot: 0 })];
     let looping =
@@ -833,6 +837,7 @@ fn stretched_sine() -> (Project, AudioPool) {
         lanes: vec![ContentLane { target: None, data: LaneData::Audio(region) }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     };
     (project(vec![content], vec![vec![with(Clip { audio: region_audio, ..clip(1, 2.0, true) })]]), audio)
 }

@@ -372,6 +372,7 @@ fn launcher_project_built() -> Project {
             .into(),
         extensions: suhina_model::Extensions::default(),
         scale: None,
+        scale_follows: false,
     });
     let clip = suhina_model::Clip {
         loop_range: Some(suhina_model::LoopRange { start: 0.0, end: 4.0 }),

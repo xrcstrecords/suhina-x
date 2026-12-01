@@ -654,7 +654,7 @@ the existing geometry. The selector reference below lists every element and id.
 ## Borders, fonts, dotted knobs and meters
 
 - `border-style` is `solid` (the initial value, so a border with only a width keeps the line it
-  always drew), `dotted` (round dots as wide as the border, a dot apart, following the corners) or
+  always drew), `dotted` (small upright squares as wide as the border, a square apart, following the corners) or
   `none`. The `border` shorthand sets the four widths, the style and the color in any order; as in
   CSS, what it leaves out is reset (`border: 1px red` draws no border, its style being `none`).
   `outline-style` takes `dotted` as well.
@@ -664,14 +664,22 @@ the existing geometry. The selector reference below lists every element and id.
 - `knob-ring { border-style: dotted; }` draws every knob without body artwork as 13 dots round its
   travel, lit up to its value in the knob's `accent-color` and unlit in the ring's `border-color`,
   with a needle in `knob-pointer`'s `color`.
-- `meter { meter-style: dots; }` draws levels as columns of square dots: lit in `meter-level`'s
-  `color` (its `[kind="hot"]` near the top), unlit in `meter-level`'s `background-color`.
+- `meter { meter-style: dots; }` draws levels as columns of square dots, `meter-segments` of them
+  (24 where it is not set): lit in `meter-level`'s `color` (its `[kind="hot"]` near the top),
+  unlit in `meter-level`'s `background-color`.
 - Tablet mode's elements are listed in the element reference and in
   [`docs/spec/tablet-mode.md`](../spec/tablet-mode.md) › The look; the built-in EITR Dotted theme
   (`crates/ui/themes/eitr-dotted/theme.css`) styles them all.
 - In tablet mode the menu page's icons are `menu-icon`s, strokes in its `color` at its
   `border-width`; the keyboard on the screen is `keyboard` with `keyboard-key[kind]` keys; a
   dialog's buttons are `button[kind="dialog"]`, the one that answers `[checked]`.
+- Tablet mode's mixer page is `tablet-mixer` with its `tablet-strip`s (`color` the track's;
+  its `accent-color` tints the strip), each topped by a `strip-name`; its knobs are
+  `knob[kind="strip"]`, its pills `button[kind="pill"]`, its device rows
+  `button[kind="device-row"]`, M S R `button[kind="strip-mute"]`, `"strip-solo"` and
+  `"strip-arm"`, the peak readout `peak[kind]` (`ok`, `hot`, `clip`), the fader
+  `fader[kind="tablet"]` and a pill's list `tablet-sheet` with `list-row[kind="sheet"]` rows.
+  Where the arrow keys are is `tablet-focus`.
 
 ## Selectors by area
 

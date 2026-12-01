@@ -26,6 +26,7 @@ fn a_project_files_device_params_reach_the_render() {
                 lanes: vec![ContentLane { target: None, data: LaneData::Notes(notes.into()) }].into(),
                 extensions: Extensions::default(),
                 scale: None,
+                scale_follows: false,
             }],
             arrangement: Arrangement {
                 lanes: vec![ArrangementLane {

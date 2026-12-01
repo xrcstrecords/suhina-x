@@ -93,6 +93,7 @@ pub const ATTRIBUTES: &[(&str, &str)] = &[
     ("detail", "where the window has its detail area: below, full-width or beside"),
     ("browser", "the side the window shows its browser on, left or right, while it shows"),
     ("menu-bar", "a window with its own menu bar"),
+    ("scale", "a key of tablet mode's deck by the project's key: in it, out of it, or its root"),
     (
         "size",
         "the piano roll's toolbar at its Toolbar size: normal, large or larger; a track header by its height: tiny, small, normal or spacious",
@@ -670,11 +671,11 @@ pub const ELEMENTS: &[Element] = &[
         .attributes(&["kind"]),
     element("lcd", Container, "The project display in tablet mode's top bar: the project's name, the position, the time, the tempo and the CPU; a tap opens the project sheet. Its words are `label`s, the name `label[kind=\"title\"]`.")
         .parts(&["label"]),
-    element("deck", Region, "Tablet mode's deck along the bottom, `deck[kind]` by its mode: `pads`, `knobs`, `mute`, `mix`, `steps` or `keys`. Its knobs are `knob`s, its faders `fader`s and its meters `meter`s.")
+    element("deck", Region, "Tablet mode's deck along the bottom, `deck[kind]` by its mode: `pads`, `keys`, `chords`, `knobs`, `mute`, `mix` or `steps`. Its knobs are `knob`s, its faders `fader`s and its meters `meter`s.")
         .parts(&["deck-pad", "knob", "fader", "meter", "button", "label"])
         .attributes(&["kind"]),
-    element("deck-pad", Control, "A pad of the deck: a note pad (`deck-pad[kind=\"note\"]`), a step (`[kind=\"step\"]`, `[checked]` on a step with a note, `[playing]` on the step that plays), a track's mute pad (`[kind=\"mute\"]`, `[checked]` while the track sounds, `[muted]` while it is muted), a key (`[kind=\"white\"]`, `[kind=\"black\"]`). `color` is the track's color; `[selected]` marks the selected track's pad; `:active` while it is held.")
-        .attributes(&["kind", "checked", "playing", "muted", "selected", "color"]),
+    element("deck-pad", Control, "A pad of the deck: a note pad (`deck-pad[kind=\"note\"]`), a step (`[kind=\"step\"]`, `[checked]` on a step with a note, `[playing]` on the step that plays), a track's mute pad (`[kind=\"mute\"]`, `[checked]` while the track sounds, `[muted]` while it is muted), a key (`[kind=\"white\"]`, `[kind=\"black\"]`, with a project key `[scale]` `in`, `out` or `root`), the pad of the project key's root (`[kind=\"root\"]`) and a chord pad (`[kind=\"chord\"]`). `color` is the track's color; `[selected]` marks the selected track's pad; `:active` while it is held.")
+        .attributes(&["kind", "checked", "playing", "muted", "selected", "color", "scale"]),
     element("menu-grid", Region, "Tablet mode's menu page: a `menu-tile` with its icon for each page of Settings and each menu of the menu bar, then the open menu's items as `list-row`s; `menu-grid[kind=\"settings\"]` a page of Settings opened from its icon, its settings drawn zoomed under its title.")
         .parts(&["menu-tile", "list-row", "button", "label"]),
     element("menu-tile", Control, "A tile of tablet mode's menu page: a page of Settings or a menu of the menu bar, its `menu-icon` over its name, `[checked]` on the menu that is open.")
@@ -688,6 +689,16 @@ pub const ELEMENTS: &[Element] = &[
         .attributes(&["kind", "checked"]),
     element("project-sheet", Region, "Tablet mode's project sheet, opened from the project display: the projects, the project's settings and the buttons that open, save and export.")
         .parts(&["list-row", "button", "label"]),
+    element("tablet-mixer", Region, "Tablet mode's mixer page: eight `tablet-strip`s and the main one, each as wide as the others.")
+        .parts(&["tablet-strip", "tablet-sheet", "tablet-focus"]),
+    element("tablet-strip", Container, "A strip of tablet mode's mixer: `tablet-strip[kind]` `track`, `return` or `main`, `color` the track's color, `[selected]` on the selected track's. Its `accent-color` is laid over its background at a sixth, tinting the strip. Its parts: the `strip-name` block, the knobs (`knob[kind=\"strip\"]`), the pills (`button[kind=\"pill\"]`, `[checked]` while it routes something), the device rows (`button[kind=\"device-row\"][state]`, `on` or `off`, its `accent-color` the dot of a device that is off), `button[kind=\"add-device\"]`, M S R (`button[kind=\"strip-mute\"]`, `[kind=\"strip-solo\"]`, `[kind=\"strip-arm\"]`, `[checked]` while on), the `peak` readout, the fader (`fader[kind=\"tablet\"]`), the meter and the dB (`label[kind=\"db\"]`).")
+        .parts(&["strip-name", "knob", "button", "peak", "fader", "meter", "label"])
+        .attributes(&["kind", "selected", "color"]),
+    element("strip-name", Part, "The name block on top of a `tablet-strip`: the track's number and name; `color` the track's color, `strip-name[kind=\"main\"]` the main strip's.").attributes(&["kind", "color"]),
+    element("peak", Part, "The held peak in dBFS over a meter of tablet mode's mixer, numbers only: `peak[kind=\"ok\"]`, `[kind=\"hot\"]` above -6 dBFS and `[kind=\"clip\"]` at 0 dBFS or over; a tap resets it.").attributes(&["kind"]),
+    element("tablet-sheet", Region, "A big list over tablet mode's mixer, opened from a pill: its title `label[kind=\"title\"]`, its rows `list-row[kind=\"sheet\"]` (`[selected]` on the one set), the channel's `< n >` and Monitor's buttons.")
+        .parts(&["list-row", "button", "label"]),
+    element("tablet-focus", Part, "Where the arrow keys (a game pad's D-pad) are in tablet mode: an outline round the item Enter acts on."),
 ];
 
 /// The element named `name`.

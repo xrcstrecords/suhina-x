@@ -1502,6 +1502,7 @@ fn the_first_beat_item_counts_a_patterns_other_lanes() {
             lanes: vec![lane(1, 1.0), lane(2, 0.25)].into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         ..Project::default()
     };
@@ -1537,6 +1538,7 @@ fn the_first_beat_item_takes_only_an_eighth_on_a_clip_that_swings() {
             .into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         ..Project::default()
     };

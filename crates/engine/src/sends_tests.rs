@@ -45,6 +45,7 @@ fn sending(level: f64, pre_fader: bool, return_devices: Vec<Device>) -> Project 
             .into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         arrangement: Arrangement {
             lanes: vec![ArrangementLane {

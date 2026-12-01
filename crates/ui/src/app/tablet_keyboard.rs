@@ -114,6 +114,8 @@ pub(super) struct KeyboardState {
     pub pending: Vec<egui::Event>,
     /// HIDE let go of this field: the keyboard stays away until another field takes the keys.
     pub hidden_for: Option<Id>,
+    /// The key the arrow keys are on (its row and its place in the row), once they were used.
+    pub focus: Option<(usize, usize)>,
 }
 
 impl App {
@@ -199,7 +201,7 @@ impl App {
                     let width = units * unit + GAP * (row.len() as f32 - 1.0);
                     let mut x = inner.center().x - width / 2.0;
                     let y = inner.top() + index as f32 * (height + GAP);
-                    for (key, w) in row {
+                    for (place, (key, w)) in row.iter().enumerate() {
                         let key_rect = Rect::from_min_size(Pos2::new(x, y), Vec2::new(w * unit, height));
                         x = key_rect.right() + GAP;
                         let label = key.label(shift);
@@ -229,11 +231,23 @@ impl App {
                         if response.clicked() {
                             pressed = Some(*key);
                         }
+                        if self.tablet.nav_shown && self.tablet.keyboard.focus == Some((index, place)) {
+                            super::tablet_mixer::focus_ring(ui, key_rect);
+                        }
                     }
                 }
             });
+        if let Some(key) = pressed {
+            self.tablet_keyboard_press(ctx, key);
+        }
+    }
+
+    /// A key of the keyboard on the screen pressed: by a tap, or by Enter while the arrow keys
+    /// are on it.
+    pub(super) fn tablet_keyboard_press(&mut self, ctx: &egui::Context, key: Key) {
         let state = &mut self.tablet.keyboard;
-        match pressed {
+        let Some(target) = state.target else { return };
+        match Some(key) {
             Some(Key::Shift) => state.shift = !state.shift,
             Some(Key::Hide) => {
                 state.hidden_for = Some(target);

@@ -234,6 +234,7 @@ pub(super) fn project_with_audio() -> (suhina_engine::model::Project, suhina_ui:
         lanes: vec![ContentLane { target: None, data: LaneData::Audio(region) }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     });
     let clip = Clip {
         id: Default::default(),

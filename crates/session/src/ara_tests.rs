@@ -28,6 +28,7 @@ fn content(id: u32, region: AudioRegion) -> ClipContent {
         lanes: vec![ContentLane { target: None, data: LaneData::Audio(region) }].into(),
         extensions: Default::default(),
         scale: None,
+        scale_follows: false,
     }
 }
 
