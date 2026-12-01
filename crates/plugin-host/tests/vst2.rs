@@ -36,6 +36,7 @@ fn start() -> (Plugin, suhina_plugins::PluginAudio) {
         plugin: "test:vst2".into(),
         channels: 2,
         max_frames: 256,
+        block_frames: 256,
         sample_rate: 48_000.0,
         timeout: PATIENT,
         group: None,

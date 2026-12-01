@@ -16,6 +16,7 @@ fn audio_reset_discards_a_plugins_buffered_sound_without_reloading_it() {
         plugin: "test:clap-delay".into(),
         channels: 2,
         max_frames: 512,
+        block_frames: 512,
         sample_rate: 48_000.0,
         timeout,
         group: None,
@@ -50,6 +51,7 @@ fn audio_reset_keeps_instance_state_and_link() {
             plugin: spec.into(),
             channels: 2,
             max_frames: 512,
+            block_frames: 512,
             sample_rate: 44_100.0,
             timeout,
             group: None,
@@ -86,6 +88,7 @@ fn rate_changes_keep_clap_and_vst3_state_and_the_audio_link() {
             plugin: spec.into(),
             channels: 2,
             max_frames: 512,
+            block_frames: 512,
             sample_rate: 44_100.0,
             timeout,
             group: None,
@@ -102,7 +105,7 @@ fn rate_changes_keep_clap_and_vst3_state_and_the_audio_link() {
         assert!(baseline.iter().any(|s| *s != 0.0));
         for rate in [48_000.0, 96_000.0, 44_100.0, 44_100.0] {
             // The output owner has the audio half; the control half remains in the session.
-            audio.reconfigure(rate, timeout).unwrap();
+            audio.reconfigure(rate, 512, timeout).unwrap();
             assert_eq!(plugin.process_id(), process, "{spec}");
             assert_eq!(plugin.save_state().unwrap(), before, "{spec}");
             output.fill(f32::NAN);
@@ -125,6 +128,7 @@ fn retained_processors_update_the_graph_latency_without_reloading() {
             plugin: "test:clap".into(),
             channels: 2,
             max_frames: 512,
+            block_frames: 512,
             sample_rate: 44_100.0,
             timeout,
             group: Some("retained-reconfiguration-test".into()),
@@ -136,10 +140,56 @@ fn retained_processors_update_the_graph_latency_without_reloading() {
     }
     let pid = controls[0].process_id();
     assert_eq!(controls[1].process_id(), pid);
-    processors.reconfigure(48_000, timeout).unwrap();
+    processors.reconfigure(48_000, 512, timeout).unwrap();
     for (index, control) in controls.iter_mut().enumerate() {
         assert_eq!(control.process_id(), pid);
         assert!(control.save_state().is_ok());
         assert_eq!(processors.info()[&(index as u64 + 1)].latency, control.latency());
     }
+}
+
+/// A plug-in is set up for the engine's block, not the link's whole buffer, so one that sizes
+/// its latency by that block (`test:vst3-block`: the block and 255 frames, as some emulations
+/// do) delays the mix by no more than it must; a new block sets it up again.
+#[test]
+fn a_plug_in_is_set_up_for_the_engines_block_and_again_when_it_changes() {
+    use suhina_engine::{PluginSlotInfo, Plugins};
+    use suhina_session::Hosted;
+    let timeout = Duration::from_secs(10);
+    let (mut plugin, mut audio) = Plugin::start(Launch {
+        host: PathBuf::from(env!("CARGO_BIN_EXE_suhina-plugin-host")),
+        plugin: "test:vst3-block".into(),
+        channels: 2,
+        max_frames: 1024,
+        block_frames: 32,
+        sample_rate: 48_000.0,
+        timeout,
+        group: None,
+        ara: None,
+    })
+    .unwrap();
+    assert_eq!(plugin.latency(), 32 + 255, "set up for 32 frames, not the link's 1024");
+    assert_eq!((audio.block_frames(), audio.max_frames()), (32, 1024));
+    let mut output = [f32::NAN; 64];
+    assert_eq!(audio.process(&[0.5; 64], &mut output, timeout), suhina_plugins::Outcome::Done);
+
+    assert_eq!(audio.reconfigure(48_000.0, 256, timeout).unwrap(), 256 + 255);
+    assert_eq!(audio.block_frames(), 256);
+    // Never more than the link holds.
+    assert_eq!(audio.reconfigure(48_000.0, 4096, timeout).unwrap(), 1024 + 255);
+    // A crash restart sets the new instance up for the block in effect.
+    let pid = plugin.process_id();
+    assert_eq!(audio.reconfigure(48_000.0, 64, timeout).unwrap(), 64 + 255);
+    let mut audio = plugin.restart().unwrap();
+    assert_ne!(plugin.process_id(), pid);
+    assert_eq!((plugin.latency(), audio.block_frames()), (64 + 255, 64));
+    assert_eq!(audio.process(&[0.5; 64], &mut output, timeout), suhina_plugins::Outcome::Done);
+
+    // Retained processors are set up again for the audio output's block, and the graph hears
+    // their new latency.
+    let mut processors = Plugins::new();
+    processors.insert(1, PluginSlotInfo { instrument: false, latency: 0 }, Box::new(Hosted::new(audio)));
+    processors.reconfigure(48_000, 128, timeout).unwrap();
+    assert_eq!(processors.block_frames(), 128);
+    assert_eq!(processors.info()[&1].latency, 128 + 255);
 }

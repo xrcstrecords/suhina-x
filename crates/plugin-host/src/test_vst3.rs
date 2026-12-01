@@ -23,6 +23,10 @@
 //! own, so no other test's plug-in, in a host that was running before the gate was named, is held
 //! or misses the gate.
 //!
+//! `test:vst3-block` is the same plug-in, except that it reports a latency of the largest block
+//! it is set up for ([`BLOCK_LATENCY`] frames more), as some emulations do: a test sees what
+//! the host told it.
+//!
 //! `test:vst3-mix` is the same plug-in, except that its first output channel is the mean of the
 //! first two, so it shows whether its second input was filled.
 
@@ -36,6 +40,8 @@ use vst3::{Class, ComPtr, ComRef, ComWrapper, uid};
 
 /// Latency the test plug-in reports at first, in frames.
 pub(crate) const LATENCY: u32 = 32;
+/// What `test:vst3-block` adds to the largest block it is set up for, as its latency.
+pub(crate) const BLOCK_LATENCY: u32 = 255;
 /// Most latency its latency parameter sets, in frames.
 pub(crate) const MAX_LATENCY: u32 = 4096;
 /// The id of its latency parameter.
@@ -72,6 +78,8 @@ struct Processor {
     mix: bool,
     /// Whether its state reads honour the tests' state-read gate (`test:vst3-gate`).
     gate: bool,
+    /// Whether its latency follows the block it is set up for (`test:vst3-block`).
+    block: bool,
 }
 
 impl Class for Processor {
@@ -218,7 +226,13 @@ impl IAudioProcessorTrait for Processor {
         self.latency.load(Ordering::Acquire)
     }
 
-    unsafe fn setupProcessing(&self, _setup: *mut ProcessSetup) -> tresult {
+    unsafe fn setupProcessing(&self, setup: *mut ProcessSetup) -> tresult {
+        if self.block {
+            // SAFETY: the host passes a live setup for the call, or null.
+            let Some(setup) = (unsafe { setup.as_ref() }) else { return kInvalidArgument };
+            let frames = u32::try_from(setup.maxSamplesPerBlock).unwrap_or(0);
+            self.latency.store(frames.saturating_add(BLOCK_LATENCY), Ordering::Release);
+        }
         kResultOk
     }
 
@@ -623,6 +637,8 @@ struct Factory {
     mix: bool,
     /// Whether it makes `test:vst3-gate`'s processor.
     gate: bool,
+    /// Whether it makes `test:vst3-block`'s processor.
+    block: bool,
 }
 
 impl Class for Factory {
@@ -666,6 +682,7 @@ impl IPluginFactoryTrait for Factory {
                 latency: AtomicU32::new(LATENCY),
                 mix: self.mix,
                 gate: self.gate,
+                block: self.block,
             })
             .to_com_ptr::<FUnknown>(),
             CONTROLLER_CID => ComWrapper::new(Controller::default()).to_com_ptr::<FUnknown>(),
@@ -702,6 +719,6 @@ impl IPluginFactory2Trait for Factory {
 
 /// The factory, as a module's `GetPluginFactory` would give it; with `mix`, `test:vst3-mix`'s, with
 /// `gate`, `test:vst3-gate`'s.
-pub(crate) fn factory(mix: bool, gate: bool) -> Option<ComPtr<IPluginFactory>> {
-    ComWrapper::new(Factory { mix, gate }).to_com_ptr::<IPluginFactory>()
+pub(crate) fn factory(mix: bool, gate: bool, block: bool) -> Option<ComPtr<IPluginFactory>> {
+    ComWrapper::new(Factory { mix, gate, block }).to_com_ptr::<IPluginFactory>()
 }

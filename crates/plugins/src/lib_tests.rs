@@ -11,6 +11,7 @@ fn repeated_misses_skip_recovery_wait_but_a_late_answer_can_recover() {
         unanswered: Arc::new(AtomicU32::new(0)),
         group: std::sync::Weak::new(),
         sample_rate: Arc::new(AtomicU64::new(44100.0f64.to_bits())),
+        block_frames: Arc::new(AtomicU32::new(16)),
         instance: 1,
         process: 1,
     };

@@ -28,6 +28,7 @@ fn launch() -> Option<Launch> {
         plugin,
         channels: 2,
         max_frames: 512,
+        block_frames: 512,
         sample_rate: 48_000.0,
         timeout: Duration::from_secs(120),
         group: None,

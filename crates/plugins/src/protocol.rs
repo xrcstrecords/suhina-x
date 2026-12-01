@@ -26,7 +26,7 @@
 use serde_json::{Value, json};
 
 /// Bumped whenever a message or the audio-link layout changes; both sides refuse a different version.
-pub const VERSION: u64 = 21;
+pub const VERSION: u64 = 22;
 /// Longest line either side accepts; state blobs are hex, so this bounds them at 32 MiB.
 pub const MAX_LINE: usize = 64 * 1024 * 1024;
 
@@ -438,11 +438,13 @@ pub enum Message {
         instance: u32,
         latency: u32,
     },
-    /// Reconfigure a quiescent instance without destroying it. The shared audio link's
-    /// maximum block capacity stays unchanged. Answered only after reactivation.
+    /// Reconfigure a quiescent instance without destroying it, for a new sample rate or a new
+    /// largest block (`block_frames`, which the engine has written to the audio link too). The
+    /// shared audio link's buffers keep their size. Answered only after reactivation.
     Reconfigure {
         instance: u32,
         sample_rate: f64,
+        block_frames: u32,
     },
     Reconfigured {
         instance: u32,
@@ -771,8 +773,8 @@ impl Message {
             Self::Loaded { instance, latency, edits_clips } => {
                 json!({ "op": "loaded", "instance": instance, "latency": latency, "edits_clips": edits_clips })
             }
-            Self::Reconfigure { instance, sample_rate } => {
-                json!({ "op": "reconfigure", "instance": instance, "sample_rate": sample_rate })
+            Self::Reconfigure { instance, sample_rate, block_frames } => {
+                json!({ "op": "reconfigure", "instance": instance, "sample_rate": sample_rate, "block_frames": block_frames })
             }
             Self::ResetAudio { instance } => json!({ "op": "reset_audio", "instance": instance }),
             Self::AudioReset { instance, latency } => {
@@ -927,6 +929,7 @@ impl Message {
                     .get("sample_rate")
                     .and_then(Value::as_f64)
                     .filter(|r| r.is_finite() && *r > 0.0 && *r <= 768_000.0)?,
+                block_frames: small("block_frames").filter(|n| (1..=suhina_ipc::MAX_FRAMES).contains(n))?,
             },
             "reconfigured" => Self::Reconfigured { instance: instance()?, latency: small("latency")? },
             "load" => Self::Load {

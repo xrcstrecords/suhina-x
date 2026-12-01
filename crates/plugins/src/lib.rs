@@ -128,7 +128,13 @@ pub struct Launch {
     /// What to load, as the host names it.
     pub plugin: String,
     pub channels: u32,
+    /// Frames the audio link's buffers hold: the longest block it can carry.
     pub max_frames: u32,
+    /// The longest block the engine hands the plug-in, which it is prepared for (VST3
+    /// `maxSamplesPerBlock`, CLAP `max_frames_count`, VST2 `effSetBlockSize`): the engine's
+    /// block, so a plug-in that sizes its latency by it does not delay the mix by more. Within
+    /// 1 … `max_frames`; the engine never sends a longer block.
+    pub block_frames: u32,
     pub sample_rate: f64,
     /// How long to wait for the host to start, load the plug-in or answer a request.
     pub timeout: Duration,
@@ -156,6 +162,9 @@ pub struct PluginAudio {
     /// Used only while the renderer is quiescent, never by a render callback.
     group: std::sync::Weak<Mutex<Group>>,
     sample_rate: Arc<AtomicU64>,
+    /// The longest block the plug-in is prepared for, shared with the control half like
+    /// `sample_rate`.
+    block_frames: Arc<AtomicU32>,
     link: Link,
     unanswered: Arc<AtomicU32>,
     /// The instance's number in its host process.
@@ -204,7 +213,9 @@ impl PluginAudio {
     /// Reconfigures a quiescent audio link. Not real-time safe: call only after the old
     /// renderer has stopped and before the new one starts. The control half may stay on
     /// its session thread, including while an editor is open.
-    pub fn reconfigure(&mut self, sample_rate: f64, timeout: Duration) -> Result<u32, PluginError> {
+    /// `block_frames` is the longest block the engine hands it from now on, within 1 … the
+    /// link's [`PluginAudio::max_frames`].
+    pub fn reconfigure(&mut self, sample_rate: f64, block_frames: u32, timeout: Duration) -> Result<u32, PluginError> {
         if !sample_rate.is_finite() || sample_rate <= 0.0 || sample_rate > 768_000.0 {
             return Err(PluginError::Protocol("invalid sample rate".into()));
         }
@@ -215,9 +226,10 @@ impl PluginAudio {
             return Err(PluginError::Protocol("the host process was replaced".into()));
         }
         let instance = self.instance;
+        let block_frames = self.link.set_block_frames(block_frames);
         let reply = group.request(
             Some(instance),
-            &Message::Reconfigure { instance, sample_rate },
+            &Message::Reconfigure { instance, sample_rate, block_frames },
             "reconfigure",
             deadline.saturating_duration_since(Instant::now()),
             |m| matches!(m, Message::Reconfigured { instance: i, .. } if *i == instance),
@@ -225,6 +237,7 @@ impl PluginAudio {
         match reply {
             Message::Reconfigured { latency, .. } => {
                 self.sample_rate.store(sample_rate.to_bits(), Ordering::Release);
+                self.block_frames.store(block_frames, Ordering::Release);
                 group.note(&Message::LatencyChanged { instance, latency });
                 Ok(latency)
             }
@@ -259,6 +272,16 @@ impl PluginAudio {
     /// a key (sidechain) rides in the third and fourth (`docs/spec/sidechain.md` › Plug-in buses).
     pub fn channels(&self) -> u32 {
         self.link.channels()
+    }
+
+    /// Frames the link's buffers hold.
+    pub fn max_frames(&self) -> u32 {
+        self.link.max_frames()
+    }
+
+    /// The longest block the plug-in is prepared for; the engine never hands it a longer one.
+    pub fn block_frames(&self) -> u32 {
+        self.link.block_frames()
     }
 
     /// The first half of [`PluginAudio::process_with_events`]: sends the block (at most
@@ -895,6 +918,7 @@ impl Group {
     /// Returns the generation it was loaded into, its latency and its link.
     fn load(&mut self, launch: &Launch, instance: u32) -> Result<(u64, u32, bool, Link), PluginError> {
         let mut link = Link::create(launch.channels, launch.max_frames)?;
+        link.set_block_frames(launch.block_frames);
         if !self.alive() {
             self.spawn(launch)?;
         }
@@ -976,6 +1000,8 @@ fn next_instance() -> u32 {
 pub struct Plugin {
     /// Shared with the retained audio half so a later crash restart uses its current rate.
     sample_rate: Arc<AtomicU64>,
+    /// Likewise the longest block it is prepared for.
+    block_frames: Arc<AtomicU32>,
     launch: Launch,
     group: Arc<Mutex<Group>>,
     instance: u32,
@@ -1018,9 +1044,11 @@ impl Plugin {
         };
         let unanswered = Arc::new(AtomicU32::new(0));
         let sample_rate = Arc::new(AtomicU64::new(launch.sample_rate.to_bits()));
+        let block_frames = Arc::new(AtomicU32::new(link.block_frames()));
         let audio_group = Arc::downgrade(&group);
         let plugin = Self {
             sample_rate: Arc::clone(&sample_rate),
+            block_frames: Arc::clone(&block_frames),
             launch,
             group,
             instance,
@@ -1035,7 +1063,18 @@ impl Plugin {
             editor_size: None,
             last_health: Health::Running,
         };
-        Ok((plugin, PluginAudio { link, unanswered, instance, process: generation, group: audio_group, sample_rate }))
+        Ok((
+            plugin,
+            PluginAudio {
+                link,
+                unanswered,
+                instance,
+                process: generation,
+                group: audio_group,
+                sample_rate,
+                block_frames,
+            },
+        ))
     }
 
     /// Delay the plug-in adds, in frames, as it last reported: when it loaded, or since (see
@@ -1247,16 +1286,19 @@ impl Plugin {
         self.params_within(self.launch.timeout)
     }
 
-    /// Changes the audio rate without replacing the instance or its editor. The caller
-    /// must stop submitting audio first. A failed request requires explicit recovery.
+    /// Changes the audio rate without replacing the instance or its editor, keeping the
+    /// longest block it is prepared for (only the audio half, which holds the link, changes
+    /// that: [`PluginAudio::reconfigure`]). The caller must stop submitting audio first. A
+    /// failed request requires explicit recovery.
     pub fn reconfigure(&mut self, sample_rate: f64, timeout: Duration) -> Result<u32, PluginError> {
         if !sample_rate.is_finite() || sample_rate <= 0.0 || sample_rate > 768_000.0 {
             return Err(PluginError::Protocol("invalid sample rate".into()));
         }
         let instance = self.instance;
+        let block_frames = self.block_frames.load(Ordering::Acquire);
         let reply = self.request_within(
             timeout,
-            &Message::Reconfigure { instance, sample_rate },
+            &Message::Reconfigure { instance, sample_rate, block_frames },
             "reconfigure",
             |m| matches!(m, Message::Reconfigured { instance: i, .. } if *i == instance),
         )?;
@@ -1542,6 +1584,7 @@ impl Plugin {
     /// process of its own always gets a new process.
     pub fn restart(&mut self) -> Result<PluginAudio, PluginError> {
         self.launch.sample_rate = f64::from_bits(self.sample_rate.load(Ordering::Acquire));
+        self.launch.block_frames = self.block_frames.load(Ordering::Acquire);
         // The instance being replaced: if its audio thread is stuck in a shared process, that
         // process cannot let it go and is ended. Read before the counter is replaced below.
         let own_hung = self.unanswered.load(Ordering::Relaxed) >= HUNG_AFTER;
@@ -1594,6 +1637,7 @@ impl Plugin {
             process: generation,
             group: Arc::downgrade(&self.group),
             sample_rate: Arc::clone(&self.sample_rate),
+            block_frames: Arc::clone(&self.block_frames),
         };
         let params = std::mem::take(&mut *lock(&self.params_since));
         if let Some(state) = self.kept.get().cloned() {

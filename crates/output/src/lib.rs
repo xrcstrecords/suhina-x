@@ -1543,9 +1543,18 @@ impl LiveOutput for Live {
     }
 }
 
+/// The longest block the engine hands a plug-in when it renders in blocks of `block` frames:
+/// that block, within what its buffers hold ([`suhina_engine::MAX_BLOCK_FRAMES`]).
+fn plugin_block(block: usize) -> usize {
+    let mut plugins = Plugins::new();
+    plugins.set_block_frames(block);
+    plugins.block_frames()
+}
+
 /// Plays `project` with its transport stopped on the output `choice` names (see
 /// [`AudioSystem::open`]), from a thread that owns the stream. `previous` is closed first; its
-/// plug-ins carry over, reconfigured while quiescent when the sample rate changes.
+/// plug-ins carry over, reconfigured while quiescent when the sample rate or the engine's
+/// block changes.
 pub fn open_chosen(
     project: &Project,
     audio: &AudioPool,
@@ -1565,14 +1574,21 @@ pub fn open_chosen(
     let owner = Owner::start(Arc::clone(&OUTPUT_OCCUPIED), move |owner_requests, closed| {
         let started = (|| {
             let (mut output, device, producer, progress) = open_fitting(&choice)?;
+            // Plug-ins are prepared for the engine's block, not the engine's largest: one that
+            // sizes its latency by the block it is told of then delays the mix no more than it
+            // must. The renderer never hands one a longer block.
             let (plugins, kept) = match carried {
                 Some((rate, mut plugins)) => {
-                    if rate != output.sample_rate {
-                        plugins.reconfigure(output.sample_rate, std::time::Duration::from_secs(10))?;
+                    if rate != output.sample_rate || plugins.block_frames() != plugin_block(output.block) {
+                        plugins.reconfigure(output.sample_rate, output.block, std::time::Duration::from_secs(10))?;
                     }
                     (plugins, true)
                 }
-                _ => (Plugins::new(), false),
+                _ => {
+                    let mut plugins = Plugins::new();
+                    plugins.set_block_frames(output.block);
+                    (plugins, false)
+                }
             };
             let mut renderer = Renderer::build(
                 &project,

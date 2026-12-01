@@ -130,6 +130,8 @@ pub(crate) struct Updater {
     /// What makes the devices of every graph built (#1147).
     devices: crate::Devices,
     sample_rate: u32,
+    /// The renderer's [`Renderer::plugin_block`](crate::Renderer::plugin_block).
+    pub(crate) plugin_block: usize,
     stretch: Option<StretchThread>,
     params: Producer<ParamChange>,
     param_seq: u64,
@@ -218,6 +220,7 @@ impl Renderer {
             assets: Arc::clone(&self.assets),
             devices: Arc::clone(&self.devices),
             sample_rate: self.sample_rate,
+            plugin_block: self.plugin_block,
             stretch: None,
             params,
             param_seq: 0,
@@ -821,6 +824,7 @@ impl Controller {
             steps: updater.plugin_steps.clone(),
             processors: HashMap::new(),
             carried: false,
+            block_frames: updater.plugin_block,
         };
         let mut graph = Graph::build(
             project,
@@ -1078,6 +1082,12 @@ impl Controller {
     /// The renderer's sample rate.
     pub fn sample_rate(&self) -> u32 {
         self.updater.sample_rate
+    }
+
+    /// The longest block the renderer hands any plug-in, as it was when this controller was
+    /// made: a plug-in started for it is to be prepared for that ([`Plugins::block_frames`](crate::Plugins::block_frames)).
+    pub fn plugin_block(&self) -> usize {
+        self.updater.plugin_block
     }
 
     /// Runs the renderer's stretch worker on a thread of its own (ADR 0003), for this graph and

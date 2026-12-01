@@ -654,10 +654,20 @@ impl Instance {
     }
 }
 
+/// The longest block a plug-in started for the engine is prepared for: the engine's
+/// (`block_frames`), within 1 … [`MAX_BLOCK_FRAMES`], which the link's buffers hold.
+pub(crate) fn launch_block(block_frames: usize) -> u32 {
+    let frames = if block_frames == 0 { MAX_BLOCK_FRAMES } else { block_frames.min(MAX_BLOCK_FRAMES) };
+    u32::try_from(frames).unwrap_or(1)
+}
+
 /// The plug-ins one project runs, while it plays.
 pub struct Rack {
     env: Option<std::sync::Arc<PluginEnv>>,
     sample_rate: u32,
+    /// The longest block the engine hands a plug-in ([`Player::plugin_block`]): what each one
+    /// started is prepared for, so one that sizes its latency by it adds no more than it must.
+    block_frames: usize,
     instances: HashMap<u64, Instance>,
     /// The state reads an export gathers with ([`Rack::gather_states`]): a round tracked
     /// independently of the live instances, so a project's stop while a read is out — the
@@ -728,6 +738,7 @@ impl Default for Rack {
             notices: Vec::new(),
             env: None,
             sample_rate: 0,
+            block_frames: 0,
             instances: HashMap::new(),
             state_gather: None,
             kept: HashMap::new(),
@@ -1059,11 +1070,13 @@ impl Rack {
 
     /// The output has acknowledged reconfiguration of the retained audio processors.
     /// Prevent the next sync from replacing their still-live control halves.
-    pub(crate) fn retain_at_rate(&mut self, sample_rate: u32) {
-        if self.sample_rate == sample_rate {
+    /// Likewise for a new longest block (`block_frames`), which they were reconfigured for too.
+    pub(crate) fn retain_at_rate(&mut self, sample_rate: u32, block_frames: usize) {
+        if self.sample_rate == sample_rate && self.block_frames == block_frames {
             return;
         }
         self.sample_rate = sample_rate;
+        self.block_frames = block_frames;
         // A start still in flight has no processor in the returned renderer and therefore
         // was not reconfigured. Retire its old-generation result and start it at the new rate.
         self.instances.retain(|_, instance| !matches!(instance.status, PluginStatus::Loading));
@@ -1434,9 +1447,11 @@ impl Rack {
         };
         let Some(env) = self.env.clone() else { return notices };
         let sample_rate = player.sample_rate();
-        if sample_rate != self.sample_rate {
+        let block_frames = player.plugin_block();
+        if sample_rate != self.sample_rate || block_frames != self.block_frames {
             self.stop_all();
             self.sample_rate = sample_rate;
+            self.block_frames = block_frames;
         }
         let devices = plugin_devices(project);
         for device in &devices {
@@ -1502,6 +1517,7 @@ impl Rack {
                 plugin: matched.plugin.spec(),
                 channels: 4,
                 max_frames: MAX_BLOCK_FRAMES as u32,
+                block_frames: launch_block(self.block_frames),
                 sample_rate: f64::from(sample_rate),
                 timeout: START_TIMEOUT,
                 group: env.launch_group(&matched),

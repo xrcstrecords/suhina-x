@@ -81,6 +81,7 @@ fn capture_instrument_and_mix_around_pause() {
         plugin: spec,
         channels: 2,
         max_frames: 2048,
+        block_frames: 2048,
         sample_rate: 48_000.0,
         timeout,
         group: None,
@@ -96,7 +97,7 @@ fn capture_instrument_and_mix_around_pause() {
     if rate != 48_000 {
         let pid = control.process_id();
         let seat = audio.seat();
-        audio.reconfigure(f64::from(rate), timeout).unwrap();
+        audio.reconfigure(f64::from(rate), audio.block_frames(), timeout).unwrap();
         assert_eq!(control.process_id(), pid);
         assert_eq!(audio.seat(), seat, "the retained instance changed");
     }

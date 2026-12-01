@@ -1034,7 +1034,7 @@ impl Session {
 
     pub(crate) fn retain_plugins_at_player_rate(&mut self) {
         if let Some(player) = &self.sync.player {
-            self.plugins.retain_at_rate(player.sample_rate());
+            self.plugins.retain_at_rate(player.sample_rate(), player.plugin_block());
         }
     }
 
@@ -1096,14 +1096,17 @@ impl Session {
         // Build every destination graph with assets at the device's rate, including
         // projects edited while suspended and first opens on a retained device.
         self.sync_device_files_at(idle.sample_rate());
-        let changed_rate =
-            self.sync.suspended.as_ref().is_some_and(|player| player.sample_rate() != idle.sample_rate());
+        // A new rate or a new block (the device's, which its plug-ins are prepared for).
+        let changed_rate = self.sync.suspended.as_ref().is_some_and(|player| {
+            player.sample_rate() != idle.sample_rate() || player.plugin_block() != idle.plugin_block()
+        });
         if changed_rate && let Some(player) = self.sync.suspended.take() {
             match player.reconfigure_suspended(
                 &self.project,
                 &self.audio.pool,
                 &self.device_files.assets,
                 idle.sample_rate(),
+                idle.plugin_block(),
             ) {
                 Ok(player) => self.sync.suspended = Some(player),
                 Err(error) => {
@@ -1115,8 +1118,14 @@ impl Session {
         let retained = self.sync.suspended.is_some();
         if !retained {
             self.sync.suspended = Some(
-                Player::prepare(&self.project, &self.audio.pool, &self.device_files.assets, idle.sample_rate())
-                    .map_err(CommandError::new)?,
+                Player::prepare(
+                    &self.project,
+                    &self.audio.pool,
+                    &self.device_files.assets,
+                    idle.sample_rate(),
+                    idle.plugin_block(),
+                )
+                .map_err(CommandError::new)?,
             );
         }
         if let Some(player) = self.sync.suspended.as_mut() {

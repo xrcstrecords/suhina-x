@@ -633,6 +633,58 @@ fn a_processor_that_cannot_split_blocks_runs_them_whole() {
     assert_eq!(peak(&out), 0.0);
 }
 
+/// Plug-ins prepared for the audio output's block (as small as 32 frames) are never handed
+/// a longer one: the renderer splits longer blocks, and the block they were prepared for
+/// travels with them to the next renderer and changes only when they are reconfigured.
+#[test]
+fn a_plug_in_is_never_handed_a_longer_block_than_it_was_prepared_for() {
+    struct Sizes {
+        longest: Arc<AtomicUsize>,
+        processes: Arc<AtomicUsize>,
+        prepared: Arc<AtomicUsize>,
+    }
+    impl PluginProcessor for Sizes {
+        fn process(&mut self, buffer: &mut [f32], _: &[(usize, NoteEvent)], _: Duration) -> bool {
+            self.longest.fetch_max(buffer.len() / 2, Ordering::SeqCst);
+            self.processes.fetch_add(1, Ordering::SeqCst);
+            true
+        }
+        fn reconfigure(&mut self, _sample_rate: u32, block_frames: usize, _: Duration) -> Result<u32, String> {
+            self.prepared.store(block_frames, Ordering::SeqCst);
+            Ok(0)
+        }
+    }
+    let p = project(vec![note(0.0, 4.0, 69)], 4.0, vec![plug(vst3())]);
+    let (longest, processes, prepared) = (Arc::default(), Arc::default(), Arc::default());
+    let sizes =
+        Sizes { longest: Arc::clone(&longest), processes: Arc::clone(&processes), prepared: Arc::clone(&prepared) };
+    let mut plugins = Plugins::new();
+    assert_eq!(plugins.block_frames(), crate::MAX_BLOCK_FRAMES, "the whole block until said otherwise");
+    plugins.set_block_frames(32);
+    plugins.insert(plugin_devices(&p)[0].key, EFFECT, Box::new(sizes));
+    let mut renderer = Renderer::build(
+        &p,
+        RenderInputs::from_audio(&AudioPool::new(), suhina_device_registry::factory()).with_plugins(plugins),
+        SR,
+        RenderOptions::PLAYING,
+    )
+    .unwrap();
+    assert_eq!(renderer.plugin_block(), 32);
+    assert_eq!(renderer.controller().plugin_block(), 32, "what a plug-in started for it is prepared for");
+    // Blocks of 480 frames reach the plug-in as pieces of 32 at most.
+    let _ = blocks(&mut renderer, 2, 480);
+    assert_eq!(longest.load(Ordering::SeqCst), 32);
+    assert_eq!(processes.load(Ordering::SeqCst), 2 * 480_usize.div_ceil(32));
+
+    // The block goes with the plug-ins to the next renderer; a reconfiguration changes it.
+    let mut plugins = renderer.into_plugins();
+    assert_eq!(plugins.block_frames(), 32);
+    plugins.reconfigure(SR, 64, Duration::from_secs(60)).unwrap();
+    assert_eq!((prepared.load(Ordering::SeqCst), plugins.block_frames()), (64, 64));
+    plugins.reconfigure(SR, 100_000, Duration::from_secs(60)).unwrap();
+    assert_eq!(plugins.block_frames(), crate::MAX_BLOCK_FRAMES, "never more than the engine's buffers");
+}
+
 #[test]
 fn a_plug_in_that_misses_passes_the_sound_or_stays_silent_and_the_engine_plays_on() {
     let notes = vec![note(0.0, 4.0, 69)];

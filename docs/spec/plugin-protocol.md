@@ -44,6 +44,7 @@ raises its version and adds a row here.
 | 19 | Requires block region 5 so an idle host audio wait can be interrupted without sending a block |
 | 20 | `shortcut_key`, unasked when one of Suhina's shortcuts (Ctrl or Alt with a key, a function key, Tab) is pressed in a plug-in's window: the key's name, `ctrl`, `shift`, `alt` and `repeat` |
 | 21 | `window_look` (not answered): the colors of the title bar Suhina draws over an editor's own window (`panel`, `text`, `border`, `accent`, each `#rrggbb`) and whether the shortcuts go to Suhina (`shortcuts`); `shortcuts_toggled`, unasked when the title bar's button switches that (`on`) |
+| 22 | `reconfigure` carries `block_frames`, the longest block the engine hands the instance, which the host prepares it for; requires block region 6 |
 
 **Block region** (`ipc::region`): 2, events as fixed 16-byte records with their frame; 3, the
 block's followers ([plug-in hosting](plugin-hosting.md) › One round trip); 4, how long each
@@ -55,7 +56,10 @@ block it sent, also for a block it gave up on, until it sends the next one; 5, a
 separate from the request sequence. Sending a block or cancelling a host wait advances it
 before ringing the doorbell. The waiter observes that counter before checking the request
 and stop flag, so a cancellation between checking and sleeping cannot be lost. Cancellation
-never changes a request or acknowledges a block. **ARA audio source**
+never changes a request or acknowledges a block; 6, the longest block the engine hands the
+plug-in, a header word beside the capacity, which the host prepares the plug-in for at load
+(VST3 `maxSamplesPerBlock`, CLAP `max_frames_count`, VST2 `effSetBlockSize`) instead of the
+capacity; a region made before it is set says the capacity. **ARA audio source**
 (`ipc::source`): 1. **Plug-in catalog** (`plugin-catalog.json`): 3 keeps when each file was last
 read; a catalog in format 2 is read as it is.
 
@@ -161,7 +165,9 @@ until that process ends.
 ## Reconfiguring a retained instance
 
 Protocol 14 adds `reconfigure {instance, sample_rate}` and
-`reconfigured {instance, latency}`. The engine must quiesce the instance's audio
-link before requesting a change. Its shared-memory maximum block capacity is
-unchanged; engine block-size changes within that capacity require no new link.
-Rates must be finite, positive and at most 768000 Hz.
+`reconfigured {instance, latency}`; protocol 22 adds `block_frames`, the longest block
+the engine hands the instance from now on. The engine must quiesce the instance's audio
+link before requesting a change, and writes the new block to the link's header first. Its
+shared-memory maximum block capacity is unchanged; engine block-size changes within that
+capacity require no new link. Rates must be finite, positive and at most 768000 Hz; the
+block is 1 … the link's capacity (the host clamps a larger one).

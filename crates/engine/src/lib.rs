@@ -629,6 +629,9 @@ pub struct Renderer {
     /// What is known about the project's plug-in devices, for the graphs built after edits.
     plugin_info: HashMap<u64, PluginSlotInfo>,
     plugin_steps: PluginSteps,
+    /// The longest block any plug-in is handed: what its processors were prepared for
+    /// ([`Plugins::block_frames`]). Longer blocks are rendered in pieces.
+    plugin_block: usize,
     /// The browser's preview voice (ADR 0011).
     preview: preview::Preview,
     /// The cue bus: cued tracks and the preview, for headphones (`cue.rs`).
@@ -862,6 +865,7 @@ impl Renderer {
             last_take: None,
             #[cfg(test)]
             observed_deadlines: (0, [None; 2]),
+            plugin_block: plugins.block_frames(),
             plugin_info: plugins.info,
             plugin_steps: plugins.steps,
             preview: preview::Preview::new(sample_rate),
@@ -922,6 +926,20 @@ impl Renderer {
         self.sample_rate
     }
 
+    /// The longest block any plug-in is handed ([`Plugins::block_frames`]).
+    pub fn plugin_block(&self) -> usize {
+        self.plugin_block
+    }
+
+    /// Says that the plug-ins this renderer will be given ([`Controller::update`]'s and its
+    /// processors) are prepared for blocks of at most `frames`, within 1 …
+    /// [`MAX_BLOCK_FRAMES`]: for a renderer built without any, before its controller is made.
+    pub fn set_plugin_block(&mut self, frames: usize) {
+        let mut plugins = Plugins::new();
+        plugins.set_block_frames(frames);
+        self.plugin_block = plugins.block_frames();
+    }
+
     /// Whether a track with no instrument of its own plays its notes as sine tones (#1384), as
     /// [`LaunchCommand::SetImplicitTones`] sets it while playing: on until set.
     pub fn set_implicit_tones(&mut self, on: bool) {
@@ -977,7 +995,13 @@ impl Renderer {
         for key in processors.keys() {
             info.entry(*key).or_default();
         }
-        Plugins { info, steps: std::mem::take(&mut self.plugin_steps), processors, carried: true }
+        Plugins {
+            info,
+            steps: std::mem::take(&mut self.plugin_steps),
+            processors,
+            carried: true,
+            block_frames: self.plugin_block,
+        }
     }
 
     /// The delay latency compensation adds to everything, in frames: the most any track's
@@ -1296,7 +1320,8 @@ impl Renderer {
     }
 
     fn process_block(&mut self, mut out: &mut [f32], mut cue: Option<&mut [f32]>, deadline: Option<Instant>) {
-        // Device chains hold at most MAX_BLOCK frames; longer blocks are rendered in pieces. A
+        // Device chains hold at most MAX_BLOCK frames, and a plug-in takes at most the block it
+        // was prepared for (`plugin_block`); longer blocks are rendered in pieces. A
         // piece also ends at the loop end, where the transport wraps to the loop start, so the
         // wrap lands on its exact frame. Commands are applied first: they can start the
         // transport or move it, which changes where the loop end falls.
@@ -1309,7 +1334,7 @@ impl Renderer {
             self.jump_if_due();
             // A count-in that has counted its beats starts the transport on this frame.
             self.end_count_in();
-            let frames = (out.len() / 2).min(MAX_BLOCK);
+            let frames = (out.len() / 2).min(MAX_BLOCK).min(self.plugin_block.max(1));
             self.wait_to_start(frames as u64);
             let frames = self.frames_to_loop_end().map_or(frames, |to_end| frames.min(to_end.max(1)));
             let frames = self.frames_to_count_in_end().map_or(frames, |to_end| frames.min(to_end.max(1)));

@@ -393,9 +393,11 @@ pub trait PluginProcessor: Send {
     fn smooth_transport_stop(&self) -> bool {
         false
     }
-    /// Reconfigures a retained processor between renderers, with audio fully stopped.
+    /// Reconfigures a retained processor between renderers, with audio fully stopped: for
+    /// `sample_rate` and blocks of at most `block_frames`, which the plug-in is prepared for
+    /// and the engine never exceeds ([`Plugins::block_frames`]).
     /// This control operation is NOT real-time safe. Returns its new latency in frames.
-    fn reconfigure(&mut self, _sample_rate: u32, _timeout: Duration) -> Result<u32, String> {
+    fn reconfigure(&mut self, _sample_rate: u32, _block_frames: usize, _timeout: Duration) -> Result<u32, String> {
         Err("this processor does not support audio reconfiguration".into())
     }
     /// Runs `buffer`, interleaved stereo (the chain's sound so far), through the plug-in in
@@ -652,13 +654,27 @@ pub struct Plugins {
     pub(crate) processors: HashMap<u64, Box<dyn PluginProcessor>>,
     /// Processors retained from a closed renderer can still hold its sounding notes.
     pub(crate) carried: bool,
+    /// The longest block the processors were prepared for, and so the longest the renderer
+    /// built with them hands any of them; 0 for [`MAX_BLOCK_FRAMES`](crate::MAX_BLOCK_FRAMES).
+    pub(crate) block_frames: usize,
 }
 
 impl Plugins {
     /// Reconfigures all retained processors before building a renderer at a new rate.
     /// Never called from rendering. Failure aborts opening the new renderer: mixing
     /// processors configured at different rates would produce incorrect sound.
-    pub fn reconfigure(&mut self, sample_rate: u32, timeout: Duration) -> Result<(), crate::ControlError> {
+    ///
+    /// `block_frames` is the longest block the renderer built with them hands each one (the
+    /// audio output's block), within 1 … [`MAX_BLOCK_FRAMES`](crate::MAX_BLOCK_FRAMES): a
+    /// plug-in that sizes its latency by the block it is prepared for then adds no more than it
+    /// must (VST3 `maxSamplesPerBlock`, CLAP `max_frames_count`).
+    pub fn reconfigure(
+        &mut self,
+        sample_rate: u32,
+        block_frames: usize,
+        timeout: Duration,
+    ) -> Result<(), crate::ControlError> {
+        let block_frames = clamp_block(block_frames);
         let deadline = Instant::now() + timeout;
         for (key, processor) in &mut self.processors {
             let left = deadline.saturating_duration_since(Instant::now());
@@ -666,17 +682,33 @@ impl Plugins {
                 return Err(crate::ControlError::Plugin("plug-in audio reconfiguration timed out".into()));
             }
             let latency = processor
-                .reconfigure(sample_rate, left)
+                .reconfigure(sample_rate, block_frames, left)
                 .map_err(|why| crate::ControlError::Plugin(format!("plug-in {key}: {why}")))?;
             if let Some(info) = self.info.get_mut(key) {
                 info.latency = latency;
             }
         }
+        self.block_frames = block_frames;
         Ok(())
     }
 
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The longest block a renderer built with these hands any plug-in: what they were prepared
+    /// for ([`Plugins::set_block_frames`], [`Plugins::reconfigure`]), else
+    /// [`MAX_BLOCK_FRAMES`](crate::MAX_BLOCK_FRAMES).
+    pub fn block_frames(&self) -> usize {
+        clamp_block(self.block_frames)
+    }
+
+    /// Says that every processor here, and every one inserted later, was prepared for blocks
+    /// of at most `frames` (within 1 … [`MAX_BLOCK_FRAMES`](crate::MAX_BLOCK_FRAMES)): the
+    /// renderer built with them splits longer blocks. Changing it for processors already
+    /// prepared is [`Plugins::reconfigure`]'s.
+    pub fn set_block_frames(&mut self, frames: usize) {
+        self.block_frames = clamp_block(frames);
     }
 
     /// Gives the plug-in device `key` a slot, described by `info`; it passes the sound through
@@ -999,6 +1031,11 @@ impl Delay {
             self.at = old.at;
         }
     }
+}
+
+/// `frames` within 1 … [`MAX_BLOCK_FRAMES`](crate::MAX_BLOCK_FRAMES), 0 meaning the most.
+fn clamp_block(frames: usize) -> usize {
+    if frames == 0 { crate::MAX_BLOCK_FRAMES } else { frames.min(crate::MAX_BLOCK_FRAMES) }
 }
 
 #[cfg(test)]
