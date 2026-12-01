@@ -39,6 +39,11 @@ runs a command or a menu item that exists, through `App::do_action` and `App::ru
   by default; each page keeps its own deck mode and whether its deck is folded
   (`tablet_decks`, `tablet_deck_folded`).
 - Previous and next are two buttons of words, `< TRACK` and `TRACK >`, never arrow glyphs.
+- A bar's buttons never lie over each other, at any screen size or interface scale. A bar is laid
+  out as one row: its left group, the room between and its right group. When they do not fit, the
+  buttons, their words and the gaps narrow, down to four fifths of their width; when that is
+  still too wide, the right group follows the left one and the row scrolls sideways under a
+  finger.
 
 ## Pages
 
@@ -48,16 +53,28 @@ runs a command or a menu item that exists, through `App::do_action` and `App::ru
   transport runs.
 - **Mixer**: the Launcher view's mixer over the whole page: each strip's I/O drop-downs, device
   rows, sends, pan, fader, meter and its switches. I/O (the mixer's own I/O setting), DEVICES and
-  SENDS show or hide those sections on every strip.
-- **Clip**: the detail area over the whole page, showing the clip. Its row
-  (`tablet-bar[kind="page"]`): FOLD folds the clip's properties to the edge, `< CLIP` and
+  SENDS show or hide those sections on every strip. The device list keeps three rows and the
+  fader takes the rest of the height; a strip too short for a fader of 160 points drops its sends,
+  then its I/O section, so the faders always show. The tracks' scroll bar runs under the strips,
+  not over their names.
+- **Clip**: the detail area over the whole page, showing the clip. One column at the left holds,
+  top to bottom, the slot clip's follow action, the clip's properties and its note tools (Notes
+  and Transform); the note editor takes the rest of the width. The piano roll's own toolbar is
+  left out: the page's strip (`tablet-bar[kind="page"]`, two rows of bar-sized buttons) stands
+  in for it, each tool a button with its icon and its word (`button[kind="tool"]`). The first
+  row: FOLD folds the whole column to a thin strip (a tap on the strip unfolds it), `< CLIP` and
   `CLIP >` move to the clip above or below on the same track (`selection.up`, `selection.down`),
   `< TRACK` and `TRACK >` to the same scene on the track beside (`selection.left`,
-  `selection.right`), SELECT, DRAW and ERASE (`pianoRoll.tool1`, `tool2`, `tool4`), GRID FINER and
-  GRID WIDER (`pianoRoll.gridNarrow`, `gridWiden`), QUANT (`pianoRoll.quantize`), HALF and DOUBLE
+  `selection.right`), the tools SELECT, DRAW, PAINT, ERASE, SLICE and MUTE, HALF and DOUBLE
   (`clip.setLength` at half or twice the length), and BACK to the page it was opened from
-  (Escape too).
-- **Device**: the detail area over the whole page, showing the track's chain left to right. FOLD
+  (Escape too). The second row: CUT, COPY, PASTE and DUPLICATE (the note clipboard), QUANTIZE
+  (`pianoRoll.quantize`), FOLD ROWS, SCALE and HIGHLIGHT (the rows' Fold, Scale and Highlight
+  scale), GHOSTS and the workflow mode (its name, such as SELECT-FIRST) opening their lists under
+  them (`button[kind="menu"]`), and `< GRID`, the grid value (opening the grid list) and
+  `GRID >` (`pianoRoll.gridNarrow`, `gridWiden`). The wheel and a pinch zoom and scroll the note editor as in the
+  mouse interface.
+- **Device**: the detail area over the whole page, showing the track's chain left to right and
+  nothing else (no follow action). FOLD
   DEVICE folds the selected device to a narrow bar (`device[kind="folded"]`; the window action
   `device.fold`), and a tap on the bar unfolds it. EDITOR opens the plug-in's own window
   (`view.plugin`), which fills the screen scaled to fit; a double tap on a plug-in's panel does the
@@ -79,23 +96,53 @@ runs a command or a menu item that exists, through `App::do_action` and `App::ru
 
 ## Sheets
 
-- **Menu** (`menu-grid`): a tile (`menu-tile`) for each menu of the menu bar; a tap shows that
-  menu's items as rows, run as the menu bar runs them. SETTINGS, TABLET MODE OFF and CLOSE sit
-  at its top.
+- **Browser**: BROWSE opens the browser over four fifths of the page's width, the same browser
+  with every function it has, zoomed so its words are as high on the screen as the theme's
+  `tablet-browser { font-size }` says, in the screen's own pixels at any interface scale (EITR
+  Dotted: 37 px, a 14 pt file dialog at double scale; 1.9 times its size where a theme sets
+  none): its search, places, categories and rows are big enough for a finger. The lists and menus it opens come up at the same size.
+- **Menu** (`menu-grid`): a page of big icons with a name under each (`menu-tile` with its
+  `menu-icon`): one for each page of Settings, then one for each menu of the menu bar. A menu's
+  tile shows its items as rows under the tiles, run as the menu bar runs them. A page's tile opens
+  that page of Settings on the same sheet (`menu-grid[kind="settings"]`): `< BACK` to the icons,
+  its icon and name, CLOSE, and its settings under them as Settings draws them, 2.2 times their
+  size. TABLET MODE OFF and CLOSE sit at the top of the icons; Escape goes back from a page to
+  the icons.
 - **Project sheet** (`project-sheet`): the open projects (a tap switches with `project.switch`),
   the File menu's lists (the recent projects), the project's tempo and measure, and the File menu's
   items as buttons along the bottom.
 
+## Dialogs
+
+Every dialog the window shows (saving, opening, the questions before closing, the plug-in
+dialogs and the others drawn over the window) is drawn 2.2 times its size in tablet mode, over
+a dark veil, its box in the middle. Its buttons are `button[kind="dialog"]`, the one that
+answers (the last) lit (`[checked]`). The look is the theme's `dialog` rules: EITR Dotted gives
+it a black box in a dotted frame and pill buttons, the one that answers filled white. The
+system's own file dialog is not part of it.
+
+## Keyboard
+
+While a text field has the keys (a name to save, the browser's search, a field of Settings), a
+keyboard (`keyboard`, its keys `keyboard-key[kind]`) comes up over the deck: the digits and
+DELETE, the letters, OK (Enter: it answers the field as Enter does), SHIFT for the next capital,
+`-`, `.` and `_`, HIDE, SPACE and the arrows that move the cursor. A key types into the field the
+frame after its press, as the system's keys do; HIDE lets go of the field and the keyboard stays
+away until another field takes the keys. A touch screen under X11 gets no keyboard from the
+system, so tablet mode brings its own.
+
 ## The look
 
 Every part is an element of the style sheets (`tablet`, `tablet-bar`, `lcd`, `deck`, `deck-pad`,
-`menu-grid`, `menu-tile`, `project-sheet`, with `button[kind="page"]`, `"deck-mode"`, `"step"`,
-`"transport"` and `"tablet"`), so a theme changes the look without code. The base sheet gives them
+`menu-grid`, `menu-tile`, `menu-icon`, `project-sheet`, `keyboard`, `keyboard-key`, with
+`button[kind="page"]`, `"deck-mode"`, `"step"`, `"transport"`, `"tool"`, `"menu"`, `"dialog"` and
+`"tablet"`), so a theme changes the look without code. The base sheet gives them
 the palette's colors. The built-in theme **EITR Dotted** gives the EITR look: a black ground,
 dotted outlines (`border-style: dotted`) in each track's color (`attr(color type(<color>))`),
 solid on what is selected, a white fill on what is on, Chakra Petch (`font-family`), knobs as a ring
 of dots with a needle (`knob-ring { border-style: dotted; }`) and meters as columns of dots
-(`meter-style: dots`).
+(`meter-style: dots`). With the scale highlighted, the scale's rows are a clear blue on the black
+(`piano-row[kind="scale"]`, the root's brighter `piano-row[kind="root"]`).
 
 ## Not yet
 
@@ -106,3 +153,5 @@ of dots with a needle (`knob-ring { border-style: dotted; }`) and meters as colu
 - Holding a step and turning a knob to lock a parameter on it (parameter locks) needs an engine
   feature that does not exist.
 - The deck's pads take one touch at a time.
+- The browser, the settings and the dialogs are drawn zoomed, so their words are a little soft;
+  the audio editor's Reset warp question and the track color window are not zoomed yet.

@@ -37,6 +37,8 @@ pub mod splash;
 pub mod start_panel;
 mod tablet;
 mod tablet_deck;
+mod tablet_icons;
+mod tablet_keyboard;
 mod tablet_sheets;
 mod tabs;
 mod themed_toolbar;
@@ -3831,9 +3833,9 @@ impl App {
                 // no view.
                 _ if self.tablet_detail_page() && grid.is_some() => {
                     let none = Rect::from_min_size(main.min, Vec2::new(main.width(), 0.0));
-                    over_view(ui, "panel-detail", main, main, |ui| {
-                        self.detail_area(ui, &mut actions, (none, main, false))
-                    });
+                    // On the window's own layer, not an overlay: the views under the pointer
+                    // test it against their layer, so the wheel and a pinch reach them.
+                    self.detail_area(ui, &mut actions, (none, main, false));
                     none
                 }
                 Some(detail) if self.detail_open => {
@@ -4243,8 +4245,12 @@ impl App {
         // Actions collected above wait for a dialog that asks something, as the keys and the menu
         // bar's queue do: they are dropped while one is open, and once an action opens one.
         let actions_held = self.dialog_holds_actions();
-        self.plugin_dialog(ui, window);
-        self.project_dialogs(ui, window);
+        // In tablet mode the dialogs are zoomed for fingers.
+        let ctx = ui.ctx().clone();
+        self.tablet_dialogs(&ctx, window, |app, window| {
+            app.plugin_dialog(ui, window);
+            app.project_dialogs(ui, window);
+        });
         self.follow_audio_page(ui.ctx());
         if self.settings_open {
             // Embedded plug-in editors are windows of their own and would cover the dialog.
@@ -4256,6 +4262,8 @@ impl App {
         } else {
             self.page.audio_pending = None;
         }
+        // Tablet mode's keyboard over the deck while a text field has the keys.
+        self.tablet_keyboard(ui.ctx());
         self.update_title(ui.ctx());
         self.frame_trace.mark("dialogs");
         let actions: Vec<Action> = actions.into_iter().map(|action| self.remove_every_pick(action)).collect();

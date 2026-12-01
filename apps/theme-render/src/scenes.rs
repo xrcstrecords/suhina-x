@@ -253,7 +253,9 @@ pub const TABLET_SCENES: &[(&str, Step)] = &[
     ("tablet-clip", |h| {
         tablet(h, None, "PADS")?;
         double_click(h, "Select Walk on Bass (scene 2)")?;
-        click(h, "STEPS")
+        click(h, "STEPS")?;
+        // The clip's scale on, its rows folded to it and highlighted.
+        click(h, "SCALE")
     }),
     ("tablet-device", |h| {
         tablet(h, None, "PADS")?;
@@ -271,7 +273,61 @@ pub const TABLET_SCENES: &[(&str, Step)] = &[
         tablet(h, None, "PADS")?;
         click(h, "Project")
     }),
+    ("tablet-browser", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "BROWSE")
+    }),
+    ("tablet-settings", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "MENU")?;
+        click(h, "Settings AUDIO")
+    }),
+    ("tablet-dialog", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "MENU")?;
+        click(h, "Menu File")?;
+        click(h, "New or open…")
+    }),
+    // The clip page and the mixer at the interface scales a tablet runs at: 1920 by 1080 pixels
+    // at 1, 1.25 and 1.5 (drawn at the points those leave, `--scale` for the pixels), and 1280 by
+    // 720 at 1. No bar's buttons lie over each other, and the mixer keeps its faders.
+    ("tablet-scale-100-clip", tablet_clip),
+    ("tablet-scale-125-clip", tablet_clip),
+    ("tablet-scale-150-clip", tablet_clip),
+    ("tablet-scale-720-clip", tablet_clip),
+    ("tablet-scale-125-mixer", tablet_mixer_io),
+    ("tablet-scale-150-mixer", tablet_mixer_io),
+    ("tablet-keyboard", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "MENU")?;
+        click(h, "Menu File")?;
+        click(h, "Save as…")
+    }),
 ];
+
+/// The clip page on a MIDI clip, its steps on the deck.
+fn tablet_clip(h: &mut Window) -> Result<(), String> {
+    tablet(h, None, "PADS")?;
+    double_click(h, "Select Walk on Bass (scene 2)")?;
+    click(h, "STEPS")
+}
+
+/// The mixer page with the strips' I/O sections shown.
+fn tablet_mixer_io(h: &mut Window) -> Result<(), String> {
+    tablet(h, Some("MIXER"), "MIX")?;
+    click(h, "I/O")
+}
+
+/// The size in points a tablet scene is drawn at: a scale scene's screen at its interface scale.
+fn tablet_size(name: &str) -> (f32, f32) {
+    if name.starts_with("tablet-scale-125") {
+        (1536.0, 864.0)
+    } else if name.starts_with("tablet-scale-150") || name.starts_with("tablet-scale-720") {
+        (1280.0, 720.0)
+    } else {
+        TABLET
+    }
+}
 
 /// Every tablet scene.
 pub fn tablet_scenes() -> Vec<Scene> {
@@ -279,8 +335,8 @@ pub fn tablet_scenes() -> Vec<Scene> {
         .iter()
         .map(|&(name, drive)| Scene {
             name: name.to_owned(),
-            width: TABLET.0,
-            height: TABLET.1,
+            width: tablet_size(name).0,
+            height: tablet_size(name).1,
             // The device page on a track with devices of Suhina's own, their knobs on the deck.
             app: if name == "tablet-device" {
                 Arc::new(|| on_keys(&["compressor", "utility"]))

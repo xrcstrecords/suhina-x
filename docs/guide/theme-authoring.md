@@ -669,6 +669,9 @@ the existing geometry. The selector reference below lists every element and id.
 - Tablet mode's elements are listed in the element reference and in
   [`docs/spec/tablet-mode.md`](../spec/tablet-mode.md) › The look; the built-in EITR Dotted theme
   (`crates/ui/themes/eitr-dotted/theme.css`) styles them all.
+- In tablet mode the menu page's icons are `menu-icon`s, strokes in its `color` at its
+  `border-width`; the keyboard on the screen is `keyboard` with `keyboard-key[kind]` keys; a
+  dialog's buttons are `button[kind="dialog"]`, the one that answers `[checked]`.
 
 ## Selectors by area
 
@@ -770,7 +773,7 @@ Elements, by name:
 | `device-list`, `device-row`, `scroll-bar`, `pan-center`, `meter-clip`, `arrangement-tool` | a mixer strip's device list and its rows, how far its sends (or the device chain) are scrolled, a pan field's centre ticks, a meter's clip light, the Arrangement's own tool buttons |
 | `clip-name`, `clip-waveform`, `clip-notes`, `clip-gain`, `clip-fade-handle` | an arrangement clip's name bar, waveform, notes, gain field and fade handles; `clip-waveform`'s `color` also draws the audio editor's waveform in the detail area (Settings › Clip editor › Audio editor waveform colour on Theme; with no rule, in a neutral ink that reads on the editor's panel) |
 | `value-handle`, `fader-rail` | the handle where a level bar's fill ends; a fader's rail (the mixer's and the clip gain fader's) |
-| `piano-grid`, `piano-row`, `piano-row-black`, `piano-key`, `piano-key-black`, `piano-note`, `velocity` | the piano roll's grid (`kind="strong"` on an octave and a bar), its rows (`kind="hover"` under the pointer), its keys (with `[selected]` and `[playing]`), the notes (`kind="draft"` while a drag makes them; their own inks `kind="outline"`, `"dashes"` and `"name"`, `[checked]` on a strong note) and their velocity stems (`[selected]`, `[muted]`; `kind="line"` for a velocity drag's line) |
+| `piano-grid`, `piano-row`, `piano-row-black`, `piano-key`, `piano-key-black`, `piano-note`, `velocity` | the piano roll's grid (`kind="strong"` on an octave and a bar), its rows (`kind="hover"` under the pointer; `kind="scale"` and `kind="root"` the highlighted scale's rows and its root's, their `background-color` in place of a tint of the clip's color), its keys (with `[selected]` and `[playing]`), the notes (`kind="draft"` while a drag makes them; their own inks `kind="outline"`, `"dashes"` and `"name"`, `[checked]` on a strong note) and their velocity stems (`[selected]`, `[muted]`; `kind="line"` for a velocity drag's line) |
 | `piano-slice` | a slice drag's line (`kind="cut"`, `kind="delete"` for the right button's, with a `background-color` over what it deletes) |
 | `piano-key-c`, `piano-key-hover`, `piano-key-black-hover`, `piano-key-line`, `piano-scale-mark` | a C key, a key under the pointer, the line between white keys, the mark on a key in the clip's scale |
 | `piano-scale-strip`, `piano-range` | the strip left of the keys that names the octaves and the row under the pointer, and the range a drag on the keys is selecting |

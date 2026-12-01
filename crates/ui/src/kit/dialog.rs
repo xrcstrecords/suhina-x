@@ -23,6 +23,20 @@ pub const BUTTON_HEIGHT: f32 = 18.0;
 pub const BUTTON_WIDTH: f32 = 96.0;
 
 /// Enter the dialog called `name`: `dialog[name="…"]`.
+fn tablet_id() -> egui::Id {
+    egui::Id::unique("dialog-tablet")
+}
+
+/// Whether the dialogs are drawn for tablet mode: their last button, the one that answers, is
+/// lit (`button[kind="dialog"][checked]`), and every button is `button[kind="dialog"]`.
+pub fn set_tablet(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(tablet_id(), on));
+}
+
+fn tablet(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(tablet_id())).unwrap_or(false)
+}
+
 pub fn enter(name: &str) -> Entered {
     DIALOG.attribute("name", name).enter()
 }
@@ -154,7 +168,14 @@ pub fn actions(ui: &Ui, painter: &Painter, content: Rect, actions: &[Action<'_>]
             None => fallback.get(index).copied().flatten(),
         };
         let Some(rect) = place.filter(|_| !action.space) else { continue };
-        if widgets::button(ui, painter, rect, action.text, action.label) && clicked.is_none() {
+        let pressed = if tablet(ui.ctx()) {
+            // In tablet mode the button that answers (the last) is the lit one.
+            let last = actions.iter().rposition(|a| !a.space) == Some(index);
+            tablet_button(ui, painter, rect, action, last)
+        } else {
+            widgets::button(ui, painter, rect, action.text, action.label)
+        };
+        if pressed && clicked.is_none() {
             clicked = Some(index);
         }
     }
@@ -191,3 +212,18 @@ fn at_the_end(bar: Rect, actions: &[Action<'_>]) -> Vec<Option<Rect>> {
 #[cfg(test)]
 #[path = "dialog_tests.rs"]
 mod tests;
+
+/// A dialog's button in tablet mode: `button[kind="dialog"]`, `[checked]` on the one that
+/// answers. Whether it was clicked.
+fn tablet_button(ui: &Ui, painter: &Painter, rect: Rect, action: &Action<'_>, lit: bool) -> bool {
+    let id = egui::Id::unique(("dialog-button", action.label));
+    let response = widgets::button_area(ui, rect, id, action.label);
+    let style = super::element::BUTTON
+        .attribute("kind", "dialog")
+        .attr(super::element::Checked, lit)
+        .response(&response)
+        .enter();
+    let ink = widgets::hover_face(ui, painter, rect, &style, &response, lit, 4.0);
+    widgets::text_in(painter, rect, Align2::CENTER_CENTER, action.text, theme::ui_font(theme::TEXT), ink);
+    response.clicked()
+}

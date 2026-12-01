@@ -281,6 +281,9 @@ pub struct PianoRollState {
     pub focus_first: bool,
     /// The toolbar's Hide editor button was clicked this frame: the window hides the editor.
     pub hide_requested: bool,
+    /// Tablet mode's clip page: the toolbar gives way to the page's own strip of buttons
+    /// (`docs/spec/tablet-mode.md`), whose presses wait here for the clip they act on.
+    pub strip: StripState,
     /// The key rows were scrolled by hand (the wheel, a pan, zooming the key height) since the
     /// clip was shown: until then a change in the editor's height centers the notes again.
     pub(super) scrolled_by_hand: bool,
@@ -403,6 +406,7 @@ impl Default for PianoRollState {
             open_ghost: None,
             focus_first: false,
             hide_requested: false,
+            strip: StripState::default(),
             scrolled_by_hand: false,
             centered_for: 0.0,
             reveal_selection: 0,

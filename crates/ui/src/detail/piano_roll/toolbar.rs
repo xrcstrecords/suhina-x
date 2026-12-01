@@ -423,26 +423,144 @@ fn rows_toggles(
         ) {
             continue;
         }
+        row_toggled(ui, *button, clip, state, actions);
+    }
+}
+
+/// One of the Rows group's toggles was pressed (the toolbar's, or tablet mode's strip): Fold folds
+/// the rows to the notes, Scale to the clip's scale, Highlight tints the scale's rows; each again
+/// turns it off.
+fn row_toggled(ui: &Ui, button: IconButton, clip: &PianoClip, state: &mut PianoRollState, actions: &mut Vec<Action>) {
+    let folded = state.fold == Fold::Notes;
+    let scaled = state.fold == Fold::Scale && clip.scale.is_some();
+    match button {
+        IconButton::Fold => state.fold = if folded { Fold::Off } else { Fold::Notes },
+        IconButton::Scale => {
+            state.fold = if scaled { Fold::Off } else { Fold::Scale };
+            // A clip with no scale gets one to fold to: the switch's (› Scale and key). Unfolding
+            // keeps the clip's scale, so its rows stay highlighted on the whole keyboard.
+            if !scaled && clip.scale.is_none() {
+                let mut params = crate::detail::piano_roll::scale_switch_params(ui.ctx(), &clip.address, None);
+                if let (Some(params), Some(address)) = (params.as_object_mut(), clip.address.as_object()) {
+                    params.extend(address.clone());
+                }
+                actions.push(Action::new("clip.setScale", params));
+            }
+        }
+        _ => {
+            let on = !state.highlight_scale;
+            state.highlight_scale = on;
+            state.view_picked = Some(super::ViewPick::HighlightScale(on));
+        }
+    }
+}
+
+/// A menu of the toolbar that tablet mode's strip opens from a button of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StripMenu {
+    /// The workflow modes and settings (the toolbar's mode menu, "Select-first").
+    Workflow,
+    /// What the ghost notes show.
+    Ghosts,
+    /// The grid value.
+    Grid,
+}
+
+impl StripMenu {
+    fn id(self) -> Id {
+        Id::unique(("piano-roll-strip-menu", self as u8))
+    }
+}
+
+/// Tablet mode's clip page: its strip of buttons stands in for the toolbar (`docs/spec/tablet-mode.md`
+/// › Clip page). The window draws the strip; the presses wait here until the piano roll runs them
+/// on the clip it shows.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct StripState {
+    /// The page shows the strip: the toolbar is left out.
+    pub on: bool,
+    /// The buttons pressed since the piano roll last ran them.
+    pub pressed: Vec<IconButton>,
+    /// The strip's menu buttons this frame, for their menus to open under.
+    pub anchors: Vec<(StripMenu, Rect)>,
+    /// What the strip's buttons read, from the last frame: the grid value, the workflow mode, and
+    /// whether ghost notes show.
+    pub grid: String,
+    pub workflow: String,
+    pub ghosts: bool,
+}
+
+impl StripState {
+    /// Opens `menu`'s list under its button, or closes it.
+    pub fn toggle_menu(ctx: &egui::Context, menu: StripMenu) {
+        egui::Popup::toggle_id(ctx, menu.id());
+    }
+
+    /// Whether `menu`'s list is open.
+    pub fn menu_open(ctx: &egui::Context, menu: StripMenu) -> bool {
+        egui::Popup::is_id_open(ctx, menu.id())
+    }
+}
+
+/// Tablet mode's strip in place of the toolbar: runs the buttons pressed on it on `clip`, shows
+/// the menu open under its button, and leaves what the buttons read for the next frame.
+pub(super) fn tablet_strip(ui: &mut Ui, cx: ToolbarCx<'_>, state: &mut PianoRollState, actions: &mut Vec<Action>) {
+    let clip = cx.clip;
+    for button in std::mem::take(&mut state.strip.pressed) {
+        if let Some(tool) = TOOLS.iter().find(|(_, b)| *b == button).map(|(tool, _)| *tool) {
+            state.tool = tool;
+            continue;
+        }
         match button {
-            IconButton::Fold => state.fold = if folded { Fold::Off } else { Fold::Notes },
-            IconButton::Scale => {
-                state.fold = if scaled { Fold::Off } else { Fold::Scale };
-                // A clip with no scale gets one to fold to: the switch's (› Scale and key). Unfolding
-                // keeps the clip's scale, so its rows stay highlighted on the whole keyboard.
-                if !scaled && clip.scale.is_none() {
-                    let mut params = crate::detail::piano_roll::scale_switch_params(ui.ctx(), &clip.address, None);
-                    if let (Some(params), Some(address)) = (params.as_object_mut(), clip.address.as_object()) {
-                        params.extend(address.clone());
-                    }
-                    actions.push(Action::new("clip.setScale", params));
+            IconButton::Fold | IconButton::Scale | IconButton::Highlight => {
+                row_toggled(ui, button, clip, state, actions);
+            }
+            IconButton::Cut | IconButton::Copy | IconButton::Paste | IconButton::Duplicate => {
+                actions.extend(state.clipboard_action(button, clip, cx.copied));
+            }
+            _ => {}
+        }
+    }
+    let anchors = std::mem::take(&mut state.strip.anchors);
+    for (menu, anchor) in anchors {
+        if !StripState::menu_open(ui.ctx(), menu) {
+            continue;
+        }
+        let popup = egui::Popup::new(menu.id(), ui.ctx().clone(), anchor, ui.layer_id())
+            .open_memory(None)
+            .kind(egui::PopupKind::Menu)
+            .layout(egui::Layout::top_down_justified(egui::Align::Min))
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+        match menu {
+            StripMenu::Workflow => {
+                popup.show(|ui| workflow_entries(ui, cx.keymap, state));
+            }
+            StripMenu::Ghosts => {
+                let mut picked = None;
+                popup.show(|ui| {
+                    picked = crate::detail::piano_roll_ghosts::entries(ui, &clip.ghosts, &state.ghost_source)
+                });
+                if let Some(picked) = picked {
+                    state.ghost_source = picked;
+                    egui::Popup::close_id(ui.ctx(), menu.id());
                 }
             }
-            _ => {
-                state.highlight_scale = !on;
-                state.view_picked = Some(super::ViewPick::HighlightScale(!on));
+            StripMenu::Grid => {
+                let grid = clip.grid_menu;
+                let mut picked = None;
+                popup.show(|ui| {
+                    let keys = grid_key_labels(cx.keymap, &PIANO_GRID_KEYS);
+                    picked = grid_entries(ui, grid, &keys, &|_| true);
+                });
+                if let Some(picked) = picked.filter(|p| *p != grid) {
+                    state.grid_picked = Some(picked);
+                }
             }
         }
     }
+    state.strip.grid = clip.grid_menu.label();
+    state.strip.workflow = cx.keymap.preset().name().to_owned();
+    state.strip.ghosts = state.ghost_source != crate::detail::piano_roll_ghosts::GhostSource::None;
 }
 
 /// One of the Rows group's toggles: lit while on, its icon and, given one, its word; its accessible

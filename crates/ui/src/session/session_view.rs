@@ -362,8 +362,13 @@ pub fn show(
         (top, bottom, (border_top, border_bottom))
     };
     let mixer_height = mixer_height(state, area.height(), grid.scenes.len(), rows_top + rows_bottom);
-    let mixer =
-        Rect::from_min_max(Pos2::new(area.left(), (area.bottom() - mixer_height).max(header.bottom())), area.max);
+    // Tablet mode's mixer page keeps the tracks' scroll bar under the strips, out of the names.
+    let tablet_mixer = matches!(state.tablet, Some(TabletLayout::Mixer { .. }));
+    let mixer_bottom = area.bottom() - if tablet_mixer { SCROLLBAR + 2.0 } else { 0.0 };
+    let mixer = Rect::from_min_max(
+        Pos2::new(area.left(), (mixer_bottom - mixer_height).max(header.bottom())),
+        Pos2::new(area.right(), mixer_bottom),
+    );
     let body =
         Rect::from_min_max(Pos2::new(area.left(), header.bottom() + 1.0), Pos2::new(area.right(), mixer.top() - 1.0));
     let scenes_x = (area.right()
@@ -736,6 +741,7 @@ pub fn show(
         io: state.show_io,
         hide_devices: matches!(state.tablet, Some(TabletLayout::Mixer { devices: false, .. })),
         hide_sends: matches!(state.tablet, Some(TabletLayout::Mixer { sends: false, .. })),
+        tablet: tablet_mixer,
     };
     let parts = crate::session::mixer_strip::layout_in(
         crate::session::mixer_strip::Host::In(&style_class),
@@ -801,10 +807,17 @@ pub fn show(
     let content = content_width + room;
     let view = tracks_clip.width();
     if content > view + 1.0 {
-        let bar = Rect::from_min_max(
-            Pos2::new(tracks_clip.left(), mixer.top() - 1.0 - SCROLLBAR),
-            Pos2::new(tracks_clip.right(), mixer.top() - 1.0),
-        );
+        let bar = if tablet_mixer {
+            Rect::from_min_max(
+                Pos2::new(tracks_clip.left(), mixer.bottom() + 2.0),
+                Pos2::new(tracks_clip.right(), mixer.bottom() + 2.0 + SCROLLBAR),
+            )
+        } else {
+            Rect::from_min_max(
+                Pos2::new(tracks_clip.left(), mixer.top() - 1.0 - SCROLLBAR),
+                Pos2::new(tracks_clip.right(), mixer.top() - 1.0),
+            )
+        };
         let response = ui.interact(bar, Id::unique("session-scrollbar"), Sense::click_and_drag());
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ScrollBar, true, "Tracks scroll bar"));
         let (start, length) = thumb(bar.width(), view, content, state.scroll.x, SCROLLBAR * 2.0);
@@ -926,7 +939,7 @@ fn main_metronome(
 fn mixer_height(state: &SessionViewState, view_height: f32, scenes: usize, rows_insets: f32) -> f32 {
     match state.tablet {
         Some(TabletLayout::Launcher) => return 0.0,
-        Some(TabletLayout::Mixer { .. }) => return (view_height - header_height() - 1.0).max(0.0),
+        Some(TabletLayout::Mixer { .. }) => return (view_height - header_height() - 3.0 - SCROLLBAR).max(0.0),
         None => {}
     }
     let default = crate::settings::view_settings::MIXER_HEIGHTS.1 as f32;

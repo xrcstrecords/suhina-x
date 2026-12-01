@@ -132,3 +132,38 @@ session { header-height: 48px; scene-width: 140px; slot-height: 48px; track-widt
 device[kind="folded"] { background-color: transparent; color: var(--ink); border: 2px dotted var(--line); radius: 6px; }
 device[kind="folded"][selected] { border-style: solid; border-color: #F7B500; }
 device[selected] { border: 2px solid #F7B500; }
+
+/* Tablet mode's clip strip: a tool with its icon, a button that opens a list. */
+button[kind="tool"][checked],
+button[kind="menu"][checked],
+button[kind="dialog"][checked] { background-color: var(--ink); color: #0C0C0E; border-style: solid; border-color: var(--ink); radius: 6px; }
+
+/* The highlighted scale on the black ground: its rows a clear blue, the root's brighter. */
+piano-row[kind="scale"] { background-color: #1B2E4A; }
+piano-row[kind="root"] { background-color: #2A4A78; }
+
+/* The menu page's icons: strokes in the tile's words, dark on a lit tile. */
+menu-icon { color: var(--ink); border-width: 3px; }
+menu-icon[checked] { color: #0C0C0E; }
+menu-tile { radius: 14px; }
+
+/* Dialogs: a dark veil, a black box in a dotted frame, big words, pill buttons, the one that
+   answers filled white. */
+dialog { background-color: var(--ground); color: var(--ink); border: 3px dotted var(--line); radius: 16px; padding: 10px; }
+dialog-title { background-color: transparent; }
+dialog-title label[kind="title"] { color: var(--ink); }
+button[kind="dialog"] { background-color: transparent; color: var(--ink); border: 2px dotted var(--line); radius: 14px; }
+button[kind="dialog"][checked] { radius: 14px; }
+
+/* The keyboard on the screen: a black deck of dotted keys, OK and SHIFT lit when on. */
+keyboard { font-size: 20px; background-color: var(--ground); border-width: 2px 0 0; border-style: dotted; border-color: #3A3E46; }
+keyboard-key[kind="char"] { font-size: 26px; }
+keyboard-key { background-color: transparent; color: var(--ink); border: 2px dotted var(--line); radius: 8px; }
+keyboard-key:active { background-color: #22252B; }
+keyboard-key[checked] { background-color: var(--ink); color: #0C0C0E; border-style: solid; border-color: var(--ink); }
+keyboard-key[kind="enter"] { background-color: #61993B; color: #0C0C0E; border-style: solid; border-color: #61993B; }
+keyboard-key[kind="hide"] { color: var(--dim); }
+
+/* The browser in tablet mode: its words this high in the screen's own pixels at any interface
+   scale (a 14 pt file dialog at double scale), the browser zoomed to it. */
+tablet-browser { font-size: 37px; }

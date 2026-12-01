@@ -847,10 +847,20 @@ impl App {
         }
         // A selected slot clip's follow action comes first, the rest of the detail beside or
         // under it.
+        // Tablet mode's device page shows the chain only; its clip page puts the follow action
+        // at the top of the clip's one column (`detail_view::set_tablet_column`).
+        let tablet_page = self.tablet_page();
         let follow = match (self.shown, self.view.selected_slot, self.session()) {
+            _ if tablet_page == Some(crate::settings::tablet_settings::Page::Device) => None,
             (View::Session, Some((t, scene)), Some(s)) => follow_view::FollowInfo::build(s.project(), t, scene),
             _ => None,
         };
+        let tablet_clip = tablet_page == Some(crate::settings::tablet_settings::Page::Clip);
+        let (follow, tablet_follow) = if tablet_clip { (None, follow) } else { (follow, None) };
+        detail_view::set_tablet_column(
+            ui.ctx(),
+            tablet_clip.then(|| if tablet_follow.is_some() { follow_view::STACK_HEIGHT } else { 0.0 }),
+        );
         let detail = match &follow {
             Some(info) => {
                 let used = ui.scope_builder(egui::UiBuilder::new().max_rect(detail), |ui| {
@@ -922,7 +932,8 @@ impl App {
                     length: piano.length,
                     nothing,
                 };
-                let show_tools = piano_roll.tools_open;
+                // Tablet mode's clip column always holds the note tools.
+                let show_tools = piano_roll.tools_open || tablet_clip;
                 let midi = (!info.audio).then_some(detail_view::MidiTools {
                     tools: &tools,
                     state: &mut *piano_roll,
@@ -980,6 +991,12 @@ impl App {
                 detail_view::show_row(ui, &shown, &picks, actions, &mut places)
             }
         });
+        // Tablet mode's clip column: the follow action in the room left for it at the top.
+        if let (Some(info), Some(rect)) = (&tablet_follow, detail_view::tablet_follow_rect(ui.ctx())) {
+            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+                follow_view::show(ui, rect, info, true, actions)
+            });
+        }
         // The stacked devices' column, beside the editor: above the panel, in the view's place, so
         // the panel's box is closed first and its `overflow` does not cut the column (#1336).
         panel_style.close_box();

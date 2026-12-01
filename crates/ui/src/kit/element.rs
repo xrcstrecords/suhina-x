@@ -1217,6 +1217,10 @@ names! {
     DECK_PAD = "deck-pad";
     MENU_GRID = "menu-grid";
     MENU_TILE = "menu-tile";
+    MENU_ICON = "menu-icon";
+    TABLET_BROWSER = "tablet-browser";
+    KEYBOARD = "keyboard";
+    KEYBOARD_KEY = "keyboard-key";
     PROJECT_SHEET = "project-sheet";
 }
 

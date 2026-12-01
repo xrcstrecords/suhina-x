@@ -48,7 +48,7 @@ impl App {
             if browser.is_some() {
                 input.set(
                     Region::Browser,
-                    [Some(self.browser_width_in(size.x) * self.browser_part.clamp(0.0, 1.0)), None],
+                    [Some(Self::tablet_browser_width(size.x) * self.browser_part.clamp(0.0, 1.0)), None],
                 );
             }
             input.set(Region::Main, [None, None]);

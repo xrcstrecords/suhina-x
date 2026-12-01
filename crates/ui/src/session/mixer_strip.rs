@@ -167,7 +167,14 @@ pub struct Shared {
     pub hide_devices: bool,
     /// Tablet mode's mixer page hides every strip's sends (its SENDS button).
     pub hide_sends: bool,
+    /// Tablet mode's mixer page: a few device rows, and the fader as tall as the rest.
+    pub tablet: bool,
 }
+
+/// How many device rows tablet mode's mixer strips keep over the fader.
+const TABLET_DEVICE_ROWS: f32 = 3.0;
+/// The shortest fader tablet mode's mixer shows before the sends and the I/O section give way.
+const TABLET_LEAST_FADER: f32 = 160.0;
 
 /// What a strip is laid out under: on its own (under `html` and `body`, as in tests), as the
 /// strip it paints as, entered, or in an element it is not entered under (Main's, in the Launcher).
@@ -254,31 +261,47 @@ pub fn layout_in(
     bar = bar.flag("narrow", narrow);
     let inner = row::inset(rect, insets).shrink(PAD);
     let height = rect.height() - insets[0] - insets[2];
-    let footer = height >= SENDS_AT && !shared.hide_sends;
+    let mut footer = height >= SENDS_AT && !shared.hide_sends;
     // The I/O section takes the audio block's place (its source and monitoring are in it).
-    let io = shared.io && height >= IO_AT;
-    let input = !io && (can_hear_input || shared.reserve_input) && height >= INPUT_AT;
+    let mut io = shared.io && height >= IO_AT;
     let compact = height < FADER_AT;
-    // The room above the toggles and the input's block, from the strip's top.
-    let bottom = inner.bottom()
-        - if footer { SEND_HEIGHT + SEND_GAP } else { 0.0 }
-        - theme::TOGGLE
-        - ABOVE_TOGGLES
-        - if input { AUDIO_MONITOR + UNDER_AUDIO + AUDIO_LIST + UNDER_AUDIO + AUDIO_CAPTION } else { 0.0 };
     let name = !compact && height >= NAME_AT;
     let output = !compact && height >= OUTPUT_AT;
     let pan = !compact && height >= PAN_AT;
-    // The name is a bar along the strip's top, in the body's padding (the user-agent sheet's
-    // `margin: -6px -6px 2px`), so the parts under it have that much more room.
-    let top = inner.top()
-        + if name { NAME + UNDER_NAME - PAD } else { 0.0 }
-        + if output { OUTPUT + UNDER_OUTPUT } else { 0.0 }
-        + if io { crate::session::mixer_io::HEIGHT + UNDER_IO } else { 0.0 };
-    let fixed = READOUT + UNDER_READOUT + if pan { KNOB_ROW } else { 0.0 };
-    let rest = (bottom - top - fixed).max(0.0);
+    let room = |footer: bool, io: bool| {
+        let input = !io && (can_hear_input || shared.reserve_input) && height >= INPUT_AT;
+        // The room above the toggles and the input's block, from the strip's top.
+        let bottom = inner.bottom()
+            - if footer { SEND_HEIGHT + SEND_GAP } else { 0.0 }
+            - theme::TOGGLE
+            - ABOVE_TOGGLES
+            - if input { AUDIO_MONITOR + UNDER_AUDIO + AUDIO_LIST + UNDER_AUDIO + AUDIO_CAPTION } else { 0.0 };
+        // The name is a bar along the strip's top, in the body's padding (the user-agent sheet's
+        // `margin: -6px -6px 2px`), so the parts under it have that much more room.
+        let top = inner.top()
+            + if name { NAME + UNDER_NAME - PAD } else { 0.0 }
+            + if output { OUTPUT + UNDER_OUTPUT } else { 0.0 }
+            + if io { crate::session::mixer_io::HEIGHT + UNDER_IO } else { 0.0 };
+        let fixed = READOUT + UNDER_READOUT + if pan { KNOB_ROW } else { 0.0 };
+        (input, bottom, (bottom - top - fixed).max(0.0))
+    };
+    // Tablet mode's mixer always shows the faders: the sends, then the I/O section give way
+    // where the strip is too short for both.
+    if shared.tablet && !compact {
+        if room(footer, io).2 < TABLET_LEAST_FADER && footer {
+            footer = false;
+        }
+        if room(footer, io).2 < TABLET_LEAST_FADER && io {
+            io = false;
+        }
+    }
+    let (input, bottom, rest) = room(footer, io);
     // Devices, pan and fader align across tracks, returns and Main, including the send footer.
     let (devices, fader) = if !compact && height >= DEVICES_AT && !shared.hide_devices {
-        let fader = if shared.fader > 0.0 {
+        let fader = if shared.tablet {
+            // Tablet mode's mixer: a few device rows, and the fader takes the rest of the height.
+            (rest - TABLET_DEVICE_ROWS * DEVICE_ROW - UNDER_DEVICES).max(LEAST_FADER)
+        } else if shared.fader > 0.0 {
             // The divider's height, as long as one device row still shows over it.
             shared.fader.clamp(LEAST_FADER, (rest - DEVICE_ROW - UNDER_DEVICES).max(LEAST_FADER))
         } else {
@@ -549,6 +572,7 @@ pub fn show(
             state.tablet,
             Some(crate::session::session_view::TabletLayout::Mixer { sends: false, .. })
         ),
+        tablet: matches!(state.tablet, Some(crate::session::session_view::TabletLayout::Mixer { .. })),
     };
     let kind = Strip::Track { armable: column.armable };
     let parts = layout_in(Host::Strip(&style_class), whole, !column.sends.is_empty(), column.plays_audio, shared, kind);

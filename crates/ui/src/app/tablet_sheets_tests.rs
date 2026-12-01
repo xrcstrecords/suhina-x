@@ -33,3 +33,12 @@ fn a_buttons_words_are_the_items_label_in_capitals_without_its_dots() {
     assert_eq!(button_words("Export..."), "EXPORT");
     assert_eq!(button_words("Save"), "SAVE");
 }
+
+#[test]
+fn every_page_of_settings_has_an_icon_and_a_name_of_its_own() {
+    let shown: Vec<_> = settings_view::Page::ALL.iter().map(|(page, _)| page_icon(*page)).collect();
+    for (index, (icon, name)) in shown.iter().enumerate() {
+        assert!(!name.is_empty());
+        assert!(shown.iter().skip(index + 1).all(|(other, other_name)| other != icon && other_name != name), "{name}");
+    }
+}

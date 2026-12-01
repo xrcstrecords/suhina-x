@@ -8,11 +8,17 @@
 
 use super::menus::{Entry, Menu};
 use super::tablet::{Row, Sheet, button, button_named, font, width_for};
+use super::tablet_icons::{self, Icon};
 use super::*;
 use crate::kit::element::{self as el, Checked, Selected};
+use crate::settings::settings_view;
 
-/// A tile's size in the menu grid.
-const TILE: Vec2 = Vec2::new(220.0, 96.0);
+/// An icon tile's size on the menu page, at most: the icon with its name under it.
+const ICON_TILE: Vec2 = Vec2::new(132.0, 132.0);
+/// The room between two tiles.
+const TILE_GAP: f32 = 10.0;
+/// An icon's side in its tile.
+const ICON_SIDE: f32 = 56.0;
 /// A row of a menu's items.
 const ITEM: f32 = 44.0;
 
@@ -54,7 +60,7 @@ impl App {
         let id = Id::unique("tablet-sheet");
         let sheet = self.tablet.sheet;
         crate::kit::floating::area(&ctx, id, crate::kit::floating::Kind::Own)
-            .order(egui::Order::Foreground)
+            .order(egui::Order::Middle)
             .fixed_pos(rect.min)
             .show(&ctx, |ui| {
                 ui.set_min_size(rect.size());
@@ -65,18 +71,31 @@ impl App {
                 match sheet {
                     Sheet::Menu(open) => self.menu_grid(ui, rect, open, actions),
                     Sheet::Project => self.project_sheet(ui, rect, actions),
+                    Sheet::Settings(page) => self.settings_sheet(ui, rect, page),
                     Sheet::None => {}
                 }
             });
+        // The sheet over the page and the browser, under the menus its controls open.
+        ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, id));
+        if let Sheet::Settings(_) = sheet {
+            self.settings_body(&ctx);
+        }
     }
 
     fn menu_grid(&mut self, ui: &mut Ui, rect: Rect, open: Option<usize>, actions: &mut Vec<Action>) {
         let grid = el::MENU_GRID.enter();
         let inner = grid.paint(ui.painter(), rect).content.shrink(16.0);
-        let menus: Vec<Menu> = self.menus();
-        let mut row = Row::new(Rect::from_min_size(inner.min, Vec2::new(inner.width(), 44.0)));
+        let menus: Vec<Menu> = self.menus().into_iter().filter(|m| m.title != "Options").collect();
+        let mut row = Row::flow(ui, Rect::from_min_size(inner.min, Vec2::new(inner.width(), 52.0)), "menu");
         let title = el::LABEL.attribute("kind", "title").enter();
-        widgets::text_in(ui.painter(), row.take(200.0), Align2::LEFT_CENTER, "MENU", font(), title.color());
+        widgets::text_in(
+            ui.painter(),
+            row.take(200.0),
+            Align2::LEFT_CENTER,
+            "MENU",
+            theme::ui_font(22.0),
+            title.color(),
+        );
         drop(title);
         if button(ui, row.take_right(width_for(ui, "CLOSE")), "CLOSE", "tablet", false).clicked() {
             self.tablet.sheet = Sheet::None;
@@ -86,41 +105,52 @@ impl App {
             self.settings_changed = true;
             self.tablet.sheet = Sheet::None;
         }
-        if button(ui, row.take_right(width_for(ui, "SETTINGS")), "SETTINGS", "tablet", false).clicked() {
-            self.do_action("settings.open", actions);
-            self.tablet.sheet = Sheet::None;
-        }
-        // The tiles: one for each menu of the menu bar.
-        let tiles = Rect::from_min_max(Pos2::new(inner.left(), inner.top() + 56.0), inner.max);
-        let per_row = ((tiles.width() + 12.0) / (TILE.x + 12.0)).floor().max(1.0) as usize;
-        let rows = menus.len().div_ceil(per_row).max(1);
-        for (index, menu) in menus.iter().enumerate() {
+        // The pages of Settings, an icon each with its name under it.
+        let mut top = inner.top() + 64.0;
+        caption(ui, Rect::from_min_size(Pos2::new(inner.left(), top), Vec2::new(inner.width(), 22.0)), "SETTINGS");
+        top += 28.0;
+        let pages = settings_view::Page::ALL;
+        let tile_width = ((inner.width() + TILE_GAP) / pages.len() as f32 - TILE_GAP).clamp(96.0, ICON_TILE.x);
+        let per_row = ((inner.width() + TILE_GAP) / (tile_width + TILE_GAP)).floor().max(1.0) as usize;
+        for (index, (page, _)) in pages.iter().enumerate() {
             let at = Pos2::new(
-                tiles.left() + (index % per_row) as f32 * (TILE.x + 12.0),
-                tiles.top() + (index / per_row) as f32 * (TILE.y + 12.0),
+                inner.left() + (index % per_row) as f32 * (tile_width + TILE_GAP),
+                top + (index / per_row) as f32 * (ICON_TILE.y + TILE_GAP),
             );
-            let tile = Rect::from_min_size(at, TILE);
-            let name = format!("Menu {}", menu.title);
-            let response = widgets::button_area(ui, tile, Id::unique(("menu-tile", index)), &name);
-            let style = el::MENU_TILE.attr(Checked, open == Some(index)).response(&response).enter();
-            let ink = widgets::hover_face(ui, ui.painter(), tile, &style, &response, open == Some(index), 8.0);
-            widgets::text_in(
-                ui.painter(),
-                tile,
-                Align2::CENTER_CENTER,
-                &menu.title.to_uppercase(),
-                theme::ui_font(18.0),
-                ink,
-            );
-            if response.clicked() {
-                self.tablet.sheet = Sheet::Menu(if open == Some(index) { None } else { Some(index) });
+            let tile = Rect::from_min_size(at, Vec2::new(tile_width, ICON_TILE.y));
+            let (icon, word) = page_icon(*page);
+            if icon_tile(ui, tile, icon, word, &format!("Settings {word}"), false).clicked() {
+                self.tablet.sheet = Sheet::Settings(*page);
             }
         }
+        top += pages.len().div_ceil(per_row) as f32 * (ICON_TILE.y + TILE_GAP) + 8.0;
+        // The menus of the menu bar, an icon each; the open one's items under them.
+        caption(ui, Rect::from_min_size(Pos2::new(inner.left(), top), Vec2::new(inner.width(), 22.0)), "MENUS");
+        top += 28.0;
+        for (index, menu) in menus.iter().enumerate() {
+            let at = Pos2::new(inner.left() + index as f32 * (tile_width + TILE_GAP), top);
+            let tile = Rect::from_min_size(at, Vec2::new(tile_width, ICON_TILE.y));
+            let lit = open == Some(index);
+            if icon_tile(
+                ui,
+                tile,
+                menu_icon(menu.title),
+                &menu.title.to_uppercase(),
+                &format!("Menu {}", menu.title),
+                lit,
+            )
+            .clicked()
+            {
+                self.tablet.sheet = Sheet::Menu(if lit { None } else { Some(index) });
+            }
+        }
+        let tiles = Rect::from_min_max(Pos2::new(inner.left(), top), inner.max);
+        let rows = 1;
         // The open menu's items, under the tiles.
         let Some(menu) = open.and_then(|index| menus.get(index)) else { return };
         let mut items = Vec::new();
         item_rows(&menu.entries, 0, &mut items);
-        let list_top = tiles.top() + rows as f32 * (TILE.y + 12.0) + 8.0;
+        let list_top = tiles.top() + rows as f32 * (ICON_TILE.y + TILE_GAP) + 8.0;
         let columns = ((inner.width() + 12.0) / 420.0).floor().max(1.0) as usize;
         let per_column = ((inner.bottom() - list_top) / ITEM).floor().max(1.0) as usize;
         let width = (inner.width() - 12.0 * (columns as f32 - 1.0)) / columns as f32;
@@ -160,6 +190,54 @@ impl App {
                 }
             }
         }
+    }
+
+    /// A page of Settings on the menu page: BACK to the icons, the page's icon and name, CLOSE,
+    /// and the page's settings under them, drawn by Settings itself, zoomed for fingers
+    /// ([`Self::settings_body`]).
+    fn settings_sheet(&mut self, ui: &mut Ui, rect: Rect, page: settings_view::Page) {
+        let grid = el::MENU_GRID.attribute("kind", "settings").enter();
+        let inner = grid.paint(ui.painter(), rect).content.shrink(16.0);
+        let mut row = Row::flow(ui, Rect::from_min_size(inner.min, Vec2::new(inner.width(), 52.0)), "settings");
+        if button_named(ui, row.take(width_for(ui, "< BACK")), "< BACK", "Back to the menu", "tablet", false).clicked()
+        {
+            self.tablet.sheet = Sheet::Menu(None);
+        }
+        let (icon, word) = page_icon(page);
+        let icon_rect = row.take(40.0).shrink(2.0);
+        let title_ink = el::LABEL.attribute("kind", "title").enter().color();
+        let (ink, width) = icon_look(&el::MENU_ICON.look(), title_ink);
+        tablet_icons::draw(ui.painter(), icon_rect, icon, ink, width * 0.75);
+        let title = el::LABEL.attribute("kind", "title").enter();
+        widgets::text_in(
+            ui.painter(),
+            row.take(600.0),
+            Align2::LEFT_CENTER,
+            &format!("{} SETTINGS", word),
+            theme::ui_font(22.0),
+            title.color(),
+        );
+        drop(title);
+        if button(ui, row.take_right(width_for(ui, "CLOSE")), "CLOSE", "tablet", false).clicked() {
+            self.tablet.sheet = Sheet::None;
+        }
+        let body = Rect::from_min_max(Pos2::new(inner.left(), inner.top() + 64.0), inner.max);
+        ui.data_mut(|d| d.insert_temp(Id::unique("tablet-settings-body"), body));
+    }
+
+    /// The settings of the page the settings sheet shows, on a layer of their own over the sheet,
+    /// [`SETTINGS_ZOOM`] times their size: every row, switch and field of Settings, at a size
+    /// for fingers.
+    fn settings_body(&mut self, ctx: &egui::Context) {
+        let Sheet::Settings(page) = self.tablet.sheet else { return };
+        let Some(body) = ctx.data(|d| d.get_temp::<Rect>(Id::unique("tablet-settings-body"))) else { return };
+        self.page.page = page;
+        self.page.window = false;
+        self.page.tablet = true;
+        self.tablet_zoomed(ctx, "tablet-settings", body, SETTINGS_ZOOM, |app, ui, _| {
+            app.settings_page(ui);
+        });
+        self.page.tablet = false;
     }
 
     fn project_sheet(&mut self, ui: &mut Ui, rect: Rect, actions: &mut Vec<Action>) {
@@ -320,3 +398,70 @@ impl App {
 #[cfg(test)]
 #[path = "tablet_sheets_tests.rs"]
 mod tests;
+
+/// How much bigger tablet mode's settings sheet draws the settings than Settings does.
+const SETTINGS_ZOOM: f32 = 2.2;
+
+/// A caption over a group of tiles: `label[kind="caption"]`.
+fn caption(ui: &Ui, rect: Rect, words: &str) {
+    let style = el::LABEL.attribute("kind", "caption").enter();
+    widgets::text_in(ui.painter(), rect, Align2::LEFT_CENTER, words, font(), style.color());
+}
+
+/// The color and stroke width a `menu-icon` is drawn with: its own `color` and `border-width`
+/// where the theme sets them, else `ink` and 2.5 points.
+fn icon_look(look: &crate::kit::element::Look, ink: egui::Color32) -> (egui::Color32, f32) {
+    let color = look.themed(crate::kit::element::Paint::OwnColor).unwrap_or(ink);
+    let width = look.style().map(|s| s.border_width).filter(|w| *w > 0.0).map_or(2.5, |w| w.clamp(1.0, 6.0));
+    (color, width)
+}
+
+/// A tile of the menu page: `menu-tile`, its icon (`menu-icon`) over its name; lit while `on`.
+fn icon_tile(ui: &Ui, tile: Rect, icon: Icon, word: &str, name: &str, on: bool) -> egui::Response {
+    let response = widgets::button_area(ui, tile, Id::unique(("menu-tile", name)), name);
+    let style = el::MENU_TILE.attr(Checked, on).response(&response).enter();
+    let ink = widgets::hover_face(ui, ui.painter(), tile, &style, &response, on, 8.0);
+    let (icon_ink, width) = icon_look(&el::MENU_ICON.attr(Checked, on).look(), ink);
+    let side = ICON_SIDE.min(tile.height() * 0.5);
+    let icon_rect =
+        Rect::from_center_size(Pos2::new(tile.center().x, tile.top() + 14.0 + side / 2.0), Vec2::splat(side));
+    tablet_icons::draw(ui.painter(), icon_rect, icon, icon_ink, width);
+    let words = Rect::from_min_max(
+        Pos2::new(tile.left() + 4.0, icon_rect.bottom() + 6.0),
+        Pos2::new(tile.right() - 4.0, tile.bottom() - 6.0),
+    );
+    widgets::text_in(ui.painter(), words, Align2::CENTER_CENTER, word, font(), ink);
+    response
+}
+
+/// A page of Settings' icon and its short name on the menu page.
+pub(super) fn page_icon(page: settings_view::Page) -> (Icon, &'static str) {
+    use settings_view::Page;
+    match page {
+        Page::Projects => (Icon::Folder, "PROJECTS"),
+        Page::Audio => (Icon::Speaker, "AUDIO"),
+        Page::Midi => (Icon::Midi, "MIDI"),
+        Page::Plugins => (Icon::Plug, "PLUG-INS"),
+        Page::Devices => (Icon::Knob, "DEVICES"),
+        Page::Importing => (Icon::Import, "IMPORTING"),
+        Page::Arrangement => (Icon::Lanes, "ARRANGE"),
+        Page::Session => (Icon::Grid, "LAUNCHER"),
+        Page::ClipEditor => (Icon::Notes, "CLIP EDITOR"),
+        Page::Browser => (Icon::Search, "BROWSER"),
+        Page::Keys => (Icon::Keyboard, "KEYS"),
+        Page::Appearance => (Icon::Sliders, "APPEARANCE"),
+        Page::Theme => (Icon::Palette, "THEMES"),
+        Page::Agents => (Icon::Agent, "AGENTS"),
+    }
+}
+
+/// A menu of the menu bar's icon on the menu page.
+fn menu_icon(title: &str) -> Icon {
+    match title {
+        "File" => Icon::Document,
+        "Edit" => Icon::Pencil,
+        "View" => Icon::Eye,
+        "Projects" => Icon::Stack,
+        _ => Icon::Gear,
+    }
+}

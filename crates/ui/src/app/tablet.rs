@@ -23,10 +23,12 @@ pub(super) const TOP_BAR: f32 = 64.0;
 pub(super) const MIDDLE_BAR: f32 = 56.0;
 /// The deck's height while it is open.
 pub(super) const DECK: f32 = 176.0;
-/// A page's own row of buttons (the clip editor's, the device page's).
-pub(super) const PAGE_ROW: f32 = 48.0;
 /// The room between buttons.
 const GAP: f32 = 6.0;
+/// The least room the project display keeps in the top bar.
+const LCD_LEAST: f32 = 280.0;
+/// How much bigger tablet mode draws the dialogs than the mouse interface.
+pub(super) const DIALOG_ZOOM: f32 = 2.2;
 /// The room round a bar's contents.
 const INSET: f32 = 8.0;
 /// The words on the buttons, where the theme sets no `font-size`.
@@ -41,6 +43,8 @@ pub(super) enum Sheet {
     Menu(Option<usize>),
     /// The project sheet, opened from the project display.
     Project,
+    /// A page of Settings, opened from its icon on the menu page.
+    Settings(crate::settings::settings_view::Page),
 }
 
 /// What tablet mode keeps between frames.
@@ -73,6 +77,11 @@ pub(super) struct TabletUi {
     /// A deck knob or fader being dragged: its value as the drag left it, so the drag is smooth
     /// while the engine catches up.
     pub dragging: Option<(Id, f64)>,
+    /// The layers of the menus and lists opened from a zoomed part (the browser, the settings
+    /// sheet), zoomed with it ([`App::tablet_zoomed`]).
+    pub zoomed_layers: std::collections::HashMap<egui::LayerId, egui::emath::TSTransform>,
+    /// The keyboard on the screen, while a text field has the keys.
+    pub keyboard: super::tablet_keyboard::KeyboardState,
 }
 
 impl Default for TabletUi {
@@ -92,35 +101,90 @@ impl Default for TabletUi {
             fold_asked: false,
             page_rect: Rect::NOTHING,
             dragging: None,
+            zoomed_layers: std::collections::HashMap::new(),
+            keyboard: super::tablet_keyboard::KeyboardState::default(),
         }
     }
 }
 
-/// A row of buttons laid out from the left and from the right of a bar.
+/// A row of buttons laid out from the left and from the right of a bar. A bar's row
+/// ([`Row::flow`]) never lays one button over another: what its buttons asked for in the last
+/// frame tells it whether they fit. When they do not, the buttons and the gaps narrow, down to
+/// [`LEAST_SQUEEZE`] of their width; when that is not enough, the right group follows the left one
+/// and the row scrolls sideways under a finger.
 pub(super) struct Row {
     left: f32,
     right: f32,
     top: f32,
     bottom: f32,
+    /// How much of their width the buttons and gaps get, 1 where they fit.
+    squeeze: f32,
+    /// How far the row is scrolled sideways while it is wider than the bar.
+    offset: f32,
+    /// What the buttons, gaps and the room kept free asked for this frame, at their full width.
+    asked: f32,
+    /// Where a bar's row keeps what it asked for, for the next frame.
+    keep: Option<(egui::Context, Id)>,
 }
+
+/// The narrowest a row's buttons get, against their own width, before the row scrolls.
+pub(super) const LEAST_SQUEEZE: f32 = 0.8;
 
 impl Row {
     pub(super) fn new(rect: Rect) -> Self {
         let inner = rect.shrink2(Vec2::new(INSET, INSET * 0.75));
-        Self { left: inner.left(), right: inner.right(), top: inner.top(), bottom: inner.bottom() }
+        Self {
+            left: inner.left(),
+            right: inner.right(),
+            top: inner.top(),
+            bottom: inner.bottom(),
+            squeeze: 1.0,
+            offset: 0.0,
+            asked: 0.0,
+            keep: None,
+        }
+    }
+
+    /// A bar's row named `name` in `rect`: as [`Row::new`], laid out so its buttons never overlap
+    /// (see [`Row`]).
+    pub(super) fn flow(ui: &Ui, rect: Rect, name: &str) -> Self {
+        let mut row = Self::new(rect);
+        let id = Id::unique(("tablet-row", name));
+        let room = row.right - row.left;
+        let asked = ui.ctx().data(|d| d.get_temp::<f32>(id)).unwrap_or(0.0);
+        let (squeeze, wide) = fit(asked, room);
+        row.squeeze = squeeze;
+        if let Some(wide) = wide {
+            // Too wide even narrowed: the right group goes after the left one, and a drag
+            // sideways on the bar scrolls it.
+            let reach = (wide - room).max(0.0);
+            let scroll = ui.interact(rect, id.with("scroll"), Sense::drag());
+            let mut offset = ui.ctx().data(|d| d.get_temp::<f32>(id.with("offset"))).unwrap_or(0.0);
+            offset = (offset - scroll.drag_delta().x).clamp(0.0, reach);
+            ui.ctx().data_mut(|d| d.insert_temp(id.with("offset"), offset));
+            row.offset = offset;
+            row.left -= offset;
+            row.right = row.left + wide;
+        }
+        row.keep = Some((ui.ctx().clone(), id));
+        row
     }
 
     /// The next `width` from the left.
     pub(super) fn take(&mut self, width: f32) -> Rect {
+        self.asked += width + GAP;
+        let (width, gap) = (width * self.squeeze, GAP * self.squeeze);
         let rect = Rect::from_min_max(Pos2::new(self.left, self.top), Pos2::new(self.left + width, self.bottom));
-        self.left += width + GAP;
+        self.left += width + gap;
         rect
     }
 
     /// The next `width` from the right.
     pub(super) fn take_right(&mut self, width: f32) -> Rect {
+        self.asked += width + GAP;
+        let (width, gap) = (width * self.squeeze, GAP * self.squeeze);
         let rect = Rect::from_min_max(Pos2::new(self.right - width, self.top), Pos2::new(self.right, self.bottom));
-        self.right -= width + GAP;
+        self.right -= width + gap;
         rect
     }
 
@@ -129,10 +193,40 @@ impl Row {
         Rect::from_min_max(Pos2::new(self.left, self.top), Pos2::new(self.right.max(self.left), self.bottom))
     }
 
+    /// Keeps at least `width` free between the two sides (the project display's room).
+    pub(super) fn keep_free(&mut self, width: f32) {
+        self.asked += width;
+    }
+
     /// A gap wider than the buttons' own, between groups.
     pub(super) fn space(&mut self, width: f32) {
-        self.left += width;
+        self.asked += width;
+        self.left += width * self.squeeze;
     }
+}
+
+impl Drop for Row {
+    fn drop(&mut self) {
+        if let Some((ctx, id)) = self.keep.take() {
+            let asked = self.asked;
+            let changed = ctx.data(|d| d.get_temp::<f32>(id)).is_none_or(|last| (last - asked).abs() > 0.5);
+            ctx.data_mut(|d| d.insert_temp(id, asked));
+            // Laid out again at once with what it asked for, not a frame late.
+            if changed {
+                ctx.request_repaint();
+            }
+        }
+    }
+}
+
+/// How a row that asks for `asked` points fits in `room`: the share of their width its buttons
+/// get, and, when even the narrowest is too wide, the width the row runs to (it scrolls).
+pub(super) fn fit(asked: f32, room: f32) -> (f32, Option<f32>) {
+    if asked <= room || asked <= 0.0 {
+        return (1.0, None);
+    }
+    let squeeze = room / asked;
+    if squeeze >= LEAST_SQUEEZE { (squeeze, None) } else { (LEAST_SQUEEZE, Some(asked * LEAST_SQUEEZE)) }
 }
 
 /// The font of tablet mode's words: the theme's `font-family` and `font-size` where it sets them.
@@ -156,7 +250,65 @@ pub(super) fn button_named(ui: &Ui, rect: Rect, label: &str, name: &str, kind: &
     let response = widgets::button_area(ui, rect, id, name);
     let style = el::BUTTON.attribute("kind", kind).attr(Checked, on).response(&response).enter();
     let ink = widgets::hover_face(ui, ui.painter(), rect, &style, &response, on, 4.0);
-    widgets::text_in(ui.painter(), rect.shrink2(Vec2::new(6.0, 0.0)), Align2::CENTER_CENTER, label, font(), ink);
+    let words = rect.shrink2(Vec2::new(6.0, 0.0));
+    widgets::text_in(ui.painter(), words, Align2::CENTER_CENTER, label, fitted_font(ui, label, words.width()), ink);
+    response
+}
+
+/// Tablet mode's font, smaller where `label` is wider than `room` (a row narrowed to fit), down
+/// to three quarters of its size.
+pub(super) fn fitted_font(ui: &Ui, label: &str, room: f32) -> egui::FontId {
+    let mut font = font();
+    let width = widgets::text_width(ui, label, font.clone());
+    if width > room && width > 0.0 {
+        font.size *= (room / width).clamp(0.75, 1.0);
+    }
+    font
+}
+
+/// A button with an icon before its word: the clip page's tools. Its width for `label`.
+pub(super) fn icon_width(ui: &Ui, label: &str) -> f32 {
+    width_for(ui, label) + ICON + 8.0
+}
+
+/// The side of a button's icon.
+const ICON: f32 = 22.0;
+
+/// A tablet button, `button[kind="tool"]`, with `icon` before `label`: lit while `on`.
+pub(super) fn icon_button(
+    ui: &Ui,
+    rect: Rect,
+    icon: crate::interaction::toolbar::IconButton,
+    label: &str,
+    on: bool,
+) -> Response {
+    let id = Id::unique(("tablet-button", "tool", label));
+    let response = widgets::button_area(ui, rect, id, label);
+    let style = el::BUTTON.attribute("kind", "tool").attr(Checked, on).response(&response).enter();
+    let ink = widgets::hover_face(ui, ui.painter(), rect, &style, &response, on, 4.0);
+    let font = fitted_font(ui, label, rect.width() - ICON - 18.0);
+    let word = widgets::text_width(ui, label, font.clone());
+    let left = (rect.center().x - (ICON + 6.0 + word) / 2.0).max(rect.left() + 4.0);
+    let icon_rect = Rect::from_min_size(Pos2::new(left, rect.center().y - ICON / 2.0), Vec2::splat(ICON));
+    icon.draw(ui.painter(), icon_rect, ink, ICON / 14.0);
+    let text =
+        Rect::from_min_max(Pos2::new(icon_rect.right() + 6.0, rect.top()), Pos2::new(rect.right(), rect.bottom()));
+    widgets::text_in(ui.painter(), text, Align2::LEFT_CENTER, label, font, ink);
+    response
+}
+
+/// A tablet button that opens a list under it: `button[kind="menu"]`, its word and a chevron,
+/// lit while its list is open.
+pub(super) fn menu_button(ui: &Ui, rect: Rect, label: &str, name: &str, on: bool) -> Response {
+    let id = Id::unique(("tablet-button", "menu", name));
+    let response = widgets::button_area(ui, rect, id, name);
+    let style = el::BUTTON.attribute("kind", "menu").attr(Checked, on).response(&response).enter();
+    let ink = widgets::hover_face(ui, ui.painter(), rect, &style, &response, on, 4.0);
+    let text = Rect::from_min_max(rect.min, Pos2::new(rect.right() - 18.0, rect.bottom()));
+    widgets::text_in(ui.painter(), text, Align2::CENTER_CENTER, label, fitted_font(ui, label, text.width() - 8.0), ink);
+    let c = Pos2::new(rect.right() - 16.0, rect.center().y);
+    let points = vec![c + Vec2::new(-5.0, -3.0), c + Vec2::new(5.0, -3.0), c + Vec2::new(0.0, 3.0)];
+    ui.painter().add(egui::Shape::convex_polygon(points, ink, egui::Stroke::NONE));
     response
 }
 
@@ -298,6 +450,74 @@ impl App {
         matches!(self.tablet_page(), Some(Page::Clip | Page::Device))
     }
 
+    /// Draws `draw` on a layer of its own named `name`, `zoom` times its size, over `rect`: what
+    /// `draw` is given is `rect` in the layer's own points. The menus and lists it opens come up
+    /// zoomed as well, next to what opened them.
+    pub(super) fn tablet_zoomed(
+        &mut self,
+        ctx: &egui::Context,
+        name: &str,
+        rect: Rect,
+        zoom: f32,
+        draw: impl FnOnce(&mut App, &mut Ui, Rect),
+    ) {
+        let origin = rect.min;
+        let logical = Rect::from_min_size(origin, rect.size() / zoom);
+        let layer = egui::LayerId::new(egui::Order::Middle, Id::unique(("tablet-zoomed", name)));
+        let transform = egui::emath::TSTransform::new(origin.to_vec2() * (1.0 - zoom), zoom);
+        ctx.set_transform_layer(layer, transform);
+        let before = ctx.memory(|m| m.areas().visible_layer_ids());
+        crate::kit::floating::area(ctx, layer.id, crate::kit::floating::Kind::Own)
+            .order(egui::Order::Middle)
+            .fixed_pos(origin)
+            .constrain(false)
+            .show(ctx, |ui| {
+                ui.set_clip_rect(logical);
+                draw(self, ui, logical);
+            });
+        ctx.move_to_top(layer);
+        // A menu or list opened from it this frame: zoomed round the same point.
+        let after = ctx.memory(|m| m.areas().visible_layer_ids());
+        for opened in after.difference(&before) {
+            if *opened != layer && opened.order != egui::Order::Background {
+                ctx.set_transform_layer(*opened, transform);
+                self.tablet.zoomed_layers.insert(*opened, transform);
+            }
+        }
+    }
+
+    /// The dialogs over the window, `draw` drawing them over the room it is given: in tablet
+    /// mode that room is the window's [`DIALOG_ZOOM`] times smaller, and what they draw is zoomed
+    /// back to the window, so a dialog's words, fields and buttons are big enough for fingers.
+    pub(super) fn tablet_dialogs(&mut self, ctx: &egui::Context, window: Rect, draw: impl FnOnce(&mut App, Rect)) {
+        if !self.tablet_shows() {
+            draw(self, window);
+            return;
+        }
+        let zoom = DIALOG_ZOOM;
+        let logical = Rect::from_min_size(window.min, window.size() / zoom);
+        let transform = egui::emath::TSTransform::new(window.min.to_vec2() * (1.0 - zoom), zoom);
+        let before = ctx.memory(|m| m.areas().visible_layer_ids());
+        crate::kit::dialog::set_tablet(ctx, true);
+        draw(self, logical);
+        crate::kit::dialog::set_tablet(ctx, false);
+        let after = ctx.memory(|m| m.areas().visible_layer_ids());
+        for opened in after.difference(&before) {
+            if opened.order != egui::Order::Background && !self.tablet.zoomed_layers.contains_key(opened) {
+                ctx.set_transform_layer(*opened, transform);
+                self.tablet.zoomed_layers.insert(*opened, transform);
+            }
+        }
+    }
+
+    /// Out of tablet mode, the menus and lists once zoomed with a part of it are drawn as they
+    /// are again.
+    pub(super) fn tablet_unzoom(&mut self, ctx: &egui::Context) {
+        for (layer, _) in self.tablet.zoomed_layers.drain() {
+            ctx.set_transform_layer(layer, egui::emath::TSTransform::IDENTITY);
+        }
+    }
+
     /// `device.fold`: fold the selected device to a bar in the chain, or unfold it.
     pub(super) fn toggle_device_fold(&mut self) {
         self.tablet.fold_asked = true;
@@ -358,11 +578,21 @@ impl App {
             let folded = detail_view::device_folded(ctx, track, &at);
             detail_view::set_device_folded(ctx, track, &at, !folded);
         }
+        // What the keyboard on the screen typed goes to its field.
+        self.tablet_keyboard_input(ctx);
+        // A tap on the folded clip column's strip unfolds it.
+        if detail_view::take_column_unfold(ctx) {
+            self.tablet.clip_folded = false;
+        }
         let shows = self.tablet_shows();
         detail_view::set_tablet(ctx, shows);
+        self.piano_roll.strip.on = shows && self.tablet.page == Page::Clip;
         detail_view::set_clip_column_folded(ctx, shows && self.tablet.clip_folded);
         if !shows {
             self.view.tablet = None;
+            if !self.tablet.zoomed_layers.is_empty() {
+                self.tablet_unzoom(ctx);
+            }
             return;
         }
         // A double click on a clip opens it on the clip page.
@@ -371,7 +601,9 @@ impl App {
         }
         // Escape leaves a sheet, then the clip page for the page it was opened from.
         if !ctx.egui_wants_keyboard_input() && ctx.input(|i| i.key_pressed(Key::Escape)) {
-            if self.tablet.sheet != Sheet::None {
+            if let Sheet::Settings(_) = self.tablet.sheet {
+                self.tablet.sheet = Sheet::Menu(None);
+            } else if self.tablet.sheet != Sheet::None {
                 self.tablet.sheet = Sheet::None;
             } else if self.tablet.page == Page::Clip
                 && let Some(from) = self.tablet.clip_from.take()
@@ -449,8 +681,10 @@ impl App {
                 self.tablet_middle_bar(ui, rect, actions);
             });
         if matches!(page, Page::Clip | Page::Device) {
+            // The clip page's strip is two rows of bar-sized buttons.
+            let height = if page == Page::Clip { MIDDLE_BAR * 2.0 } else { MIDDLE_BAR };
             egui::Panel::top("tablet-page-row")
-                .exact_size(PAGE_ROW)
+                .exact_size(height)
                 .show_separator_line(false)
                 .frame(egui::Frame::NONE)
                 .show(ui, |ui| {
@@ -474,7 +708,7 @@ impl App {
         cpu: Option<u32>,
         actions: &mut Vec<Action>,
     ) {
-        let mut row = Row::new(rect);
+        let mut row = Row::flow(ui, rect, "top");
         let running = grid.running;
         let recording = self.session().is_some_and(|s| s.records_arrangement());
         let square = row.bottom - row.top;
@@ -505,7 +739,7 @@ impl App {
         }
         row.space(GAP);
         // From the right: the menu, Back to arrangement, the pages.
-        let menu_on = matches!(self.tablet.sheet, Sheet::Menu(_));
+        let menu_on = matches!(self.tablet.sheet, Sheet::Menu(_) | Sheet::Settings(_));
         if button(ui, row.take_right(width_for(ui, "MENU")), "MENU", "tablet", menu_on).clicked() {
             self.tablet.sheet = if menu_on { Sheet::None } else { Sheet::Menu(None) };
         }
@@ -529,7 +763,8 @@ impl App {
                 self.tablet_go(*page, actions);
             }
         }
-        // The project display in what is left.
+        // The project display in what is left, at least this wide.
+        row.keep_free(LCD_LEAST);
         let lcd = row.rest();
         if lcd.width() > 40.0 {
             self.tablet_lcd(ui, lcd, grid, cpu);
@@ -584,7 +819,7 @@ impl App {
     }
 
     fn tablet_middle_bar(&mut self, ui: &mut Ui, rect: Rect, actions: &mut Vec<Action>) {
-        let mut row = Row::new(rect);
+        let mut row = Row::flow(ui, rect, "middle");
         let page = self.tablet.page;
         if button(ui, row.take(width_for(ui, "SHIFT")), "SHIFT", "tablet", self.tablet.shift).clicked() {
             self.tablet.shift = !self.tablet.shift;
@@ -677,10 +912,17 @@ impl App {
         }
     }
 
-    /// The clip page's row: fold the properties, move to the clip above or below and to the
-    /// track beside, the piano roll's tools, grid and quantize, and twice or half the length.
+    /// The clip page's strip, two rows in place of the piano roll's toolbar: fold the column,
+    /// move to the clip above or below and to the track beside, the tools, the clipboard, the
+    /// Rows toggles, quantize, the ghost, workflow and grid menus, twice or half the length, and
+    /// BACK. Every button has its icon and its word.
     fn tablet_clip_row(&mut self, ui: &mut Ui, rect: Rect, actions: &mut Vec<Action>) {
-        let mut row = Row::new(rect);
+        use crate::detail::piano_roll::{StripMenu, StripState};
+        use crate::interaction::toolbar::IconButton;
+        let half = rect.height() / 2.0;
+        let top = Rect::from_min_max(rect.min, Pos2::new(rect.right(), rect.top() + half));
+        let bottom = Rect::from_min_max(Pos2::new(rect.left(), rect.top() + half), rect.max);
+        let mut row = Row::flow(ui, top, "clip-1");
         let folded = self.tablet.clip_folded;
         let fold = if folded { "UNFOLD" } else { "FOLD" };
         if button(ui, row.take(width_for(ui, "UNFOLD")), fold, "tablet", folded).clicked() {
@@ -708,32 +950,22 @@ impl App {
             _ => {}
         }
         row.space(GAP * 2.0);
+        // The tools, lit while chosen.
         let tool = self.piano_roll.tool;
-        for (label, action, index) in
-            [("SELECT", "pianoRoll.tool1", 0), ("DRAW", "pianoRoll.tool2", 1), ("ERASE", "pianoRoll.tool4", 3)]
+        for (index, (icon, label)) in [
+            (IconButton::Select, "SELECT"),
+            (IconButton::Draw, "DRAW"),
+            (IconButton::Paint, "PAINT"),
+            (IconButton::Erase, "ERASE"),
+            (IconButton::Slice, "SLICE"),
+            (IconButton::Mute, "MUTE"),
+        ]
+        .into_iter()
+        .enumerate()
         {
             let on = crate::detail::piano_roll::Tool::ALL.get(index).is_some_and(|(t, _)| *t == tool);
-            if button(ui, row.take(width_for(ui, label)), label, "tablet", on).clicked() {
-                self.do_action(action, actions);
-            }
-        }
-        row.space(GAP * 2.0);
-        for (label, action) in [
-            ("GRID FINER", "pianoRoll.gridNarrow"),
-            ("GRID WIDER", "pianoRoll.gridWiden"),
-            ("QUANT", "pianoRoll.quantize"),
-        ] {
-            if button(ui, row.take(width_for(ui, label)), label, "tablet", false).clicked() {
-                self.do_action(action, actions);
-            }
-        }
-        if let Some(piano) = self.piano_clip(self.shown_clip()) {
-            for (label, factor) in [("HALF", 0.5), ("DOUBLE", 2.0)] {
-                if button(ui, row.take_right(width_for(ui, label)), label, "tablet", false).clicked() {
-                    let mut params = piano.address.clone();
-                    params["length"] = json!((piano.length * factor).clamp(1.0 / 64.0, 120_000.0));
-                    actions.push(Action::new("clip.setLength", params));
-                }
+            if icon_button(ui, row.take(icon_width(ui, label)), icon, label, on).clicked() {
+                self.piano_roll.strip.pressed.push(icon);
             }
         }
         if let Some(from) = self.tablet.clip_from
@@ -742,12 +974,87 @@ impl App {
             self.tablet.clip_from = None;
             self.tablet_go(from, actions);
         }
+        if let Some(piano) = self.piano_clip(self.shown_clip()) {
+            for (label, factor) in [("DOUBLE", 2.0), ("HALF", 0.5)] {
+                if button(ui, row.take_right(width_for(ui, label)), label, "tablet", false).clicked() {
+                    let mut params = piano.address.clone();
+                    params["length"] = json!((piano.length * factor).clamp(1.0 / 64.0, 120_000.0));
+                    actions.push(Action::new("clip.setLength", params));
+                }
+            }
+        }
+        // The second row: the clipboard, quantize, the Rows toggles, the menus and the grid.
+        let mut row = Row::flow(ui, bottom, "clip-2");
+        for (icon, label) in [
+            (IconButton::Cut, "CUT"),
+            (IconButton::Copy, "COPY"),
+            (IconButton::Paste, "PASTE"),
+            (IconButton::Duplicate, "DUPLICATE"),
+        ] {
+            if icon_button(ui, row.take(icon_width(ui, label)), icon, label, false).clicked() {
+                self.piano_roll.strip.pressed.push(icon);
+            }
+        }
+        row.space(GAP * 2.0);
+        if icon_button(ui, row.take(icon_width(ui, "QUANTIZE")), IconButton::Quantise, "QUANTIZE", false).clicked() {
+            self.do_action("pianoRoll.quantize", actions);
+        }
+        row.space(GAP * 2.0);
+        let fold = self.piano_roll.fold;
+        for (icon, label, on) in [
+            (IconButton::Fold, "FOLD ROWS", fold == crate::detail::piano_roll_scale::Fold::Notes),
+            (IconButton::Scale, "SCALE", fold == crate::detail::piano_roll_scale::Fold::Scale),
+            (IconButton::Highlight, "HIGHLIGHT", self.piano_roll.highlight_scale),
+        ] {
+            if icon_button(ui, row.take(icon_width(ui, label)), icon, label, on).clicked() {
+                self.piano_roll.strip.pressed.push(icon);
+            }
+        }
+        row.space(GAP * 2.0);
+        // The menus open their lists under their buttons; the piano roll shows them.
+        let ctx = ui.ctx().clone();
+        let strip = &self.piano_roll.strip;
+        let words = [
+            (StripMenu::Ghosts, "GHOSTS".to_owned(), strip.ghosts),
+            (StripMenu::Workflow, strip.workflow.to_uppercase(), false),
+        ];
+        let mut anchors = Vec::new();
+        for (menu, label, lit) in words {
+            let label = if label.is_empty() { "WORKFLOW".to_owned() } else { label };
+            let rect = row.take(width_for(ui, &label) + 18.0);
+            let open = StripState::menu_open(&ctx, menu);
+            let name = match menu {
+                StripMenu::Ghosts => "Ghost notes",
+                _ => "Workflow",
+            };
+            if menu_button(ui, rect, &label, name, open || lit).clicked() {
+                StripState::toggle_menu(&ctx, menu);
+            }
+            anchors.push((menu, rect));
+        }
+        // The grid: finer and wider, and its value between them, which opens the grid menu.
+        let grid = self.piano_roll.strip.grid.clone();
+        let wider = row.take_right(width_for(ui, "GRID >"));
+        let value_rect = row.take_right(width_for(ui, &grid).max(VALUE_BOX + 24.0));
+        let finer = row.take_right(width_for(ui, "< GRID"));
+        if button_named(ui, finer, "< GRID", "Grid finer", "step", false).clicked() {
+            self.do_action("pianoRoll.gridNarrow", actions);
+        }
+        let open = StripState::menu_open(&ctx, StripMenu::Grid);
+        if menu_button(ui, value_rect, &grid, "Grid value", open).clicked() {
+            StripState::toggle_menu(&ctx, StripMenu::Grid);
+        }
+        anchors.push((StripMenu::Grid, value_rect));
+        if button_named(ui, wider, "GRID >", "Grid wider", "step", false).clicked() {
+            self.do_action("pianoRoll.gridWiden", actions);
+        }
+        self.piano_roll.strip.anchors = anchors;
     }
 
     /// The device page's row: fold the selected device, open its editor (the plug-in page), and
     /// add a device.
     fn tablet_device_row(&mut self, ui: &mut Ui, rect: Rect, actions: &mut Vec<Action>) {
-        let mut row = Row::new(rect);
+        let mut row = Row::flow(ui, rect, "device");
         let folded =
             self.selected_device.as_ref().is_some_and(|(track, at)| detail_view::device_folded(ui.ctx(), *track, at));
         let fold = if folded { "UNFOLD DEVICE" } else { "FOLD DEVICE" };

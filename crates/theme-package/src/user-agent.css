@@ -133,6 +133,7 @@ tablet,
 tablet-bar,
 deck,
 menu-grid,
+keyboard,
 project-sheet { overflow: hidden; }
 
 /* What floats over the window blurs the window's own layers behind it. */

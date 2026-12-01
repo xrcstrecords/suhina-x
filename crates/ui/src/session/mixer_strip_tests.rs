@@ -346,6 +346,17 @@ fn the_device_list_is_as_tall_on_a_strip_without_sends() {
 }
 
 #[test]
+fn tablet_modes_mixer_gives_the_fader_the_height_and_keeps_a_few_device_rows() {
+    let rect = Rect::from_min_size(Pos2::ZERO, Vec2::new(theme::TRACK_COLUMN, 700.0));
+    let plain = layout_shared(rect, true, false, Shared::default());
+    let tablet = layout_shared(rect, true, false, Shared { tablet: true, ..Shared::default() });
+    let height = |r: Option<Rect>| r.map_or(0.0, |r| r.height());
+    assert!(height(tablet.fader) > height(plain.fader) + 100.0, "{:?} {:?}", tablet.fader, plain.fader);
+    let list = height(tablet.devices);
+    assert!((DEVICE_ROW..=TABLET_DEVICE_ROWS * DEVICE_ROW + 1.0).contains(&list), "{list}");
+}
+
+#[test]
 fn a_send_takes_its_class_and_its_own_id() {
     use crate::interaction::grid::TrackGrid;
     use crate::kit::{native_css, skin};

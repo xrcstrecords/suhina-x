@@ -22,6 +22,11 @@ impl App {
         }
     }
 
+    /// The browser's width in tablet mode: this share of the window.
+    pub(super) fn tablet_browser_width(room: f32) -> f32 {
+        room * TABLET_BROWSER_SHARE
+    }
+
     /// The browser's width in a window `room` wide: the saved width, within its bounds and the
     /// share of the window it may take.
     pub(super) fn browser_width_in(&self, room: f32) -> f32 {
@@ -34,6 +39,22 @@ impl App {
     /// view, with its handle in the gap between them while its width follows the handle
     /// (`Window::browser_follows`). `room` is the window's, which bounds the width a drag sets.
     pub(super) fn browser_panel(&mut self, ui: &mut Ui, room: Rect, panel: Rect, main: Rect, follows: bool) {
+        // Tablet mode draws the same browser on a layer of its own, zoomed for fingers: every
+        // row, tab and button [`TABLET_BROWSER_ZOOM`] times its size, over most of the page.
+        if self.tablet_shows() {
+            let zoom = tablet_browser_zoom(ui.ctx().pixels_per_point());
+            let origin = panel.min;
+            let logical = |r: Rect| Rect::from_min_size(origin + (r.min - origin) / zoom, r.size() / zoom);
+            let ctx = ui.ctx().clone();
+            self.tablet_zoomed(&ctx, "browser", panel, zoom, |app, ui, inside| {
+                app.browser_panel_in(ui, logical(room), inside, logical(main), false);
+            });
+            return;
+        }
+        self.browser_panel_in(ui, room, panel, main, follows);
+    }
+
+    fn browser_panel_in(&mut self, ui: &mut Ui, room: Rect, panel: Rect, main: Rect, follows: bool) {
         let panel_style = crate::kit::element::WORKSPACE_PANEL.id("panel-browser").attribute("kind", "browser").enter();
         let (low, high) = crate::settings::BROWSER_WIDTHS;
         let widest = (high as f32).min(room.width() * crate::settings::BROWSER_SHARE).max(low as f32);
@@ -502,4 +523,28 @@ pub(super) struct MapWindowFrame {
     pub(super) ctrl: bool,
     pub(super) time: f64,
     pub(super) focused: bool,
+}
+
+/// How much bigger tablet mode draws the browser than the mouse interface where the theme does
+/// not say.
+pub(super) const TABLET_BROWSER_ZOOM: f32 = 1.9;
+
+/// The share of the window's width tablet mode's browser takes.
+const TABLET_BROWSER_SHARE: f32 = 0.8;
+
+/// How much bigger tablet mode draws the browser: so its words are `tablet-browser`'s
+/// `font-size` high in the screen's own pixels, whatever the interface scale
+/// (`pixels_per_point`); [`TABLET_BROWSER_ZOOM`] where the theme sets none.
+pub(super) fn tablet_browser_zoom(pixels_per_point: f32) -> f32 {
+    let style = crate::kit::element::TABLET_BROWSER.look();
+    let size = style.style().filter(|s| s.authored.font_size).map(|s| s.font_size);
+    zoom_for(size, pixels_per_point)
+}
+
+/// The zoom that draws the browser's words `size` screen pixels high at `pixels_per_point`.
+pub(super) fn zoom_for(size: Option<f32>, pixels_per_point: f32) -> f32 {
+    match size {
+        Some(size) if pixels_per_point > 0.0 => (size / (theme::TEXT * pixels_per_point)).clamp(1.0, 4.0),
+        _ => TABLET_BROWSER_ZOOM,
+    }
 }

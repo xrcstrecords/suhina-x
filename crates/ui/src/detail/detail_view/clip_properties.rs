@@ -201,8 +201,11 @@ pub(super) fn clip_properties(
     // Stacked, the tools part goes under the Clip part only where it leaves the note grid under
     // them its room.
     let midi = midi.map(|mut midi| {
-        let room = 26.0 + super::midi_panel::stacked_height(true, true) + 160.0;
-        midi.show_tools &= !stacked || area.height() >= room;
+        // Tablet mode's clip column has the editor beside it, not under it: the tools part takes
+        // what room the column has.
+        let tablet = ui.data(|d| d.get_temp::<f32>(super::column_reserve_id())).is_some();
+        let room = 26.0 + super::midi_panel::stacked_height(true, true) + if tablet { 0.0 } else { 160.0 };
+        midi.show_tools &= !stacked || tablet || area.height() >= room;
         midi
     });
     let show_tools = midi.as_ref().is_some_and(|m| m.show_tools);

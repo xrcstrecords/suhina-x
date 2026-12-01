@@ -41,3 +41,23 @@ fn tablet_mode_starts_on_the_launcher_with_follow_on_and_every_mixer_section_sho
     assert!(tablet.follow && tablet.mixer_devices && tablet.mixer_sends);
     assert!(!tablet.shift && !tablet.clip_folded);
 }
+
+#[test]
+fn a_row_that_does_not_fit_narrows_its_buttons_then_scrolls() {
+    assert_eq!(fit(900.0, 1000.0), (1.0, None));
+    let (squeeze, wide) = fit(1100.0, 1000.0);
+    assert!((squeeze - 1000.0 / 1100.0).abs() < 1e-4 && wide.is_none());
+    let (squeeze, wide) = fit(2000.0, 1000.0);
+    assert_eq!(squeeze, LEAST_SQUEEZE);
+    assert_eq!(wide, Some(2000.0 * LEAST_SQUEEZE));
+}
+
+#[test]
+fn the_tablet_browser_is_zoomed_to_the_themes_size_on_the_screen() {
+    use super::super::browser_panel::{TABLET_BROWSER_ZOOM, zoom_for};
+    assert_eq!(zoom_for(None, 1.0), TABLET_BROWSER_ZOOM);
+    let at_one = zoom_for(Some(36.0), 1.0);
+    assert!((at_one - 36.0 / crate::kit::theme::TEXT).abs() < 1e-4);
+    // At an interface scale of 1.5 the same words on the screen need less zoom.
+    assert!((zoom_for(Some(36.0), 1.5) - at_one / 1.5).abs() < 1e-4);
+}

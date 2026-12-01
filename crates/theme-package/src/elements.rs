@@ -458,7 +458,7 @@ pub const ELEMENTS: &[Element] = &[
         .attributes(&["size"]),
     element("piano-grid", Drawn, "The piano roll's grid: its `border-color` the lines between rows and beats, `piano-grid[kind=\"strong\"]`'s those on an octave and a bar.")
         .attributes(&["kind"]),
-    element("piano-row", Drawn, "A row of the piano roll; the row under the pointer is `piano-row[kind=\"hover\"]`.")
+    element("piano-row", Drawn, "A row of the piano roll; the row under the pointer is `piano-row[kind=\"hover\"]`, and with the scale highlighted a row in the clip's scale `piano-row[kind=\"scale\"]` and its root's `piano-row[kind=\"root\"]`, their `background-color` in place of a tint of the clip's color.")
         .attributes(&["kind"]),
     element("piano-row-black", Drawn, "A row of a black key."),
     element("piano-key", Drawn, "A white key; its `accent-color` lights a playing or selected key, and `piano-key[playing]`'s `color` is a playing key's name.").attributes(&["selected", "playing"]),
@@ -663,9 +663,9 @@ pub const ELEMENTS: &[Element] = &[
         .attributes(&["checked", "kind"]),
     // Tablet mode (`docs/spec/tablet-mode.md`).
     element("tablet", Region, "The window in tablet mode: the top bar, the middle bar, the page and the deck. Its `font-family` and colors reach every part of it; `tablet[kind]` names the page shown: `launcher`, `arranger`, `mixer`, `clip`, `device`.")
-        .parts(&["tablet-bar", "deck", "menu-grid", "project-sheet"])
+        .parts(&["tablet-bar", "deck", "menu-grid", "project-sheet", "keyboard"])
         .attributes(&["kind"]),
-    element("tablet-bar", Region, "A bar of tablet mode: `tablet-bar[kind=\"top\"]` the top bar (transport, browse, undo, the project display, the pages, back to arrangement and the menu), `[kind=\"middle\"]` the bar over the deck (shift, track and device, the deck's modes and its own buttons), `[kind=\"page\"]` a page's own row of buttons (the clip editor's and the device page's). Its buttons are `button[kind=\"transport\"]`, `[kind=\"page\"]` (`[checked]` on the page shown), `[kind=\"deck-mode\"]` (`[checked]` on the deck's mode), `[kind=\"step\"]` the pairs that step back and on (`< TRACK`, `TRACK >`, `< DEVICE`, `< CLIP`, `< BAR`), `[kind=\"tablet\"]` the others, lit with `[checked]` where they switch something on.")
+    element("tablet-bar", Region, "A bar of tablet mode: `tablet-bar[kind=\"top\"]` the top bar (transport, browse, undo, the project display, the pages, back to arrangement and the menu), `[kind=\"middle\"]` the bar over the deck (shift, track and device, the deck's modes and its own buttons), `[kind=\"page\"]` a page's own row of buttons (the clip editor's and the device page's). Its buttons are `button[kind=\"transport\"]`, `[kind=\"page\"]` (`[checked]` on the page shown), `[kind=\"deck-mode\"]` (`[checked]` on the deck's mode), `[kind=\"step\"]` the pairs that step back and on (`< TRACK`, `TRACK >`, `< DEVICE`, `< CLIP`, `< BAR`, `< GRID`), `[kind=\"tool\"]` the clip page's buttons with an icon (its tools, the clipboard, quantize and the rows' Fold, Scale and Highlight), `[kind=\"menu\"]` those that open a list under them (ghosts, the workflow, the grid value), `[kind=\"tablet\"]` the others, lit with `[checked]` where they switch something on.")
         .parts(&["button", "lcd", "label"])
         .attributes(&["kind"]),
     element("lcd", Container, "The project display in tablet mode's top bar: the project's name, the position, the time, the tempo and the CPU; a tap opens the project sheet. Its words are `label`s, the name `label[kind=\"title\"]`.")
@@ -675,9 +675,17 @@ pub const ELEMENTS: &[Element] = &[
         .attributes(&["kind"]),
     element("deck-pad", Control, "A pad of the deck: a note pad (`deck-pad[kind=\"note\"]`), a step (`[kind=\"step\"]`, `[checked]` on a step with a note, `[playing]` on the step that plays), a track's mute pad (`[kind=\"mute\"]`, `[checked]` while the track sounds, `[muted]` while it is muted), a key (`[kind=\"white\"]`, `[kind=\"black\"]`). `color` is the track's color; `[selected]` marks the selected track's pad; `:active` while it is held.")
         .attributes(&["kind", "checked", "playing", "muted", "selected", "color"]),
-    element("menu-grid", Region, "Tablet mode's menu: one `menu-tile` for each menu of the menu bar, then that menu's items as `list-row`s.")
+    element("menu-grid", Region, "Tablet mode's menu page: a `menu-tile` with its icon for each page of Settings and each menu of the menu bar, then the open menu's items as `list-row`s; `menu-grid[kind=\"settings\"]` a page of Settings opened from its icon, its settings drawn zoomed under its title.")
         .parts(&["menu-tile", "list-row", "button", "label"]),
-    element("menu-tile", Control, "A tile of tablet mode's menu, `[checked]` on the menu that is open.").attributes(&["checked"]),
+    element("menu-tile", Control, "A tile of tablet mode's menu page: a page of Settings or a menu of the menu bar, its `menu-icon` over its name, `[checked]` on the menu that is open.")
+        .parts(&["menu-icon"])
+        .attributes(&["checked"]),
+    element("menu-icon", Drawn, "The icon on a `menu-tile`, drawn in strokes: its `color` (the tile's words where none is set) and its `border-width` the strokes' width; `[checked]` on a lit tile.").attributes(&["checked"]),
+    element("tablet-browser", Drawn, "Tablet mode's browser, drawn zoomed over the page: its `font-size` is how high its words are in the screen's own pixels, whatever the interface scale (the browser is zoomed to it); none keeps 1.9 times its size."),
+    element("keyboard", Region, "Tablet mode's keyboard on the screen, over the deck while a text field has the keys: its rows of `keyboard-key`s.")
+        .parts(&["keyboard-key"]),
+    element("keyboard-key", Control, "A key of tablet mode's keyboard, `keyboard-key[kind]` by what it does: `char` (a letter, a digit or a sign), `backspace`, `enter` (OK), `shift` (`[checked]` while on), `space`, `arrow` and `hide`; `:active` while held.")
+        .attributes(&["kind", "checked"]),
     element("project-sheet", Region, "Tablet mode's project sheet, opened from the project display: the projects, the project's settings and the buttons that open, save and export.")
         .parts(&["list-row", "button", "label"]),
 ];

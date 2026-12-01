@@ -591,3 +591,12 @@ menu-grid,
 project-sheet { background-color: var(--panel-background); color: var(--text-primary); }
 menu-tile { background-color: var(--control-background); color: var(--text-primary); radius: 8px; }
 menu-tile[checked] { background-color: var(--control-selectedBackground); color: var(--text-inverse); }
+menu-icon { color: inherit; }
+button[kind="tool"][checked],
+button[kind="menu"][checked],
+button[kind="dialog"][checked] { background-color: var(--control-selectedBackground); color: var(--text-inverse); }
+keyboard { background-color: var(--panel-background); color: var(--text-primary); border-width: 1px 0 0; border-color: var(--border); }
+keyboard-key { background-color: var(--control-background); color: var(--text-primary); radius: 6px; }
+keyboard-key:active { background-color: var(--control-activeBackground); }
+keyboard-key[checked] { background-color: var(--control-selectedBackground); color: var(--text-inverse); }
+keyboard-key[kind="enter"] { background-color: var(--accent); color: var(--text-inverse); }

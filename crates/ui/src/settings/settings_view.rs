@@ -434,6 +434,9 @@ pub struct PageState {
     pub advanced: Vec<Page>,
     /// The Help dialog over the window is open: how the settings are explained.
     pub help_open: bool,
+    /// Tablet mode's settings sheet draws the page alone: its own title, icons and close are
+    /// round it (`docs/spec/tablet-mode.md` › Menu).
+    pub tablet: bool,
 }
 
 impl PageState {
@@ -1095,6 +1098,33 @@ pub fn show(ui: &mut Ui, settings: &mut Settings, sources: Sources<'_>, state: &
         style_class.paint_border(&painter, area)
     };
     input_style(ui);
+    if state.tablet {
+        // The page alone over the whole area, its settings as wide as the area.
+        let viewport = area.shrink2(Vec2::new(PAD * 2.0, PAD));
+        let shown = (state.page, String::new());
+        let to_top = state.scrolled.as_ref() != Some(&shown);
+        state.scrolled = Some(shown);
+        state.search.clear();
+        ui.scope_builder(egui::UiBuilder::new().max_rect(viewport), |ui| {
+            let mut scroll = egui::ScrollArea::vertical().id_salt("settings-page").auto_shrink([false, false]);
+            if to_top {
+                scroll = scroll.vertical_scroll_offset(0.0);
+            }
+            scroll.show(ui, |ui| {
+                let page = Rect::from_min_size(
+                    ui.max_rect().min,
+                    Vec2::new(viewport.width() - SCROLL_GUTTER, viewport.height()),
+                );
+                let end = page_body(ui, settings, sources, state, &mut outcome, page);
+                ui.allocate_rect(
+                    Rect::from_min_max(page.min, Pos2::new(page.right(), end + 2.0 * PAD)),
+                    Sense::hover(),
+                );
+                keep_focus_in_view(ui, state);
+            });
+        });
+        return outcome;
+    }
 
     let width = SIDEBAR + SIDEBAR_GAP + PAGE_WIDTH;
     let whole = Rect::from_min_max(
