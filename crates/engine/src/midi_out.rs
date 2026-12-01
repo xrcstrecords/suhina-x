@@ -16,7 +16,9 @@
 //! the output's latency after it was rendered. A track's notes for another track are played
 //! on that track in the next block, at the same frame, as if played on its input (its
 //! channel filter applies): one block later than the source, the only order every graph
-//! allows, since the chains of a block may run at once on render workers.
+//! allows, since the chains of a block may run at once on render workers. They reach its
+//! instrument on the channel they were sent on ([`NoteEvent::Channel`]), and are held apart
+//! from the track's own notes, per channel and key, so one sender never ends another's note.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -204,15 +206,16 @@ pub(crate) fn tap_identity() -> String {
 }
 
 /// The MIDI effect that copies the events passing it into a [`TapBuffer`], as MIDI on
-/// `channel`, and hands them on unchanged.
+/// `channel`, and hands them on unchanged. With `None` (*All channels*) each event keeps its
+/// own channel: the one a [`NoteEvent::Channel`] right before it gives, else channel 0.
 pub(crate) struct MidiTap {
     buffer: Arc<TapBuffer>,
-    channel: u8,
+    channel: Option<u8>,
 }
 
 impl MidiTap {
-    pub(crate) fn new(buffer: Arc<TapBuffer>, channel: u8) -> Self {
-        Self { buffer, channel: channel.min(15) }
+    pub(crate) fn new(buffer: Arc<TapBuffer>, channel: Option<u8>) -> Self {
+        Self { buffer, channel: channel.map(|c| c.min(15)) }
     }
 }
 
@@ -244,8 +247,14 @@ impl Device for MidiTap {
         output: &mut [(usize, NoteEvent)],
     ) -> usize {
         let start = self.buffer.elapsed.fetch_add(frames, Ordering::Relaxed);
+        let mut own: Option<(usize, u8)> = None;
         for &(at, event) in input {
-            if let Some((bytes, len)) = encode(event, self.channel) {
+            if let NoteEvent::Channel(channel) = event {
+                own = Some((at, channel));
+                continue;
+            }
+            let own = own.take().filter(|&(frame, _)| frame == at).map_or(0, |(_, c)| c);
+            if let Some((bytes, len)) = encode(event, self.channel.unwrap_or(own)) {
                 self.buffer.push(start + at, bytes, len);
             }
         }
@@ -288,6 +297,9 @@ impl Device for SilentInstrument {
 pub(crate) struct Routed {
     pub(crate) to: TrackId,
     pub(crate) frame: usize,
+    /// Its place among the block's routed notes: those of one frame keep the order they were
+    /// sent in (a note-off before the same key's next note-on).
+    pub(crate) order: u32,
     /// The channel it is sent on, 0 to 15, or `None` for every channel.
     pub(crate) channel: Option<u8>,
     pub(crate) bytes: [u8; 3],

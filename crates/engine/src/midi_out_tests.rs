@@ -317,3 +317,60 @@ fn notes_played_through_a_monitored_track_go_out_too() {
     let got: Vec<_> = std::iter::from_fn(|| receiver.pop()).map(|m| m.data().to_vec()).collect();
     assert_eq!(got, vec![vec![0x90, 62, 127], vec![0xE0, 0x00, 0x40], vec![0x80, 62, 64]]);
 }
+
+/// Adds a lane for `track` playing `notes` in a four-beat clip from beat 0.
+fn add_clip(project: &mut Project, track: u32, notes: Vec<Note>) {
+    let content = ContentId(100 + track);
+    let mut clip_content = project.contents[0].clone();
+    clip_content.id = content;
+    clip_content.lanes = vec![ContentLane { target: None, data: LaneData::Notes(notes.into()) }].into();
+    project.contents.push(clip_content);
+    let mut lane = project.arrangement.lanes[0].clone();
+    lane.track = Some(TrackId(track));
+    lane.clips[0].content = content;
+    project.arrangement.lanes.push(lane);
+}
+
+#[test]
+fn a_routed_note_reaches_the_destination_on_its_channel() {
+    // Track 1 sends to track 2 on channel 3. Track 2 sends on with *All channels*, which keeps
+    // each note's own channel: what track 2's devices got is what its port gets.
+    let mut project = project(vec![note(0.0, 0.5, 60)], 2);
+    to_track(&mut project, 1, 2, Some(3));
+    to_port(&mut project, 2, "P", None);
+    let got: Vec<_> = play(&project, 400).iter().map(|m| m.data().to_vec()).collect();
+    assert_eq!(got, vec![vec![0x92, 60, 127], vec![0x82, 60, 64]]);
+    // Through a third track with *All*, the channel the first route gave is kept.
+    let mut project = self::project(vec![note(0.0, 0.5, 60)], 3);
+    to_track(&mut project, 1, 2, Some(3));
+    to_track(&mut project, 2, 3, None);
+    to_port(&mut project, 3, "P", None);
+    let got: Vec<_> = play(&project, 400).iter().map(|m| m.data().to_vec()).collect();
+    assert_eq!(got, vec![vec![0x92, 60, 127], vec![0x82, 60, 64]]);
+    // A route with a channel puts every note on it.
+    to_port(&mut project, 3, "P", Some(7));
+    let got: Vec<_> = play(&project, 400).iter().map(|m| m.data().to_vec()).collect();
+    assert_eq!(got, vec![vec![0x96, 60, 127], vec![0x86, 60, 64]]);
+}
+
+#[test]
+fn two_senders_on_one_key_never_end_each_others_notes() {
+    // Tracks 1 and 2 send to track 3 on channels 1 and 2, the same key, overlapping: each
+    // note lasts its own length.
+    let mut project = project(vec![note(0.0, 2.0, 60)], 3);
+    add_clip(&mut project, 2, vec![note(1.0, 2.0, 60)]);
+    to_track(&mut project, 1, 3, Some(1));
+    to_track(&mut project, 2, 3, Some(2));
+    to_port(&mut project, 3, "P", None);
+    let got: Vec<_> = play(&project, 1300).iter().map(|m| (m.data().to_vec(), frame(m))).collect();
+    let later = BLOCK as u64;
+    assert_eq!(
+        got,
+        vec![
+            (vec![0x90, 60, 127], later),
+            (vec![0x91, 60, 127], 24_000 + later),
+            (vec![0x80, 60, 64], 48_000 + later),
+            (vec![0x81, 60, 64], 72_000 + later),
+        ]
+    );
+}

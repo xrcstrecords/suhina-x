@@ -1156,7 +1156,8 @@ impl Renderer {
                     }
                     midi_out::OutTarget::Track(to) => {
                         if routed_next.len() < routed_next.capacity() {
-                            routed_next.push(midi_out::Routed { to, frame, channel: out.channel, bytes });
+                            let order = u32::try_from(routed_next.len()).unwrap_or(u32::MAX);
+                            routed_next.push(midi_out::Routed { to, frame, order, channel: out.channel, bytes });
                         }
                     }
                 }
@@ -1186,9 +1187,23 @@ impl Renderer {
                     }
                 }
                 midi_out::OutTarget::Track(to) => {
-                    if self.routed_next.len() < self.routed_next.capacity() {
-                        let bytes = [0xB0 | channel, 123, 0];
-                        self.routed_next.push(midi_out::Routed { to, frame: 0, channel: None, bytes });
+                    // *All channels* kept each note's own channel: every channel is told.
+                    let channels = match was.channel {
+                        Some(channel) => channel..channel + 1,
+                        None => 0..16,
+                    };
+                    for channel in channels {
+                        if self.routed_next.len() < self.routed_next.capacity() {
+                            let bytes = [0xB0 | channel, 123, 0];
+                            let order = u32::try_from(self.routed_next.len()).unwrap_or(u32::MAX);
+                            self.routed_next.push(midi_out::Routed {
+                                to,
+                                frame: 0,
+                                order,
+                                channel: was.channel,
+                                bytes,
+                            });
+                        }
                     }
                 }
             }
@@ -1200,7 +1215,7 @@ impl Renderer {
     fn begin_routed(&mut self) {
         self.routed_now.clear();
         std::mem::swap(&mut self.routed_now, &mut self.routed_next);
-        self.routed_now.sort_unstable_by_key(|r| r.frame);
+        self.routed_now.sort_unstable_by_key(|r| (r.frame, r.order));
         self.routed_at = 0;
     }
 
@@ -1219,15 +1234,14 @@ impl Renderer {
                 continue;
             }
             let Some(event) = midi_out::decode(routed.bytes) else { continue };
-            let position = self.transport.position;
+            // The channel it was sent on: the route's, or with *All* the note's own.
+            let channel = routed.bytes[0] & 0x0F;
             for chain in self.graph.chains.iter_mut().filter(|c| c.track == routed.to && c.instrument) {
                 match event {
-                    DeviceEvent::On { key, velocity } => {
-                        chain.note_on(frame, position, key, velocity, live::UNTIL_RELEASED)
-                    }
-                    DeviceEvent::Off { key, .. } => chain.release_key(frame, key),
-                    DeviceEvent::AllNotesOff => chain.release_all(frame),
-                    other => chain.live_control(frame, other),
+                    DeviceEvent::On { key, velocity } => chain.routed_on(frame, channel, key, velocity),
+                    DeviceEvent::Off { key, velocity } => chain.routed_off(frame, channel, key, velocity),
+                    DeviceEvent::AllNotesOff => chain.routed_all_off(frame, channel),
+                    other => chain.routed_control(frame, channel, other),
                 }
             }
         }
