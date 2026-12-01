@@ -1,0 +1,43 @@
+// Copyright (C) 2026 The Suhina contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use super::*;
+
+#[test]
+fn the_project_display_counts_bars_beats_and_sixteenths_from_one() {
+    assert_eq!(position_text(0.0, 120.0, 4, 4), ("1.1.1".to_owned(), "0:00".to_owned()));
+    // Bar 3, beat 2, the third sixteenth: 8 + 1 + 0.5 beats.
+    assert_eq!(position_text(9.5, 120.0, 4, 4).0, "3.2.3");
+    // 90 beats at 60 BPM are a minute and a half.
+    assert_eq!(position_text(90.0, 60.0, 4, 4).1, "1:30");
+    // In 6/8 a bar is three quarter notes, counted in eighths.
+    assert_eq!(position_text(3.0, 120.0, 6, 8).0, "2.1.1");
+    assert_eq!(position_text(3.5, 120.0, 6, 8).0, "2.2.1");
+}
+
+#[test]
+fn the_project_display_shows_the_start_for_a_position_that_is_not_a_number() {
+    assert_eq!(position_text(f64::NAN, 0.0, 0, 0), ("1.1.1".to_owned(), "0:00".to_owned()));
+    assert_eq!(position_text(-4.0, 120.0, 4, 4).0, "1.1.1");
+}
+
+#[test]
+fn a_bar_lays_its_buttons_out_from_both_sides_and_leaves_the_rest_between() {
+    let mut row = Row::new(Rect::from_min_size(Pos2::ZERO, Vec2::new(1000.0, 64.0)));
+    let first = row.take(100.0);
+    let last = row.take_right(80.0);
+    assert_eq!(first.left(), INSET);
+    assert_eq!(last.right(), 1000.0 - INSET);
+    let rest = row.rest();
+    assert_eq!(rest.left(), first.right() + GAP);
+    assert_eq!(rest.right(), last.left() - GAP);
+}
+
+#[test]
+fn tablet_mode_starts_on_the_launcher_with_follow_on_and_every_mixer_section_shown() {
+    let tablet = TabletUi::default();
+    assert_eq!(tablet.page, Page::Launcher);
+    assert_eq!(tablet.sheet, Sheet::None);
+    assert!(tablet.follow && tablet.mixer_devices && tablet.mixer_sends);
+    assert!(!tablet.shift && !tablet.clip_folded);
+}

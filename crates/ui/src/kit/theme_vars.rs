@@ -291,6 +291,7 @@ pub fn apply_core(theme: &mut Theme, values: &BTreeMap<String, String>) -> Vec<S
         skin.meter = match value.trim() {
             "continuous" => super::skin::MeterStyle::Continuous,
             "segmented" => super::skin::MeterStyle::Segmented,
+            "dots" => super::skin::MeterStyle::Dots,
             "needle" => super::skin::MeterStyle::Needle,
             "frames" => super::skin::MeterStyle::Frames,
             other => {

@@ -316,6 +316,60 @@ fn a_swatch_color_resolves_for_each_variant_without_applying_the_sheet() {
 }
 
 #[test]
+fn border_shorthand_sets_every_side_the_style_and_the_color() {
+    let style = |css: &str| {
+        let sheet = Sheet::parse(css).unwrap_or_else(|e| panic!("{e}"));
+        let styles =
+            compute(&tree(), viewport(800.0), &[AppliedSheet { sheet: &sheet, layer: Layer::Theme, root: None }])
+                .unwrap_or_else(|e| panic!("{e}"));
+        (sheet.notices.len(), styles[2].clone())
+    };
+    let (notices, knob) = style("knob { border: dotted #ff0000 2px; }");
+    assert_eq!(notices, 0);
+    for side in
+        [Property::BorderTopWidth, Property::BorderRightWidth, Property::BorderBottomWidth, Property::BorderLeftWidth]
+    {
+        assert_eq!(knob.get(side), Value::Length(crate::value::Length::Px(2.0)));
+    }
+    assert_eq!(knob.get(Property::BorderStyle), Value::Keyword("dotted"));
+    assert_eq!(knob.get(Property::BorderColor), Value::Color(Color::Rgba([255, 0, 0, 255])));
+    // The initial style is solid, so a sheet that only sets a width keeps the border it drew.
+    let (_, knob) = style("knob { border-width: 1px; }");
+    assert_eq!(knob.get(Property::BorderStyle), Value::Keyword("solid"));
+    // As in CSS, what the shorthand omits is reset: no style draws no border.
+    let (_, knob) = style("knob { border-style: dotted; border: 1px red; }");
+    assert_eq!(knob.get(Property::BorderStyle), Value::Keyword("none"));
+    for bad in ["2px 3px", "wavy red", "url(a.png)"] {
+        assert_eq!(style(&format!("knob {{ border: {bad}; }}")).0, 1, "{bad}");
+    }
+    let (notices, knob) = style("knob { outline: 1px dotted; }");
+    assert_eq!(notices, 0);
+    assert_eq!(knob.get(Property::OutlineStyle), Value::Keyword("dotted"));
+}
+
+#[test]
+fn font_family_is_a_list_of_names_and_is_inherited() {
+    let style = |css: &str| {
+        let sheet = Sheet::parse(css).unwrap_or_else(|e| panic!("{e}"));
+        let styles =
+            compute(&tree(), viewport(800.0), &[AppliedSheet { sheet: &sheet, layer: Layer::Theme, root: None }])
+                .unwrap_or_else(|e| panic!("{e}"));
+        (sheet.notices.len(), styles.clone())
+    };
+    let (notices, styles) = style(":root { font-family: \"Chakra Petch\", sans-serif; }");
+    assert_eq!(notices, 0);
+    for computed in &styles {
+        assert_eq!(computed.get(Property::FontFamily), Value::Text("\"Chakra Petch\", sans-serif".into()));
+    }
+    for bad in ["\"a;b\"", "url(x.ttf)", ",", "a{b}"] {
+        assert_eq!(style(&format!("knob {{ font-family: {bad}; }}")).0, 1, "{bad}");
+    }
+    let (notices, styles) = style("knob { meter-style: dots; }");
+    assert_eq!(notices, 0);
+    assert_eq!(styles[2].get(Property::MeterStyle), Value::Keyword("dots"));
+}
+
+#[test]
 fn outline_shorthand_sets_width_style_and_color_in_any_order() {
     let style = |css: &str| {
         let sheet = Sheet::parse(css).unwrap_or_else(|e| panic!("{e}"));
@@ -336,7 +390,7 @@ fn outline_shorthand_sets_width_style_and_color_in_any_order() {
     assert_eq!(knob.get(Property::OutlineColor), Value::Color(Color::Rgba([255, 0, 0, 255])));
     let (_, knob) = style("knob { outline: 2px solid; }");
     assert_eq!(knob.get(Property::OutlineColor), knob.get(Property::Color), "the foreground");
-    for bad in ["2px 3px", "dotted red", "url(a.png)"] {
+    for bad in ["2px 3px", "wavy red", "url(a.png)"] {
         assert_eq!(style(&format!("knob {{ outline: {bad}; }}")).0, 1, "{bad}");
     }
 }

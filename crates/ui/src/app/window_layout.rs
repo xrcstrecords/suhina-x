@@ -35,10 +35,26 @@ impl App {
     /// layout adds back with the theme's padding and border (#1336).
     pub(super) fn window_input(&self, size: Vec2, has_project: bool, notice: bool) -> WindowInput {
         let (detail, browser) = self.window_place(has_project);
-        let mut input =
-            WindowInput { size, detail, browser, menu_bar: self.settings.view.menu_bar, ..Default::default() };
+        // Tablet mode draws its own bars round the page: no menu bar, tabs, toolbar or status bar,
+        // and the clip and device pages are the detail area itself.
+        let tablet = has_project && self.tablet_shows();
+        let menu_bar = self.settings.view.menu_bar && !tablet;
+        let mut input = WindowInput { size, detail, browser, menu_bar, ..Default::default() };
         let height = |height: f32| [None, Some(height)];
-        if self.settings.view.menu_bar {
+        if tablet {
+            if notice {
+                input.set(Region::Notice, height(theme::ROW + 12.0));
+            }
+            if browser.is_some() {
+                input.set(
+                    Region::Browser,
+                    [Some(self.browser_width_in(size.x) * self.browser_part.clamp(0.0, 1.0)), None],
+                );
+            }
+            input.set(Region::Main, [None, None]);
+            return input;
+        }
+        if menu_bar {
             input.set(Region::MenuBar, height(theme::MENU_BAR - 1.0));
         }
         if self.projects.len() >= 2 {

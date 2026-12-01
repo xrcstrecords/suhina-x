@@ -163,6 +163,10 @@ pub struct Shared {
     pub fader: f32,
     /// The I/O button over Main's strip shows the strips' I/O sections ([`crate::session::mixer_io`]).
     pub io: bool,
+    /// Tablet mode's mixer page hides every strip's device list (its DEVICES button).
+    pub hide_devices: bool,
+    /// Tablet mode's mixer page hides every strip's sends (its SENDS button).
+    pub hide_sends: bool,
 }
 
 /// What a strip is laid out under: on its own (under `html` and `body`, as in tests), as the
@@ -250,7 +254,7 @@ pub fn layout_in(
     bar = bar.flag("narrow", narrow);
     let inner = row::inset(rect, insets).shrink(PAD);
     let height = rect.height() - insets[0] - insets[2];
-    let footer = height >= SENDS_AT;
+    let footer = height >= SENDS_AT && !shared.hide_sends;
     // The I/O section takes the audio block's place (its source and monitoring are in it).
     let io = shared.io && height >= IO_AT;
     let input = !io && (can_hear_input || shared.reserve_input) && height >= INPUT_AT;
@@ -273,7 +277,7 @@ pub fn layout_in(
     let fixed = READOUT + UNDER_READOUT + if pan { KNOB_ROW } else { 0.0 };
     let rest = (bottom - top - fixed).max(0.0);
     // Devices, pan and fader align across tracks, returns and Main, including the send footer.
-    let (devices, fader) = if !compact && height >= DEVICES_AT {
+    let (devices, fader) = if !compact && height >= DEVICES_AT && !shared.hide_devices {
         let fader = if shared.fader > 0.0 {
             // The divider's height, as long as one device row still shows over it.
             shared.fader.clamp(LEAST_FADER, (rest - DEVICE_ROW - UNDER_DEVICES).max(LEAST_FADER))
@@ -533,7 +537,19 @@ pub fn show(
         }
     }
     // The track's color down the left edge, at every height; a click opens the palette.
-    let shared = Shared { reserve_input: state.reserve_input, fader: state.strip_fader_shown(), io: state.show_io };
+    let shared = Shared {
+        reserve_input: state.reserve_input,
+        fader: state.strip_fader_shown(),
+        io: state.show_io,
+        hide_devices: matches!(
+            state.tablet,
+            Some(crate::session::session_view::TabletLayout::Mixer { devices: false, .. })
+        ),
+        hide_sends: matches!(
+            state.tablet,
+            Some(crate::session::session_view::TabletLayout::Mixer { sends: false, .. })
+        ),
+    };
     let kind = Strip::Track { armable: column.armable };
     let parts = layout_in(Host::Strip(&style_class), whole, !column.sends.is_empty(), column.plays_audio, shared, kind);
     if let Some(band) = parts.band {

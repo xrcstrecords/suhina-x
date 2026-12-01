@@ -145,6 +145,7 @@ impl App {
                 _ => self.status = Status::Hint("Select an audio clip in the Arrangement first".into()),
             },
             "view.plugin" => self.toggle_plugin_editor(),
+            "device.fold" => self.toggle_device_fold(),
             "view.mappingMode" => self.toggle_mapping_mode(),
             "view.quickAdd" if self.quick_add_open() => {}
             "view.quickAdd" => self.open_quick_add(),

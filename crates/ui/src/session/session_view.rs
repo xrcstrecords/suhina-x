@@ -138,6 +138,8 @@ pub struct SessionViewState {
     /// The mixer's height in points (Settings keeps it; 0 is the default height). A drag of its
     /// top edge sets it when it ends; [`SessionViewState::mixer_dragged`] is the height meanwhile.
     pub mixer_height: f32,
+    /// Tablet mode's layout of the view; `None` in the mouse interface.
+    pub tablet: Option<TabletLayout>,
     mixer_dragged: Option<f32>,
     /// The fader's height the divider under the strips' device lists sets (Settings keeps it; 0
     /// is automatic), and the height while it is dragged.
@@ -169,6 +171,16 @@ pub struct SessionViewState {
     /// A click on a track that was not on a clip (its header, its strip, an empty slot): the
     /// window shows its devices (#950).
     pub devices_clicked: bool,
+}
+
+/// How tablet mode lays the Launcher view out (`docs/spec/tablet-mode.md`): its Launcher page
+/// without the mixer, or its mixer page with the mixer over the whole view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TabletLayout {
+    /// Tracks across, scenes down; the mixer is the mixer page's.
+    Launcher,
+    /// The mixer only, as tall as the view, with or without the strips' device lists and sends.
+    Mixer { devices: bool, sends: bool },
 }
 
 impl SessionViewState {
@@ -722,6 +734,8 @@ pub fn show(
         reserve_input: state.reserve_input,
         fader: state.strip_fader_shown(),
         io: state.show_io,
+        hide_devices: matches!(state.tablet, Some(TabletLayout::Mixer { devices: false, .. })),
+        hide_sends: matches!(state.tablet, Some(TabletLayout::Mixer { sends: false, .. })),
     };
     let parts = crate::session::mixer_strip::layout_in(
         crate::session::mixer_strip::Host::In(&style_class),
@@ -910,6 +924,11 @@ fn main_metronome(
 /// least height and the most this view allows (`docs/design/components.md` › Mixer strip). The
 /// slots' rows are `rows_insets` taller than their pitch (a track column's border and padding).
 fn mixer_height(state: &SessionViewState, view_height: f32, scenes: usize, rows_insets: f32) -> f32 {
+    match state.tablet {
+        Some(TabletLayout::Launcher) => return 0.0,
+        Some(TabletLayout::Mixer { .. }) => return (view_height - header_height() - 1.0).max(0.0),
+        None => {}
+    }
     let default = crate::settings::view_settings::MIXER_HEIGHTS.1 as f32;
     let saved = if state.mixer_height > 0.0 { state.mixer_height } else { default };
     let (least, most) = mixer_bounds(view_height, scenes, rows_insets, state.show_io);

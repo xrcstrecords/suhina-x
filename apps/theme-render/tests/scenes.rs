@@ -49,6 +49,7 @@ macro_rules! layout_themes {
 }
 
 layout_themes! {
+    eitr_dotted => "eitr-dotted",
     suhina_sheet => "suhina-sheet",
     suhina_meadow => "suhina-meadow",
     suhina_blocks => "suhina-blocks",

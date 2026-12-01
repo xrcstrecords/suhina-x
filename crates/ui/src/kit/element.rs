@@ -1210,6 +1210,14 @@ names! {
     THEME_SWATCH = "theme-swatch";
     APP_FILL = "app-fill";
     WIDGET = "widget";
+    TABLET = "tablet";
+    TABLET_BAR = "tablet-bar";
+    LCD = "lcd";
+    DECK = "deck";
+    DECK_PAD = "deck-pad";
+    MENU_GRID = "menu-grid";
+    MENU_TILE = "menu-tile";
+    PROJECT_SHEET = "project-sheet";
 }
 
 #[cfg(test)]

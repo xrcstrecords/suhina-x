@@ -563,3 +563,31 @@ button[kind="preset"] { color: var(--text-secondary); }
 button[kind="preset"][checked] { background-color: var(--control-activeBackground); color: inherit; }
 button[kind="preset"][checked]:hover { background-color: var(--control-hoverBackground); }
 button[kind="switch"][checked] { background-color: var(--text-value); color: var(--text-inverse); }
+
+/* Tablet mode (`docs/spec/tablet-mode.md`): its bars, the project display, the deck and the sheets
+   over the page, in the palette's colors. A theme styles them by these names. */
+tablet-bar { background-color: var(--panel-background); color: var(--text-primary); }
+tablet-bar[kind="top"] { border-width: 0 0 1px; border-color: var(--border); }
+tablet-bar[kind="middle"] { border-width: 1px 0 0; border-color: var(--border); }
+tablet-bar[kind="page"] { border-width: 0 0 1px; border-color: var(--border); }
+button[kind="page"][checked],
+button[kind="deck-mode"][checked],
+button[kind="tablet"][checked],
+button[kind="transport"][checked] { background-color: var(--control-selectedBackground); color: var(--text-inverse); }
+button[kind="transport"][recording] { background-color: var(--recording); color: var(--text-inverse); }
+lcd { background-color: var(--control-background); color: var(--text-value); radius: 4px; }
+lcd label[kind="title"] { color: var(--text-primary); }
+deck { background-color: var(--panel-background); }
+deck-pad { background-color: var(--control-background); color: var(--text-primary); radius: 6px; }
+deck-pad:active,
+deck-pad[checked] { background-color: var(--control-selectedBackground); color: var(--text-inverse); }
+deck-pad[kind="mute"][muted] { color: var(--text-hint); }
+deck-pad[kind="white"] { background-color: var(--text-primary); color: var(--panel-background); radius: 3px; }
+deck-pad[kind="black"] { background-color: var(--panel-background); color: var(--text-primary); radius: 3px; }
+deck-pad[kind="white"][checked],
+deck-pad[kind="black"][checked] { background-color: var(--accent); }
+deck-pad[kind="strip"] { background-color: transparent; color: var(--text-primary); }
+menu-grid,
+project-sheet { background-color: var(--panel-background); color: var(--text-primary); }
+menu-tile { background-color: var(--control-background); color: var(--text-primary); radius: 8px; }
+menu-tile[checked] { background-color: var(--control-selectedBackground); color: var(--text-inverse); }

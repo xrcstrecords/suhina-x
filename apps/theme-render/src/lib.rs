@@ -126,7 +126,7 @@ fn finish_frame(ctx: &egui::Context) {
 fn harness(
     mut app: App,
     subject: &Subject,
-    width: f32,
+    (width, height): (f32, f32),
     scale: f32,
     renderer: Option<egui_kittest::wgpu::WgpuTestRenderer>,
 ) -> Harness<'static, App> {
@@ -137,7 +137,7 @@ fn harness(
     app.effects_when_still(true);
     let mut builder = Harness::builder()
         .allow_missing_glyphs()
-        .with_size((width, SIZE.1))
+        .with_size((width, height))
         .with_pixels_per_point(scale)
         .with_step_dt(STEP)
         .with_max_steps(MAX_STEPS);
@@ -183,7 +183,7 @@ pub fn choose(harness: &mut Harness<'static, App>, subject: &Subject) {
 
 /// A window without a GPU, for driving scenes and counting.
 pub fn headless(app: App, subject: &Subject, width: f32) -> Harness<'static, App> {
-    harness(app, subject, width, 1.0, None)
+    harness(app, subject, (width, SIZE.1), 1.0, None)
 }
 
 /// The GPU the renders are drawn with: one device for every scene.
@@ -243,9 +243,14 @@ fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
 /// them in a see-through window. The render shows a window that composites alpha; on a system whose
 /// window does not, the app clears opaque under the same blended backgrounds.
 pub fn rendered(app: App, subject: &Subject, width: f32, scale: f32, gpu: &Gpu) -> Harness<'static, App> {
+    rendered_sized(app, subject, (width, SIZE.1), scale, gpu)
+}
+
+/// [`rendered`] in a window of `size` points.
+pub fn rendered_sized(app: App, subject: &Subject, size: (f32, f32), scale: f32, gpu: &Gpu) -> Harness<'static, App> {
     let state = gpu.render_state();
     let renderer = egui_kittest::wgpu::WgpuTestRenderer::from_render_state(state.clone());
-    let mut harness = harness(app, subject, width, scale, Some(renderer));
+    let mut harness = harness(app, subject, size, scale, Some(renderer));
     let ctx = harness.ctx.clone();
     suhina_ui::kit::surface::install(&ctx, suhina_ui_gpu::surface::provider(&state));
     // As the app: liquid needs encoded and linear views of its captures.
@@ -321,14 +326,14 @@ pub fn render_all(
             }
         };
         // The window's pixels must fit the GPU's textures.
-        let fits = (gpu.max_side() as f32 - 1.0) / scene.width.max(SIZE.1);
+        let fits = (gpu.max_side() as f32 - 1.0) / scene.width.max(scene.height);
         let scale = if scale > fits {
             done.clamped.push(format!("{}: {fits:.2}", scene.name));
             fits
         } else {
             scale
         };
-        let mut harness = rendered(app, subject, scene.width, scale, &gpu);
+        let mut harness = rendered_sized(app, subject, (scene.width, scene.height), scale, &gpu);
         if let Err(e) = (scene.drive)(&mut harness) {
             done.failed.push(format!("{}: {e}", scene.name));
             continue;

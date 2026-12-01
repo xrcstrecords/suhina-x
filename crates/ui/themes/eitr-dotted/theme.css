@@ -1,0 +1,134 @@
+/* EITR Dotted: a black ground, dotted outlines (a track's own color on its strips and pads, solid on
+   the selected one), a white fill for what is on, Chakra Petch, knobs as a ring of dots with a
+   needle and meters as columns of dots. Made for tablet mode; the mouse interface takes it too. */
+@property --ground { syntax: "<color>"; initial-value: #000000; label: "Background"; group: "Colors"; }
+@property --ink { syntax: "<color>"; initial-value: #F0F0F0; label: "Text"; group: "Colors"; }
+@property --dim { syntax: "<color>"; initial-value: #A9B0BC; label: "Dim text"; group: "Colors"; }
+@property --tint { syntax: "<color>"; initial-value: #2F7FE0; label: "Accent"; group: "Colors"; }
+@property --line { syntax: "<color>"; initial-value: rgba(240, 240, 240, 0.55); label: "Dotted lines"; group: "Colors"; }
+
+:root {
+  font-family: "Chakra Petch", sans-serif;
+  --window-background: var(--ground);
+  --panel-background: var(--ground);
+  --panel-hoverBackground: #111216;
+  --track-headerBackground: var(--ground);
+  --track-headerSelectedBackground: #111216;
+  --track-mutedBackground: var(--ground);
+  --control-background: var(--ground);
+  --control-hoverBackground: #16181B;
+  --control-activeBackground: #22252B;
+  --control-playingBackground: #22252B;
+  --control-selectedBackground: var(--ink);
+  --border: #3A3E46;
+  --border-strong: var(--line);
+  --grid-major: #3A3E46;
+  --grid-minor: #1A1C21;
+  --slot-empty: #22252B;
+  --pan-background: #111216;
+  --pan-center: var(--dim);
+  --accent: var(--tint);
+  --automation-pin: var(--tint);
+  --selection: var(--ink);
+  --selection-background: color-mix(in srgb, var(--ink), transparent 75%);
+  --text-primary: var(--ink);
+  --text-secondary: var(--dim);
+  --text-hint: color-mix(in oklab, var(--dim), var(--ground) 35%);
+  --text-value: var(--ink);
+  --browser-text-primary: var(--ink);
+  --browser-text-secondary: var(--dim);
+  --browser-text-hint: color-mix(in oklab, var(--dim), var(--ground) 35%);
+  --browser-text-value: var(--ink);
+  --text-inverse: #0C0C0E;
+  --text-onColorDark: #0C0C0E;
+  --text-onColorLight: var(--ink);
+  --text-playing: var(--ink);
+  --recording: #E5392E;
+  --recording-background: #2A0F0D;
+  --meter-normal: #61993B;
+  --meter-hot: #F7B500;
+}
+
+/* Buttons: a dotted outline, a white fill with dark words when on. A rule for every button
+   overrides the base sheet's lit looks, so each lit kind is stated again. */
+button { background-color: transparent; color: var(--ink); border: 2px dotted var(--line); radius: 6px; image: none; }
+button:hover { background-color: #16181B; }
+button:active { background-color: #22252B; }
+button[checked],
+button[kind="toggle"][checked],
+button[kind="page"][checked],
+button[kind="deck-mode"][checked],
+button[kind="tablet"][checked],
+button[kind="transport"][checked],
+button[kind="monitor"][checked],
+button[kind="metronome"][checked],
+button[kind="entry"][checked],
+button[kind="chip"][checked],
+button[kind="option"][checked],
+button[kind="switch"][checked] { background-color: var(--ink); color: #0C0C0E; border-style: solid; border-color: var(--ink); radius: 6px; }
+button[kind="solo"][checked] { background-color: #F7B500; color: #0C0C0E; border-style: solid; border-color: #F7B500; }
+button[kind="arm"][checked],
+button[kind="record"][checked],
+button[kind="transport"][recording] { background-color: #E5392E; color: #0C0C0E; border-style: solid; border-color: #E5392E; }
+
+/* Tablet mode's frame. */
+tablet { font-size: 15px; }
+tablet-bar { background-color: var(--ground); color: var(--ink); }
+tablet-bar[kind="top"],
+tablet-bar[kind="page"] { border-width: 0 0 2px; border-style: dotted; border-color: #3A3E46; }
+tablet-bar[kind="middle"] { border-width: 2px 0 0; border-style: dotted; border-color: #3A3E46; }
+lcd { background-color: transparent; color: var(--ink); border: 2px dotted var(--dim); radius: 8px; padding: 0 6px; }
+lcd label { color: var(--dim); }
+lcd label[kind="title"] { color: var(--ink); }
+/* The number between a pair of step buttons, in the selected track's color, in a dotted box. */
+tablet-bar label[kind="value"] { color: attr(color type(<color>)); border: 2px dotted #3A3E46; radius: 6px; }
+deck { background-color: var(--ground); }
+/* A pad: dotted in its track's color, white when on. */
+deck-pad { background-color: transparent; color: var(--ink); border: 2px dotted attr(color type(<color>)); radius: 8px; }
+deck-pad:active,
+deck-pad[checked] { background-color: var(--ink); color: #0C0C0E; border-style: solid; border-color: var(--ink); }
+deck-pad[selected] { border-style: solid; }
+deck-pad[kind="mute"][muted] { color: var(--dim); }
+deck-pad[kind="step"][selected] { border-width: 3px; }
+deck-pad[kind="white"] { background-color: #16181B; border: 2px dotted var(--line); radius: 4px; }
+deck-pad[kind="black"] { background-color: var(--ground); border: 2px solid #3A3E46; radius: 4px; }
+deck-pad[kind="white"][checked],
+deck-pad[kind="black"][checked] { background-color: var(--ink); border-style: solid; }
+deck-pad[kind="strip"] { background-color: transparent; color: var(--ink); border: 2px dotted attr(color type(<color>)); radius: 6px; }
+deck-pad[kind="strip"][selected] { border-style: solid; }
+menu-grid,
+project-sheet { background-color: var(--ground); color: var(--ink); }
+menu-tile { background-color: transparent; color: var(--ink); border: 2px dotted var(--line); radius: 10px; }
+menu-tile:hover { background-color: #16181B; }
+menu-tile[checked] { background-color: var(--ink); color: #0C0C0E; border-style: solid; }
+list-row { color: var(--ink); border: 2px dotted #3A3E46; radius: 6px; }
+list-row[selected] { background-color: var(--ink); color: #0C0C0E; border-style: solid; }
+
+/* Knobs: a ring of dots lit in the accent up to the value, with a white needle. */
+knob { accent-color: var(--tint); }
+knob-ring { border-style: dotted; border-color: #2A2D33; }
+knob-pointer { color: var(--ink); }
+
+/* Meters: columns of dots. */
+meter { meter-style: dots; background-color: transparent; }
+meter-level { color: #61993B; background-color: #22252B; }
+meter-level[kind="hot"] { color: #F7B500; }
+meter-clip { background-color: #E5372B; }
+
+/* The fader: a dark rail, the level in the track's color and a white cap. */
+fader { background-color: #3A3E46; accent-color: attr(color type(<color>)); color: var(--ink); }
+
+/* Mixer strips and Launcher columns: dotted in the track's color, solid on the selected one. */
+mixer { background-color: var(--ground); outline: 2px dotted attr(color type(<color>)); outline-offset: -2px; }
+mixer[selected] { outline-style: solid; }
+mixer[kind="main"] { outline-color: var(--line); }
+track-column { border: 2px dotted transparent; }
+track-column[selected] { border-color: var(--line); }
+
+/* Bigger cells for fingers. */
+session { header-height: 48px; scene-width: 140px; slot-height: 48px; track-width: 150px; return-width: 110px; }
+
+/* A device folded in tablet mode's chain. */
+device[kind="folded"] { background-color: transparent; color: var(--ink); border: 2px dotted var(--line); radius: 6px; }
+device[kind="folded"][selected] { border-style: solid; border-color: #F7B500; }
+device[selected] { border: 2px solid #F7B500; }

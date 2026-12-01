@@ -1643,6 +1643,9 @@ pub fn knob(painter: &Painter, center: Pos2, size: f32, position: f32, pointer: 
     let radius = size * 9.0 / 22.0;
     let rect = Rect::from_center_size(center, Vec2::splat(size));
     let (body, tip_role) = knob_roles();
+    if !super::skin::has_own(body) && dotted_knob(painter, center, size, position, el.accent(), response) {
+        return;
+    }
     // A knob is two elements, each coloring its own artwork (`currentColor`), with the knob's
     // pointer states. The body's color is its own (the palette's tier gives it one), never one
     // inherited from the knob; the pointer takes the knob's.
@@ -1660,6 +1663,45 @@ pub fn knob(painter: &Painter, center: Pos2, size: f32, position: f32, pointer: 
     if !super::skin::paint(painter, rect, tip_role, state, pointer, angle) {
         painter.line_segment([center, tip], Stroke::new(1.5, pointer));
     }
+}
+
+/// A knob drawn as a ring of dots with a needle, where the sheet gives `knob-ring` a dotted border
+/// (`knob-ring { border-style: dotted; }`) and the theme no body artwork: 13 square dots round
+/// 270°, lit up to `position` in `lit` (the knob's `accent-color`), the others in `knob-ring`'s
+/// `border-color`, and a needle from the center in `knob-pointer`'s `color`. `false` when the
+/// sheet does not ask for it, so the caller draws its own knob.
+fn dotted_knob(
+    painter: &Painter,
+    center: Pos2,
+    size: f32,
+    position: f32,
+    lit: Color32,
+    response: Option<&Response>,
+) -> bool {
+    use suhina_style::{property::Property, value::Value};
+    // Looked up, not entered: a knob drawn natively adds no element to the tree for its ring.
+    let Some(style) = super::element::KNOB_RING.look().style().cloned() else { return false };
+    if style.value(Property::BorderStyle) != Value::Keyword("dotted") {
+        return false;
+    }
+    let unlit = style.border;
+    const DOTS: usize = 13;
+    let position = position.clamp(0.0, 1.0);
+    let value = -135.0 + 270.0 * position;
+    let dot = (size * 0.08).max(1.5);
+    for index in 0..DOTS {
+        let degrees = -135.0 + 270.0 * index as f32 / (DOTS - 1) as f32;
+        let angle = degrees.to_radians();
+        let at = center + Vec2::new(angle.sin(), -angle.cos()) * size * 0.38;
+        let color = if degrees <= value + 0.1 { lit } else { unlit };
+        painter.rect_filled(Rect::from_center_size(at, Vec2::splat(dot)), dot * 0.2, color);
+    }
+    let angle = value.to_radians();
+    let tip = center + Vec2::new(angle.sin(), -angle.cos()) * size * 0.22;
+    let pointer = super::element::KNOB_POINTER.response_if(response).enter().color();
+    painter.line_segment([center, tip], Stroke::new((size * 0.05).max(1.5), pointer));
+    painter.circle_filled(center, (size * 0.025).max(0.75), pointer);
+    true
 }
 
 /// A dial as an `.sd` control's dial draws it, the built-in canvases' wheels (the reverb's and

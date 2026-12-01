@@ -144,6 +144,9 @@ fn chain_row(
     let boxes: Vec<(f32, f32, bool, f32)> = entries
         .iter()
         .map(|device| {
+            if device_folded(ui.ctx(), chain.track, &device.at) {
+                return (FOLDED_WIDTH, device_row_height(), false, 0.0);
+            }
             if let Some(group) = &device.group {
                 // Its border and padding round what it holds, in the state it is painted in, as
                 // a device's do (#1477).
@@ -259,6 +262,12 @@ fn chain_row(
         }
         // Picks are of any device, inside a group too (Ctrl+G groups them, Delete removes them).
         let lit = selected.iter().any(|(t, at)| *t == chain.track && *at == device.at);
+        if device_folded(ui.ctx(), chain.track, &device.at) {
+            if folded_bar(ui, &painter.with_clip_rect(area), rect, chain.track, device, lit) {
+                picked.clicked = Some((chain.track, device.at.clone()));
+            }
+            continue;
+        }
         // A plug-in's button and editor go in the panel's content box.
         let (clicked, content) = match &device.group {
             Some(group) => {
@@ -272,6 +281,15 @@ fn chain_row(
         // Keep a device an earlier iteration clicked: the later panels were not clicked.
         if clicked {
             picked.clicked = Some((chain.track, device.at.clone()));
+            // In tablet mode a double tap on a plug-in's panel opens its editor.
+            if tablet(ui.ctx())
+                && device.plugin.is_some()
+                && device.at.top()
+                && ui.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary))
+            {
+                actions
+                    .push(Action::new("device.openEditor", json!({ "track": chain.track.0, "device": device.index })));
+            }
         }
         if let Some(editor) = editor {
             let origin = Pos2::new(content.left() + PAD, content.top() + EDITOR_TOP);
@@ -410,6 +428,77 @@ pub(super) struct ListFold {
 pub(super) fn list_fold_id(ui: &Ui, track: TrackId, at: &DeviceAt) -> Id {
     let project = ui.data(|d| d.get_temp::<u32>(list_project_id())).unwrap_or(0);
     Id::unique(("list-fold", project, track.0, at))
+}
+
+/// Whether the device at `at` on `track` is folded to a narrow bar in the chain: tablet mode's
+/// FOLD DEVICE (`device.fold`), kept for the project the panels belong to.
+pub fn device_fold_id(ctx: &egui::Context, track: TrackId, at: &DeviceAt) -> Id {
+    let project = ctx.data(|d| d.get_temp::<u32>(list_project_id())).unwrap_or(0);
+    Id::unique(("device-fold", project, track.0, at))
+}
+
+/// Whether the device at `at` on `track` is folded ([`device_fold_id`]).
+pub fn device_folded(ctx: &egui::Context, track: TrackId, at: &DeviceAt) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(device_fold_id(ctx, track, at))).unwrap_or(false)
+}
+
+/// Folds the device at `at` on `track` to a bar in the chain, or unfolds it.
+pub fn set_device_folded(ctx: &egui::Context, track: TrackId, at: &DeviceAt, folded: bool) {
+    let id = device_fold_id(ctx, track, at);
+    ctx.data_mut(|d| d.insert_temp(id, folded));
+}
+
+fn column_folded_id() -> Id {
+    Id::unique("clip-column-folded")
+}
+
+/// Whether the clip's properties column is folded to the edge this frame (tablet mode's clip
+/// page), so its editor takes the whole area.
+pub fn set_clip_column_folded(ctx: &egui::Context, folded: bool) {
+    ctx.data_mut(|d| d.insert_temp(column_folded_id(), folded));
+}
+
+fn tablet_id() -> Id {
+    Id::unique("detail-tablet")
+}
+
+/// Whether the panels are drawn for tablet mode this frame: a double tap on a plug-in's panel
+/// opens its editor.
+pub fn set_tablet(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(tablet_id(), on));
+}
+
+fn tablet(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(tablet_id())).unwrap_or(false)
+}
+
+/// The width of a folded device's bar.
+pub const FOLDED_WIDTH: f32 = 36.0;
+
+/// A folded device: a bar as tall as the row, `device[kind="folded"]` with its name up its
+/// length; a tap unfolds it.
+fn folded_bar(ui: &Ui, painter: &egui::Painter, rect: Rect, track: TrackId, device: &DeviceBox, lit: bool) -> bool {
+    let id = device_fold_id(ui.ctx(), track, &device.at).with("bar");
+    let response = ui.interact(rect, id, Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Unfold {}", device.name)));
+    let el = crate::kit::element::DEVICE
+        .id(&format!("device-{}", device.theme_id))
+        .attribute("kind", "folded")
+        .attr(crate::kit::element::Selected, lit)
+        .attr(crate::kit::element::Muted, !device.enabled)
+        .response(&response)
+        .enter();
+    let content = el.paint(painter, rect).content;
+    let font = theme::ui_font(theme::TEXT);
+    let galley = painter.layout_no_wrap(device.name.clone(), font, el.color());
+    // Up the bar from its bottom, as a spine's title reads.
+    let at = Pos2::new(content.center().x - galley.size().y / 2.0, (content.bottom() - 6.0).max(content.top()));
+    painter.add(egui::epaint::TextShape::new(at, galley, el.color()).with_angle(-std::f32::consts::FRAC_PI_2));
+    if response.clicked() {
+        set_device_folded(ui.ctx(), track, &device.at, false);
+        return true;
+    }
+    false
 }
 
 fn list_project_id() -> Id {
@@ -593,6 +682,10 @@ pub fn show_clip_column(
     // The area's own background, over the window's (#1233); the column and the editor go in its
     // content box, inside its border and padding (#1336).
     let area = el.paint(&painter, area).content;
+    // Tablet mode's FOLD folds the column to the edge: the editor takes the whole area.
+    if ui.data(|d| d.get_temp::<bool>(column_folded_id())).unwrap_or(false) {
+        return (area, Picked::default());
+    }
     let (column, picked) = clip_properties(ui, &painter, area, info, stacked, midi, actions);
     clip_for_readers(ui, column, info);
     let rest = if stacked {

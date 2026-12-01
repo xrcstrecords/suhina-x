@@ -128,7 +128,12 @@ tooltip,
 settings,
 dialog,
 start-page,
-plugin-manager { overflow: hidden; }
+plugin-manager,
+tablet,
+tablet-bar,
+deck,
+menu-grid,
+project-sheet { overflow: hidden; }
 
 /* What floats over the window blurs the window's own layers behind it. */
 popup,
