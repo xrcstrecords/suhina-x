@@ -28,6 +28,7 @@ fn prepared() -> Player {
         &suhina_engine::AudioPool::new(),
         &suhina_engine::DeviceAssets::default(),
         44100,
+        suhina_engine::MAX_BLOCK_FRAMES,
     )
     .unwrap()
 }

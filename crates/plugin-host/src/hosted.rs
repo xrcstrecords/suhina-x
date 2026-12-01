@@ -35,8 +35,9 @@ pub(crate) trait HostedPlugin {
     /// processing where its format asks for that: the engine is to be told.
     fn latency_changed(&mut self) -> Option<u32>;
 
-    /// Prepares it again for `sample_rate`; its latency then.
-    fn reconfigure(&mut self, _sample_rate: f64) -> Result<u32, String> {
+    /// Prepares it again for `sample_rate` and blocks of at most `block_frames`; its latency
+    /// then.
+    fn reconfigure(&mut self, _sample_rate: f64, _block_frames: u32) -> Result<u32, String> {
         Err("this test processor cannot reconfigure".into())
     }
 
@@ -165,8 +166,8 @@ impl HostedPlugin for clap::ClapPlugin {
     fn latency_changed(&mut self) -> Option<u32> {
         clap::ClapPlugin::latency_changed(self)
     }
-    fn reconfigure(&mut self, sample_rate: f64) -> Result<u32, String> {
-        clap::ClapPlugin::reconfigure(self, sample_rate)
+    fn reconfigure(&mut self, sample_rate: f64, block_frames: u32) -> Result<u32, String> {
+        clap::ClapPlugin::reconfigure(self, sample_rate, block_frames)
     }
     fn open_editor(&mut self, mode: window::Mode, title: Option<&str>) -> Result<window::Size, String> {
         clap::ClapPlugin::open_editor(self, mode, title)
@@ -231,8 +232,8 @@ impl HostedPlugin for vst2::host::Vst2Plugin {
     fn latency_changed(&mut self) -> Option<u32> {
         vst2::host::Vst2Plugin::latency_changed(self)
     }
-    fn reconfigure(&mut self, sample_rate: f64) -> Result<u32, String> {
-        vst2::host::Vst2Plugin::reconfigure(self, sample_rate)
+    fn reconfigure(&mut self, sample_rate: f64, block_frames: u32) -> Result<u32, String> {
+        vst2::host::Vst2Plugin::reconfigure(self, sample_rate, block_frames)
     }
     fn open_editor(&mut self, mode: window::Mode, title: Option<&str>) -> Result<window::Size, String> {
         vst2::host::Vst2Plugin::open_editor(self, mode, title)
@@ -296,8 +297,8 @@ impl HostedPlugin for vst3::Vst3Plugin {
     fn latency_changed(&mut self) -> Option<u32> {
         vst3::Vst3Plugin::latency_changed(self)
     }
-    fn reconfigure(&mut self, sample_rate: f64) -> Result<u32, String> {
-        vst3::Vst3Plugin::reconfigure(self, sample_rate)
+    fn reconfigure(&mut self, sample_rate: f64, block_frames: u32) -> Result<u32, String> {
+        vst3::Vst3Plugin::reconfigure(self, sample_rate, block_frames)
     }
     fn open_editor(&mut self, mode: window::Mode, title: Option<&str>) -> Result<window::Size, String> {
         vst3::Vst3Plugin::open_editor(self, mode, title)

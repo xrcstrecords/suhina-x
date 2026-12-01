@@ -31,6 +31,7 @@ fn start(spec: &str, sample_rate: u32) -> (Plugin, Hosted) {
         plugin: spec.into(),
         channels: 2,
         max_frames: suhina_engine::MAX_BLOCK_FRAMES as u32,
+        block_frames: suhina_engine::MAX_BLOCK_FRAMES as u32,
         sample_rate: f64::from(sample_rate),
         timeout: PATIENT,
         group: None,

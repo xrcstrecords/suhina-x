@@ -22,6 +22,7 @@ fn launch(plugin: &str, group: Option<&str>) -> Launch {
         plugin: plugin.into(),
         channels: 2,
         max_frames: FRAMES as u32,
+        block_frames: FRAMES as u32,
         sample_rate: 48_000.0,
         timeout: PATIENT,
         group: group.map(str::to_string),

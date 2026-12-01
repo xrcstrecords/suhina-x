@@ -215,6 +215,20 @@ impl Link {
         self.region.max_frames()
     }
 
+    /// The largest block this link hands the plug-in, which its host prepares it for (VST3
+    /// `maxSamplesPerBlock`, CLAP `max_frames_count`); [`Link::max_frames`] until set.
+    pub fn block_frames(&self) -> u32 {
+        self.region.block_frames()
+    }
+
+    /// Sets the largest block the engine hands the plug-in, within 1 … [`Link::max_frames`]
+    /// (the buffers stay that size), and returns it. The host reads it when it prepares the
+    /// plug-in: as it loads, and on a reconfiguration. Set it only while the link is quiescent,
+    /// and never send a longer block after it: the plug-in was not prepared for one.
+    pub fn set_block_frames(&mut self, frames: u32) -> u32 {
+        self.region.set_block_frames(frames)
+    }
+
     /// Sends one block of interleaved `input` to the host and waits until `timeout` has passed
     /// for its `output`. The block is the shorter of the two, cut to whole frames and to the
     /// link's block size. Real-time safe: it does not allocate, and it returns within `timeout`.
@@ -405,6 +419,12 @@ impl Served {
 
     pub fn max_frames(&self) -> u32 {
         self.region.max_frames()
+    }
+
+    /// The largest block the engine hands the plug-in ([`Link::set_block_frames`]): what the
+    /// host prepares it for, at most [`Served::max_frames`].
+    pub fn block_frames(&self) -> u32 {
+        self.region.block_frames()
     }
 
     /// A control-thread handle for waking a cancelled wait, without sending or

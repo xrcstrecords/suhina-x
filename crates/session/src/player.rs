@@ -95,8 +95,11 @@ impl Player {
         audio: &suhina_engine::AudioPool,
         assets: &suhina_engine::DeviceAssets,
         rate: u32,
+        block_frames: usize,
     ) -> Result<Self, String> {
-        Self::prepare_with_plugins(project, audio, assets, rate, Plugins::new())
+        let mut plugins = Plugins::new();
+        plugins.set_block_frames(block_frames);
+        Self::prepare_with_plugins(project, audio, assets, rate, plugins)
     }
 
     fn prepare_with_plugins(
@@ -130,11 +133,12 @@ impl Player {
         audio: &suhina_engine::AudioPool,
         assets: &suhina_engine::DeviceAssets,
         rate: u32,
+        block_frames: usize,
     ) -> Result<Self, String> {
         self.settle_suspended();
         let renderer = self.parked.take().ok_or("the project has no retained renderer")?;
         let mut plugins = renderer.into_plugins();
-        plugins.reconfigure(rate, std::time::Duration::from_secs(10)).map_err(|e| e.to_string())?;
+        plugins.reconfigure(rate, block_frames, std::time::Duration::from_secs(10)).map_err(|e| e.to_string())?;
         Self::prepare_with_plugins(project, audio, assets, rate, plugins)
     }
 
@@ -149,6 +153,8 @@ impl Player {
             )
             .map_err(|e| e.to_string())?,
         );
+        // The device's block stays the same, and so does what its plug-ins are prepared for.
+        silent.set_plugin_block(self.plugin_block());
         let controller = silent.controller();
         let owner = self.keep_alive.as_mut().ok_or("the player has no device owner")?;
         let mut previous = owner.exchange_renderer(silent)?;
@@ -347,6 +353,12 @@ impl Player {
     /// The engine's sample rate.
     pub fn sample_rate(&self) -> u32 {
         self.controller.sample_rate()
+    }
+
+    /// The longest block the engine hands a plug-in (the audio output's block): what a plug-in
+    /// started for it is prepared for.
+    pub fn plugin_block(&self) -> usize {
+        self.controller.plugin_block()
     }
 
     /// What graphs built from now on know about the project's plug-in devices (ADR 0006).

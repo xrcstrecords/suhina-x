@@ -781,6 +781,21 @@ instead of partial compensation ([PDC limits](plugin-delay-compensation.md)). A 
 latency is known once it has started, which builds a new graph. The
 playhead shows what the engine renders, so it runs ahead of what is heard by that delay.
 
+A plug-in is prepared for the engine's block, not the engine's largest (1024 frames): VST3's
+`setupProcessing` gets it as `maxSamplesPerBlock`, CLAP's `activate` as `max_frames_count`,
+VST2 as `effSetBlockSize` (and `audioMasterGetBlockSize`). The block is the audio output's
+(the buffer size chosen, 32 frames on a small box), at most 1024. Some plug-ins size their
+latency by it: an emulation that reports its block times its latency blocks and 255 frames
+reported 1280 frames (27 ms at 48 kHz) when told 1024, and that delayed the whole mix; told
+32 it reports 287. The link's buffers keep their 1024 frames; the link's header carries the
+block (`Link::set_block_frames`, block region 6) and the host reads it when it loads the
+plug-in. The renderer never hands a plug-in a longer block than it was prepared for: it
+renders longer blocks (an offline render's, a driver's larger callback) in pieces of that
+block. The block goes with the processors (`Plugins::block_frames`) to the next renderer and
+to the session, which starts new plug-ins for it (`Player::plugin_block`); when the output
+opens with another block, retained plug-ins are reconfigured for it (below) and the others are
+started again.
+
 Latency that changes while a plug-in runs (a lookahead the user sets; #110) is followed.
 A CLAP plug-in asks for a restart (`request_restart`, the only way its latency may change
 while it is active) or says `latency.changed`; a VST3 plug-in calls `restartComponent` with
@@ -806,10 +821,12 @@ restart host processes or reset effect tails. An ordinary graph edit keeps its e
 schedule and does not use this output-replacement flag.
 
 Protocol 14 adds `reconfigure {instance, sample_rate}` and
-`reconfigured {instance, latency}`. The engine must quiesce the instance's audio
-link before requesting a change. Its shared-memory maximum block capacity is
-unchanged; engine block-size changes within that capacity require no new link.
-Rates must be finite, positive and at most 768000 Hz.
+`reconfigured {instance, latency}`; protocol 20 adds `block_frames`, the longest block
+the engine hands the instance from now on. The engine must quiesce the instance's audio
+link before requesting a change, and writes the new block to the link's header first. Its
+shared-memory maximum block capacity is unchanged; engine block-size changes within that
+capacity require no new link. Rates must be finite, positive and at most 768000 Hz; the
+block is 1 … the link's capacity (the host clamps a larger one).
 
 The host stops and joins the instance's audio worker with the existing bounded
 stop wait, deactivates the same component, changes its processing configuration,
@@ -818,10 +835,12 @@ setupProcessing while inactive on the host main thread. The editor and component
 are retained, and the reply carries the newly reported latency. The caller must
 not resume audio until the acknowledgement and its latency update are applied.
 Failure is explicit and requires recovery; it must not be treated as a successful
-rate change. Same-rate requests leave an already configured instance alone.
+rate change. Requests with the same rate and block leave an already configured instance
+alone.
 
 The output owner applies this transaction to retained processors before building
-its new renderer, updating each slot's latency. The session acknowledges the
+its new renderer, updating each slot's latency, when the rate or the engine's block
+changed. The session acknowledges the
 retained rate before its next rack sync; otherwise that sync would unload all
 instances again. Starts still in flight are retired and restarted at the new
 rate because they were not part of the returned renderer. A failed transaction

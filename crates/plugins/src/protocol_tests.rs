@@ -79,10 +79,10 @@ fn gain() -> ParamInfo {
 
 #[test]
 fn every_message_round_trips() {
-    assert_eq!(VERSION, 19);
+    assert_eq!(VERSION, 20);
     let messages = [
         Message::Hello { version: VERSION },
-        Message::Reconfigure { instance: 7, sample_rate: 48_000.0 },
+        Message::Reconfigure { instance: 7, sample_rate: 48_000.0, block_frames: 32 },
         Message::ResetAudio { instance: 7 },
         Message::AudioReset { instance: 7, latency: 512 },
         Message::Reconfigured { instance: 7, latency: 512 },
@@ -188,11 +188,13 @@ fn reconfiguration_rejects_invalid_rates_and_identifiers() {
         r#"{"op":"reset_audio","instance":-1}"#,
         r#"{"op":"audio_reset","instance":1,"latency":-1}"#,
         r#"{"op":"audio_reset","instance":1}"#,
-        r#"{"op":"reconfigure","instance":1,"sample_rate":0}"#,
+        r#"{"op":"reconfigure","instance":1,"sample_rate":0,"block_frames":32}"#,
         r#"{"op":"reconfigure","instance":1,"sample_rate":-1}"#,
         r#"{"op":"reconfigure","instance":1,"sample_rate":1e100}"#,
         r#"{"op":"reconfigure","instance":1,"sample_rate":"48000"}"#,
         r#"{"op":"reconfigure","sample_rate":48000}"#,
+        r#"{"op":"reconfigure","instance":1,"sample_rate":48000}"#,
+        r#"{"op":"reconfigure","instance":1,"sample_rate":48000,"block_frames":0}"#,
         r#"{"op":"reconfigured","instance":1,"latency":-1}"#,
     ] {
         assert_eq!(Message::decode(line), None, "{line}");

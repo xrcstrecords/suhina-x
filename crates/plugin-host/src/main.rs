@@ -260,7 +260,7 @@ fn describe(file: &str) -> Result<Vec<suhina_plugins::scan::PluginInfo>, String>
             thread::sleep(Duration::from_secs(60));
         },
         "test:clap" | "test:clap-mix" | "test:clap-delay" | "test:clap-ports" => clap::describe(file),
-        "test:vst3" | "test:vst3-mix" | "test:vst3-gate" => vst3::describe(file),
+        "test:vst3" | "test:vst3-mix" | "test:vst3-gate" | "test:vst3-block" => vst3::describe(file),
         #[cfg(feature = "vst2")]
         "test:vst2" => vst2::host::describe(file),
         #[cfg(debug_assertions)]
@@ -348,7 +348,12 @@ fn start(
     {
         return clap::ClapPlugin::load(plugin, instance, served, sample_rate).map(|p| Box::new(p) as Loaded);
     }
-    if plugin.starts_with("vst3:") || plugin == "test:vst3" || plugin == "test:vst3-mix" || plugin == "test:vst3-gate" {
+    if plugin.starts_with("vst3:")
+        || plugin == "test:vst3"
+        || plugin == "test:vst3-mix"
+        || plugin == "test:vst3-gate"
+        || plugin == "test:vst3-block"
+    {
         return vst3::Vst3Plugin::load(plugin, instance, served, sample_rate, ara).map(|p| Box::new(p) as Loaded);
     }
     #[cfg(feature = "vst2")]
@@ -679,9 +684,9 @@ fn answer<W: Write>(instances: &mut Instances, writer: &Shared<W>, message: Mess
                 Err(message) => failed(instance, message),
             }
         }
-        Message::Reconfigure { instance, sample_rate } => {
+        Message::Reconfigure { instance, sample_rate, block_frames } => {
             let result = match instances.get_mut(&instance) {
-                Some(plugin) => plugin.reconfigure(sample_rate),
+                Some(plugin) => plugin.reconfigure(sample_rate, block_frames),
                 None => return Some(missing(instance)),
             };
             match result {

@@ -24,6 +24,7 @@ fn launch(spec: String) -> Launch {
         plugin: spec,
         channels: 2,
         max_frames: 512,
+        block_frames: 512,
         sample_rate: 48_000.0,
         timeout: Duration::from_secs(30),
         group: None,

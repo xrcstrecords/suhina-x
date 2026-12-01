@@ -168,14 +168,14 @@ fn a_state_round_trips_through_the_bank_forms() {
 #[test]
 fn a_reconfigure_keeps_the_plug_in_running() {
     let (mut link, mut plugin) = loaded(FIRST + 5);
-    assert_eq!(plugin.reconfigure(96_000.0).unwrap_or_else(|e| panic!("{e}")), plugin.latency());
+    assert_eq!(plugin.reconfigure(96_000.0, 64).unwrap_or_else(|e| panic!("{e}")), plugin.latency());
     let input: Vec<f32> = (0..512).map(|i| (i % 24) as f32 / 24.0).collect();
     let output = block(&mut link, &input, &[]);
     for (out, sample) in output.iter().zip(&input) {
         assert!((out - sample * 0.5).abs() < 1e-6, "{out} vs {sample}");
     }
     // The same rate again changes nothing and answers at once.
-    assert_eq!(plugin.reconfigure(96_000.0).unwrap_or_else(|e| panic!("{e}")), plugin.latency());
+    assert_eq!(plugin.reconfigure(96_000.0, 64).unwrap_or_else(|e| panic!("{e}")), plugin.latency());
     finished(plugin);
 }
 

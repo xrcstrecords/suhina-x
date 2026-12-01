@@ -430,7 +430,9 @@ impl ClapPlugin {
         let mut instance = PluginInstance::<Host>::new(shared, |_| MainThread::new(), &entry, &id, &info)
             .map_err(|e| e.to_string())?;
 
-        let max_frames = served.max_frames();
+        // Prepared for the engine's block, not the link's whole buffer: a plug-in may size its
+        // latency by it.
+        let max_frames = served.block_frames();
         let configuration = PluginAudioConfiguration { sample_rate, min_frames_count: 1, max_frames_count: max_frames };
         let stopped = instance.activate(|_, _| (), configuration).map_err(|e| e.to_string())?;
         let latency = read_latency(&mut instance);
@@ -480,14 +482,17 @@ impl ClapPlugin {
         self.latency
     }
 
-    pub(crate) fn reconfigure(&mut self, sample_rate: f64) -> Result<u32, String> {
-        if self.configuration.sample_rate == sample_rate {
+    /// Activates the plug-in again at `sample_rate` for blocks of at most `block_frames`
+    /// (the engine has written it to the link too), when either changed.
+    pub(crate) fn reconfigure(&mut self, sample_rate: f64, block_frames: u32) -> Result<u32, String> {
+        if self.configuration.sample_rate == sample_rate && self.configuration.max_frames_count == block_frames {
             return Ok(self.latency);
         }
-        let previous = self.configuration.sample_rate;
+        let previous = self.configuration;
         self.configuration.sample_rate = sample_rate;
+        self.configuration.max_frames_count = block_frames;
         if let Err(why) = self.reactivate() {
-            self.configuration.sample_rate = previous;
+            self.configuration = previous;
             return Err(why);
         }
         self.latency = read_latency(&mut self.instance);
@@ -537,6 +542,8 @@ impl ClapPlugin {
         // Clear them before activation so a request from the new run is still serviced.
         self.instance.access_shared_handler(|s| s.restart_requested.store(false, Ordering::Release));
         self.instance.deactivate(stopped);
+        // Never prepared for more than the link carries, whatever the request said.
+        self.configuration.max_frames_count = self.configuration.max_frames_count.clamp(1, served.max_frames().max(1));
         let stopped = self.instance.activate(|_, _| (), self.configuration).map_err(|e| e.to_string())?;
         // What it said while activating is what is read next.
         self.instance.access_handler(|m| m.latency_changed.set(false));
@@ -1156,6 +1163,31 @@ fn push_event(buffer: &mut EventBuffer, event: &Event) {
 mod tests {
     use super::*;
 
+    /// A CLAP plug-in is activated for the engine's block, which the link says, not the
+    /// link's whole buffer; a reconfiguration activates it for a new one.
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn it_is_activated_for_the_engines_block() {
+        use suhina_ipc::{Link, Outcome};
+
+        let timeout = Duration::from_secs(10);
+        let mut link = Link::create(2, 1024).unwrap();
+        link.set_block_frames(32);
+        let served = Served::open(&link.address()).unwrap();
+        link.host_opened();
+        let mut plugin = ClapPlugin::load("test:clap", u32::MAX - 11, served, 48_000.0).unwrap();
+        assert_eq!(plugin.configuration.max_frames_count, 32);
+        let mut output = [0.0; 64];
+        assert_eq!(link.process(&[0.5; 64], &mut output, timeout), Outcome::Done);
+        link.set_block_frames(256);
+        plugin.reconfigure(48_000.0, 256).unwrap();
+        assert_eq!(plugin.configuration.max_frames_count, 256);
+        // Never more than the link holds, whatever the request says.
+        plugin.reconfigure(48_000.0, 5000).unwrap();
+        assert_eq!(plugin.configuration.max_frames_count, 1024);
+        assert_eq!(link.process(&[0.5; 64], &mut output, timeout), Outcome::Done);
+    }
+
     #[test]
     #[allow(clippy::unwrap_used)]
     fn reactivation_satisfies_old_restart_requests_without_discarding_new_audio() {
@@ -1173,7 +1205,7 @@ mod tests {
             // The block acknowledgement proves the fixture has requested a restart.
             // The test controls main-thread servicing, so it cannot run before reset.
             assert!(plugin.instance.access_shared_handler(|s| s.restart_requested.load(Ordering::Acquire)));
-            let latency = if reconfigure { plugin.reconfigure(96_000.0) } else { plugin.reset_audio() };
+            let latency = if reconfigure { plugin.reconfigure(96_000.0, 128) } else { plugin.reset_audio() };
             assert_eq!(latency.unwrap(), 128);
             assert_eq!(link.process(&[0.5; 256], &mut output, timeout), Outcome::Done);
             assert_eq!(output, [0.0; 256]);
