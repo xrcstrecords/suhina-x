@@ -119,24 +119,29 @@ use suhina_theme_render::{Subject, scenes};
 /// items and the looks read under it) and the window's 3 controls. The earlier 476 was the other
 /// systems' 463 plus a 13-identity Windows difference and nothing for the window's egui controls;
 /// a Windows run now measures 478, and the see-through theme's color change 479.
+///
+/// The mixer's I/O button (MIDI output, the strips' I/O section) raised the Launcher by 1 node and
+/// 1 identity, and the styles worked out after a theme or color change by the same: the button at
+/// the right end of Main's strip top, a styled `button` (486 and 464; 501 and 479 on Windows,
+/// where it adds the same and was not measured).
 #[cfg(not(windows))]
 const RECORDED: [(&str, Counts); 2] = [
     (
         "launcher",
         Counts {
-            nodes: 485,
-            identities: 463,
+            nodes: 486,
+            identities: 464,
             unstyled: 0,
             fresh: 0,
             paint_callbacks: 0,
             theme_change_frames: 2,
             theme_change_style_frames: 0,
-            theme_change_fresh: 463,
+            theme_change_fresh: 464,
             hover_frames: 3,
             hover_style_frames: 0,
             hover_fresh: 1,
             color_change_frames: 2,
-            color_change_fresh: 464,
+            color_change_fresh: 465,
         },
     ),
     (
@@ -166,19 +171,19 @@ const RECORDED: [(&str, Counts); 2] = [
     (
         "launcher",
         Counts {
-            nodes: 500,
-            identities: 478,
+            nodes: 501,
+            identities: 479,
             unstyled: 0,
             fresh: 0,
             paint_callbacks: 0,
             theme_change_frames: 2,
             theme_change_style_frames: 0,
-            theme_change_fresh: 478,
+            theme_change_fresh: 479,
             hover_frames: 3,
             hover_style_frames: 0,
             hover_fresh: 1,
             color_change_frames: 2,
-            color_change_fresh: 479,
+            color_change_fresh: 480,
         },
     ),
     (
