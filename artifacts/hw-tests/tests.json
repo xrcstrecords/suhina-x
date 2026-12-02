@@ -325,13 +325,14 @@
           "id": "S19",
           "item": "B4 (CPU meter in the pill, interface lag)",
           "title": "B4 retest",
-          "where": "eitr-x, Suhina 13091e49 or newer in tablet mode, any project.",
+          "where": "eitr-x, Suhina 074c3fe5 or newer in tablet mode, any project.",
           "steps": [
             "Look at the project pill in the top bar: it shows 'CPU n%' at all times, also when the name sits on a row of its own; the name and the other fields do not move while the number changes.",
             "Leave Suhina idle for a minute, then tap around the pages (LAUNCH, MIXER, CLIP, MENU): no freezes of a second or more, no clicks in the sound every few seconds.",
+            "Leave Suhina running for 40 minutes or more (the screen may go black in between), then tap around again: taps still show within a moment and none is lost.",
             "Settings > Audio: pick the output again (Headphones or Speaker). The output then stays on it; the buffer reads 32 samples, not thousands."
           ],
-          "pass": "The pill shows the CPU at all times at a fixed width; no freezes; after picking the output again the sound stays on it.",
+          "pass": "The pill shows the CPU at all times at a fixed width; no freezes, also after 40 minutes; after picking the output again the sound stays on it.",
           "report": "Here: pass or fail per step number, with what you saw on a fail."
         },
         {
