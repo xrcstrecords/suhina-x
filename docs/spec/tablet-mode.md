@@ -155,7 +155,9 @@ do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
   Dotted: 37 px, a 14 pt file dialog at double scale; 1.9 times its size where a theme sets
   none): its search, places, categories and rows are big enough for a finger. The lists and menus it opens come up at the same size.
 - **Menu** (`menu-grid`): a page of big icons with a name under each (`menu-tile` with its
-  `menu-icon`): one for each page of Settings, then one for each menu of the menu bar. A menu's
+  `menu-icon`): one for each page of Settings, then SYSTEM where Options › System settings… is in
+  the menu ([ui-settings](ui-settings.md) › System settings; it opens the system's own settings and
+  closes the sheet), then one for each menu of the menu bar but Options. A menu's
   tile shows its items as rows under the tiles, run as the menu bar runs them. A page's tile opens
   that page of Settings on the same sheet (`menu-grid[kind="settings"]`): `< BACK` to the icons,
   its icon and name, CLOSE, and its settings under them as Settings draws them, 2.2 times their

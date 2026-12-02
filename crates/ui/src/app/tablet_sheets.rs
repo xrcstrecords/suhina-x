@@ -111,7 +111,10 @@ impl App {
         caption(ui, Rect::from_min_size(Pos2::new(inner.left(), top), Vec2::new(inner.width(), 22.0)), "SETTINGS");
         top += 28.0;
         let pages = settings_view::Page::ALL;
-        let tile_width = ((inner.width() + TILE_GAP) / pages.len() as f32 - TILE_GAP).clamp(96.0, ICON_TILE.x);
+        // The system's own settings, after Suhina's pages, where there is a program for them
+        // (`interaction::system_settings`).
+        let tiles = pages.len() + usize::from(self.system_settings);
+        let tile_width = ((inner.width() + TILE_GAP) / tiles as f32 - TILE_GAP).clamp(96.0, ICON_TILE.x);
         let per_row = ((inner.width() + TILE_GAP) / (tile_width + TILE_GAP)).floor().max(1.0) as usize;
         self.tablet.sheet_columns = per_row;
         for (index, (page, _)) in pages.iter().enumerate() {
@@ -126,7 +129,20 @@ impl App {
                 self.tablet.sheet = Sheet::Settings(*page);
             }
         }
-        top += pages.len().div_ceil(per_row) as f32 * (ICON_TILE.y + TILE_GAP) + 8.0;
+        if self.system_settings {
+            let index = pages.len();
+            let at = Pos2::new(
+                inner.left() + (index % per_row) as f32 * (tile_width + TILE_GAP),
+                top + (index / per_row) as f32 * (ICON_TILE.y + TILE_GAP),
+            );
+            let tile = Rect::from_min_size(at, Vec2::new(tile_width, ICON_TILE.y));
+            let entered = self.nav_item(ui, tile);
+            if icon_tile(ui, tile, Icon::Gear, "SYSTEM", "System settings", false).clicked() || entered {
+                self.tablet.sheet = Sheet::None;
+                self.run_menu_item("menu.systemSettings", ui.ctx(), actions);
+            }
+        }
+        top += tiles.div_ceil(per_row) as f32 * (ICON_TILE.y + TILE_GAP) + 8.0;
         // The menus of the menu bar, an icon each; the open one's items under them.
         caption(ui, Rect::from_min_size(Pos2::new(inner.left(), top), Vec2::new(inner.width(), 22.0)), "MENUS");
         top += 28.0;
