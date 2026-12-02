@@ -1017,7 +1017,7 @@ pub fn show(
 }
 
 /// How tall the scroll bar under the tracks is: 20 pixels or more at the EITR-X panel's zoom.
-const SCROLLBAR: f32 = 12.0;
+pub(crate) const SCROLLBAR: f32 = 12.0;
 
 /// The I/O button over Main's strip, at its right end: lit while the strips show their I/O
 /// sections; a click or a tap shows or hides them.

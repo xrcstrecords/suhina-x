@@ -995,6 +995,8 @@ impl App {
         if let Some(info) = &tablet_follow {
             detail_view::show_tablet_follow(ui, |ui, rect| follow_view::show(ui, rect, info, true, actions));
         }
+        // Its scroll bar, over the follow action and the rest, while they do not fit.
+        detail_view::show_tablet_column_bar(ui.ctx());
         // The menus and lists the zoomed column opened: drawn as they are again out of tablet mode.
         self.tablet.zoomed_layers.extend(detail_view::take_tablet_column_layers(ui.ctx()));
         // The stacked devices' column, beside the editor: above the panel, in the view's place, so

@@ -110,7 +110,14 @@ runs a command or a menu item that exists, through `App::do_action` and `App::ru
 - **Clip**: the detail area over the whole page, showing the clip. One column at the left holds,
   top to bottom, the slot clip's follow action, the clip's properties and its note tools (Notes
   and Transform), drawn one and a half times its size so its words are about as big as the page's
-  buttons' (at most two fifths of the page's width); the note editor takes the rest of the width. The piano roll's own toolbar is
+  buttons' (at most two fifths of the page's width); the note editor takes the rest of the width. When
+  what the column holds is taller than the page (a launcher clip's follow action with the
+  clip's properties under it, on a short screen), the column scrolls up and down as the
+  Launcher's tracks do: a one-finger (or left-button) drag that starts where nothing takes a
+  drag moves it and glides to a stop when let go, the wheel over it scrolls it, a widget the
+  keyboard's focus moves to is scrolled just far enough to show it whole, and a scroll bar at
+  its right edge shows the part in view (drag its thumb or tap the bar to move). It never
+  scrolls past its top or its end; the editor beside it does not move. The piano roll's own toolbar is
   left out: the page's strip (`tablet-bar[kind="page"]`, two rows of bar-sized buttons) stands
   in for it, each tool a button with its icon and its word (`button[kind="tool"]`). The first
   row: FOLD folds the whole column to a thin strip (a tap on the strip unfolds it), `< CLIP` and

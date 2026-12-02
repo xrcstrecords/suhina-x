@@ -19,6 +19,10 @@ fn engine() -> Renderer {
 }
 
 fn tablet(renderer: &mut Renderer) -> Harness<'static, App> {
+    tablet_sized(renderer, (1920.0, 1080.0))
+}
+
+fn tablet_sized(renderer: &mut Renderer, size: (f32, f32)) -> Harness<'static, App> {
     let mut session = Session::new(demo_project());
     session.attach_player(suhina_session::Player::new(renderer.controller(), None));
     let mut app = App::new();
@@ -26,7 +30,7 @@ fn tablet(renderer: &mut Renderer) -> Harness<'static, App> {
     app.set_session(session, &[]);
     let mut harness = Harness::builder()
         .allow_missing_glyphs()
-        .with_size((1920.0, 1080.0))
+        .with_size(size)
         .with_step_dt(0.25)
         .with_max_steps(4)
         .build_ui_state(|ui, app: &mut App| app.ui(ui), app);
@@ -231,4 +235,87 @@ fn the_menu_page_s_system_tile_asks_for_the_system_s_settings_only_where_there_i
     assert!(h.query_by_label("TABLET MODE OFF").is_none(), "the menu page closed");
     assert!(h.state_mut().take_system_settings_request());
     assert!(!h.state_mut().take_system_settings_request(), "asked once");
+}
+
+fn column_offset(h: &Harness<'static, App>) -> f32 {
+    suhina_ui::detail::detail_view::tablet_column_offset(&h.ctx).unwrap()
+}
+
+/// On a short screen (EITR-X's 1920 by 1080 at 2.2 times) the clip page's column is taller than
+/// the page: a swipe on it scrolls it and glides on, the wheel scrolls it, and it never scrolls
+/// past what it holds.
+#[test]
+fn the_clip_page_s_column_scrolls_with_a_swipe_and_the_wheel() {
+    let mut renderer = engine();
+    let mut h = tablet_sized(&mut renderer, (1920.0, 1080.0));
+    h.get_by_label("Track Keys").click();
+    h.run_steps(2);
+    h.get_by_label("CLIP").click();
+    h.run_steps(2);
+    // Down the Keys track to its "Chords 1" slot: a launcher clip, with its follow action.
+    for _ in 0..2 {
+        h.get_by_label("Clip page CLIP >").click();
+        h.run_steps(3);
+    }
+    assert_eq!(column_offset(&h), 0.0, "the column starts at its top");
+    // A swipe up from low on the column's left edge (where nothing takes a drag).
+    let (from, to) = (egui::pos2(14.0, 700.0), egui::pos2(14.0, 500.0));
+    h.hover_at(from);
+    h.step();
+    h.input_mut().events.push(egui::Event::PointerButton {
+        pos: from,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.step();
+    for step in 1..=4 {
+        h.hover_at(from + (to - from) * (step as f32 / 4.0));
+        h.step();
+    }
+    let swiped = column_offset(&h);
+    assert!(swiped > 50.0, "the swipe scrolled the column down: {swiped}");
+    h.input_mut().events.push(egui::Event::PointerButton {
+        pos: to,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.step();
+    h.step();
+    let glided = column_offset(&h);
+    assert!(glided >= swiped, "let go, it glides on: {glided} from {swiped}");
+    // The wheel up brings it back to its top, and no further.
+    h.hover_at(egui::pos2(60.0, 300.0));
+    for _ in 0..20 {
+        h.input_mut().events.push(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, 200.0),
+            modifiers: egui::Modifiers::NONE,
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+        });
+        h.step();
+    }
+    h.run_steps(8);
+    assert_eq!(column_offset(&h), 0.0, "the wheel scrolled it back to its top");
+    // Far down with the wheel: it stops where its end shows.
+    for _ in 0..40 {
+        h.input_mut().events.push(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, -400.0),
+            modifiers: egui::Modifiers::NONE,
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+        });
+        h.step();
+    }
+    h.run_steps(8);
+    let end = column_offset(&h);
+    assert!(end > swiped.min(100.0) && end < 2000.0, "stopped at the end: {end}");
+    // While it does not fit, its scroll bar shows; a tap on its middle moves the thumb there.
+    h.get_by_label("Clip column scroll bar").click();
+    h.run_steps(3);
+    let tapped = column_offset(&h);
+    assert!(tapped > 0.0 && tapped < end, "the bar tapped in its middle: {tapped} (end {end})");
 }

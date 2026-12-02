@@ -696,6 +696,7 @@ pub fn set_tablet_column(ctx: &egui::Context, reserve: Option<f32>) {
             None => d.remove::<f32>(column_reserve_id()),
         }
         d.remove::<(Rect, Rect, Zoomed)>(column_follow_rect_id());
+        d.remove::<ColumnBar>(column_bar_id());
     });
 }
 
@@ -703,7 +704,105 @@ pub fn set_tablet_column(ctx: &egui::Context, reserve: Option<f32>) {
 /// did: zoomed with the column, `draw` given that room in the column's own points.
 pub fn show_tablet_follow<R>(ui: &Ui, draw: impl FnOnce(&mut Ui, Rect) -> R) -> Option<R> {
     let (rect, column, zoomed) = ui.data(|d| d.get_temp::<(Rect, Rect, Zoomed)>(column_follow_rect_id()))?;
-    Some(zoomed.show(ui.ctx(), "follow", rect.intersect(column), |ui| draw(ui, rect)))
+    Some(zoomed.show(ui.ctx(), "follow", rect, column, |ui| draw(ui, rect)))
+}
+
+/// How far down the tablet column is scrolled, in the column's own points; `None` while the
+/// clip page does not show it.
+pub fn tablet_column_offset(ctx: &egui::Context) -> Option<f32> {
+    ctx.data(|d| d.get_temp::<ColumnBar>(column_bar_id())).map(|_| ColumnScroll::load(ctx).offset)
+}
+
+fn column_scroll_id() -> Id {
+    Id::unique("clip-column-scroll")
+}
+
+fn column_bar_id() -> Id {
+    Id::unique("clip-column-bar")
+}
+
+fn column_layer(name: &str) -> egui::LayerId {
+    egui::LayerId::new(egui::Order::Middle, Id::unique(("tablet-column", name)))
+}
+
+fn column_swipe_id(name: &str) -> Id {
+    Id::unique(("tablet-column-swipe", name))
+}
+
+/// The tablet column's vertical scroll, kept between frames, in the column's own points: where
+/// its view starts, the speed a swipe let go of glides at, how tall its content was, the thumb of
+/// its scroll bar being dragged, and the focused widget last scrolled into view.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct ColumnScroll {
+    offset: f32,
+    velocity: f32,
+    content: f32,
+    bar_drag: bool,
+    focused: Option<Id>,
+}
+
+impl ColumnScroll {
+    fn load(ctx: &egui::Context) -> Self {
+        ctx.data(|d| d.get_temp::<Self>(column_scroll_id())).unwrap_or_default()
+    }
+
+    fn store(self, ctx: &egui::Context) {
+        ctx.data_mut(|d| d.insert_temp(column_scroll_id(), self));
+    }
+}
+
+/// The tablet column's scroll bar this frame, while its content does not fit: the bar on the
+/// screen at the column's right edge, the view's and the content's heights in the column's own
+/// points, and the column's zoom.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ColumnBar {
+    bar: Option<Rect>,
+    view: f32,
+    zoom: f32,
+}
+
+/// The tablet column's scroll bar, at its right edge while its content does not fit: drawn on a
+/// layer of its own over the column's, after the follow action. Its thumb dragged, or the bar
+/// tapped, moves the column as the Launcher's bar moves the tracks.
+pub fn show_tablet_column_bar(ctx: &egui::Context) {
+    use crate::session::session_view::{SCROLLBAR, scroll_at, thumb};
+    let Some(ColumnBar { bar: Some(bar), view, zoom }) = ctx.data(|d| d.get_temp::<ColumnBar>(column_bar_id())) else {
+        return;
+    };
+    let mut scroll = ColumnScroll::load(ctx);
+    let id = Id::unique("tablet-column-bar");
+    let least = SCROLLBAR * 2.0;
+    crate::kit::floating::area(ctx, id, crate::kit::floating::Kind::Own)
+        .order(egui::Order::Middle)
+        .fixed_pos(bar.min)
+        .constrain(false)
+        .show(ctx, |ui| {
+            ui.set_min_size(bar.size());
+            let response = ui.interact(bar, id.with("bar"), Sense::click_and_drag());
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ScrollBar, true, "Clip column scroll bar"));
+            let (track, shown, content) = (bar.height(), view * zoom, scroll.content * zoom);
+            let (start, length) = thumb(track, shown, content, scroll.offset * zoom, least);
+            if response.drag_started() || response.clicked() {
+                scroll.bar_drag = true;
+            }
+            if let Some(pointer) = response.interact_pointer_pos().filter(|_| scroll.bar_drag) {
+                // The thumb's middle follows the finger.
+                let at = pointer.y - bar.top() - length / 2.0;
+                scroll.offset = scroll_at(at, track, shown, content, least) / zoom;
+                scroll.velocity = 0.0;
+            }
+            if !response.dragged() && !response.is_pointer_button_down_on() {
+                scroll.bar_drag = false;
+            }
+            let thumb_rect =
+                Rect::from_min_size(Pos2::new(bar.left(), bar.top() + start), Vec2::new(bar.width(), length));
+            let ink = crate::kit::element::hint_ink();
+            let painter = ui.painter();
+            painter.rect_filled(bar, 0.0, ink.gamma_multiply(0.15));
+            painter.rect_filled(thumb_rect.shrink(2.0), SCROLLBAR / 2.0, ink.gamma_multiply(0.7));
+        });
+    ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, id));
+    scroll.store(ctx);
 }
 
 /// How much bigger tablet mode draws the clip column than the mouse interface: its words about
@@ -729,35 +828,53 @@ pub fn take_tablet_column_layers(ctx: &egui::Context) -> Vec<(egui::LayerId, egu
 struct Zoomed {
     origin: Pos2,
     zoom: f32,
+    /// How far down the column is scrolled, and the part of it in view (both in its own points).
+    offset: f32,
+    visible: Rect,
 }
 
 impl Zoomed {
     fn transform(self) -> egui::emath::TSTransform {
-        egui::emath::TSTransform::new(self.origin.to_vec2() * (1.0 - self.zoom), self.zoom)
+        egui::emath::TSTransform::new(
+            self.origin.to_vec2() * (1.0 - self.zoom) - Vec2::new(0.0, self.offset * self.zoom),
+            self.zoom,
+        )
     }
 
     /// Where `y` in the column's own points is on the screen.
     fn screen_y(self, y: f32) -> f32 {
-        self.origin.y + (y - self.origin.y) * self.zoom
+        self.origin.y + (y - self.offset - self.origin.y) * self.zoom
     }
 
-    /// Draws `draw` over `rect` (in the column's own points, and cut to it) on the layer named
-    /// `name`, zoomed; the menus and lists it opens come up zoomed the same way, next to what
-    /// opened them.
-    fn show<R>(self, ctx: &egui::Context, name: &str, rect: Rect, draw: impl FnOnce(&mut Ui) -> R) -> R {
+    /// Draws `draw` over `rect` (in the column's own points, and cut to it and to `column`'s part
+    /// in view) on the layer named `name`, zoomed and scrolled; the menus and lists it opens come
+    /// up zoomed the same way, next to what opened them. A one-finger (or left-button) drag that
+    /// starts where nothing in it takes a drag scrolls the column.
+    fn show<R>(self, ctx: &egui::Context, name: &str, rect: Rect, column: Rect, draw: impl FnOnce(&mut Ui) -> R) -> R {
         let id = Id::unique(("tablet-column", name));
-        let layer = egui::LayerId::new(egui::Order::Middle, id);
+        let layer = column_layer(name);
         let transform = self.transform();
         ctx.set_transform_layer(layer, transform);
+        let clip = rect.intersect(column).intersect(self.visible);
         let before = ctx.memory(|m| m.areas().visible_layer_ids());
         let inner = crate::kit::floating::area(ctx, id, crate::kit::floating::Kind::Own)
             .order(egui::Order::Middle)
             .fixed_pos(rect.min)
             .constrain(false)
             .show(ctx, |ui| {
-                ui.set_clip_rect(rect);
-                ui.set_min_size(rect.size());
+                ui.set_clip_rect(clip);
+                ui.set_min_size(Vec2::new(rect.width(), (clip.bottom() - rect.top()).max(0.0)));
                 ui.set_max_size(rect.size());
+                // Under what `draw` puts there, so a widget's own drag comes first.
+                let swipe = ui.interact(clip, column_swipe_id(name), Sense::drag());
+                if swipe.dragged_by(egui::PointerButton::Primary) {
+                    let dt = ui.input(|i| i.stable_dt).clamp(0.001, 0.1);
+                    let moved = swipe.drag_delta().y;
+                    let mut scroll = ColumnScroll::load(ui.ctx());
+                    scroll.offset -= moved;
+                    scroll.velocity = -moved / dt;
+                    scroll.store(ui.ctx());
+                }
                 draw(ui)
             })
             .inner;
@@ -778,6 +895,58 @@ impl Zoomed {
         }
         inner
     }
+}
+
+/// How tall the tablet column's content may grow: more than any clip's properties and tools.
+const COLUMN_ROOM: f32 = 100_000.0;
+
+/// One frame of the tablet column's scroll, before it is drawn: the keyboard's focus newly on
+/// a widget in it brought into view, the wheel over it, a swipe's glide, all kept within what
+/// it holds. `base` is the layer the column's ground is painted on, `column` the column on the
+/// screen and `logical` in its own points.
+fn scroll_column(ctx: &egui::Context, base: egui::LayerId, column: Rect, logical: Rect, zoom: f32) -> ColumnScroll {
+    use crate::session::session_view::{glide, reveal_span};
+    let mut scroll = ColumnScroll::load(ctx);
+    let view = logical.height();
+    let layers = [column_layer("clip"), column_layer("follow")];
+    // The keyboard's focus moved to a widget in the column: just far enough to show it whole.
+    let focused = ctx.memory(|m| m.focused());
+    if focused != scroll.focused {
+        scroll.focused = focused;
+        if let Some(response) = focused.and_then(|id| ctx.read_response(id)).filter(|r| layers.contains(&r.layer_id)) {
+            let rect = response.rect;
+            scroll.offset = reveal_span(rect.top() - logical.top(), rect.height(), scroll.offset, view);
+            scroll.velocity = 0.0;
+        }
+    }
+    // The wheel over the column (not over a menu it opened).
+    let over = ctx.pointer_hover_pos().filter(|pos| column.contains(*pos));
+    let wheel = ctx.input(|i| i.smooth_scroll_delta.y);
+    if let Some(pos) = over
+        && wheel != 0.0
+        && ctx.layer_id_at(pos).is_none_or(|layer| layer == base || layers.contains(&layer))
+    {
+        scroll.offset -= wheel / zoom;
+        scroll.velocity = 0.0;
+    }
+    // A swipe let go of glides to a stop.
+    let swiping = ctx.dragged_id().is_some_and(|id| id == column_swipe_id("clip") || id == column_swipe_id("follow"));
+    if !swiping {
+        let dt = ctx.input(|i| i.stable_dt).clamp(0.001, 0.1);
+        let (step, velocity) = glide(Vec2::new(0.0, scroll.velocity), dt);
+        scroll.offset += step.y;
+        scroll.velocity = velocity.y;
+        if velocity.y != 0.0 {
+            ctx.request_repaint();
+        }
+    }
+    let most = (scroll.content - view).max(0.0);
+    if scroll.offset <= 0.0 || scroll.offset >= most {
+        scroll.velocity = 0.0;
+    }
+    scroll.offset = scroll.offset.clamp(0.0, most);
+    scroll.store(ctx);
+    scroll
 }
 
 /// Whether the folded tablet column's strip was tapped this frame (it asks to unfold), cleared
@@ -1063,22 +1232,42 @@ pub fn show_clip_column(
         let zoom = TABLET_COLUMN_ZOOM;
         let width = (tablet_column_width() * zoom).min(area.width() * TABLET_COLUMN_SHARE);
         let column = Rect::from_min_max(area.min, Pos2::new(area.left() + width, area.bottom()));
-        let zoomed = Zoomed { origin: column.min, zoom };
         let logical = Rect::from_min_size(column.min, column.size() / zoom);
+        // The column scrolls when what it holds is taller than the page: a swipe (with a
+        // glide), the wheel, its scroll bar, and the keyboard's focus brought into view.
+        let scroll = scroll_column(ui.ctx(), ui.layer_id(), column, logical, zoom);
+        let overflow = scroll.content > logical.height() + 0.5;
+        let bar_width = if overflow { crate::session::session_view::SCROLLBAR } else { 0.0 };
+        let visible = Rect::from_min_size(
+            logical.min + Vec2::new(0.0, scroll.offset),
+            Vec2::new(logical.width() - bar_width / zoom, logical.height()),
+        );
+        let zoomed = Zoomed { origin: column.min, zoom, offset: scroll.offset, visible };
         if reserve > 0.0 {
             let follow = Rect::from_min_size(logical.min, Vec2::new(logical.width(), reserve));
-            ui.data_mut(|d| d.insert_temp(column_follow_rect_id(), (follow, logical, zoomed)));
+            ui.data_mut(|d| {
+                d.insert_temp(column_follow_rect_id(), (follow, logical.with_max_y(f32::INFINITY), zoomed))
+            });
         }
-        let below =
-            Rect::from_min_max(Pos2::new(logical.left(), (logical.top() + reserve).min(logical.bottom())), logical.max);
-        let (used, picked) = zoomed.show(ui.ctx(), "clip", logical, |ui| {
-            let painter = ui.painter_at(logical);
+        // As tall as what it holds: the part out of view is scrolled to.
+        let below = Rect::from_min_max(
+            Pos2::new(logical.left(), logical.top() + reserve),
+            Pos2::new(logical.right(), logical.top() + reserve + COLUMN_ROOM),
+        );
+        let (used, picked) = zoomed.show(ui.ctx(), "clip", below, below, |ui| {
+            let painter = ui.painter().clone();
             let (used, picked) = clip_properties(ui, &painter, below, info, true, midi, actions);
             clip_for_readers(ui, used, info);
             (used, picked)
         });
+        let mut scroll = ColumnScroll::load(ui.ctx());
+        scroll.content = used.bottom() - logical.top();
+        scroll.store(ui.ctx());
+        let bar = overflow.then(|| Rect::from_min_max(Pos2::new(column.right() - bar_width, column.top()), column.max));
+        ui.data_mut(|d| d.insert_temp(column_bar_id(), ColumnBar { bar, view: logical.height(), zoom }));
         // The column's ground under what it does not fill.
-        let foot = Rect::from_min_max(Pos2::new(column.left(), zoomed.screen_y(used.bottom())), column.max);
+        let foot =
+            Rect::from_min_max(Pos2::new(column.left(), zoomed.screen_y(used.bottom()).max(column.top())), column.max);
         if foot.height() > 0.0 {
             crate::kit::element::CLIP_INFO.enter().paint_with(
                 &painter,
