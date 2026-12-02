@@ -302,6 +302,24 @@
           ],
           "pass": "All 6 steps behave as described.",
           "report": "Here: pass or fail per step number, with what you saw on a fail."
+        },
+        {
+          "id": "S18",
+          "item": "B3 (tablet: plug-in manager, D-pad in Settings, square dots, project display, project buttons, clip page folds)",
+          "title": "B3 retest",
+          "where": "eitr-x, Suhina in tablet mode, EITR Dotted theme. Use a copy of a project for steps 6 and 7 (File > Save as… a test name first).",
+          "steps": [
+            "MENU > PLUG-INS > Manage plug-ins: the plug-in manager opens on the same sheet, readable; BACK (or X) goes back to the Plug-ins page.",
+            "On any Settings page press the D-pad: the first control gets a white outline; Down / Up move row by row, Left / Right along a row; A (Enter) switches a switch or opens a drop-down; X (Escape) backs out.",
+            "Look at buttons, pads, knobs and meters: every dotted line is made of small sharp square dots with square corners, no round dots.",
+            "Press play and watch the project name in the top bar while the position counts past bar 9 and 99: the name does not move.",
+            "Tap the project name: the sheet has OPEN, NEW, SAVE, SAVE AS, RENAME and DELETE along the bottom, big enough to tap.",
+            "With the test copy open: RENAME, type a new name, Rename: the top bar shows the new name; the file in Projects has it too.",
+            "With the test copy open: DELETE, then Cancel: nothing happens. DELETE again, Delete: the copy closes and its file is gone (its backups stay in Projects/.backup).",
+            "Open a clip on the CLIP page: FOLD at the top left folds the clip's column (UNFOLD brings it back); FOLD at the bottom right folds the deck and the piano roll takes the room (OPEN brings it back)."
+          ],
+          "pass": "All 8 steps behave as described.",
+          "report": "Here: pass or fail per step number, with what you saw on a fail."
         }
       ]
     }
