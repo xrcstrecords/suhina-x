@@ -110,8 +110,17 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
       <div id="miles"></div>
     </div>
   </div>
-  <nav class="toc"><a href="#roadmap">Roadmap</a><a href="#specs">Specs</a><a href="#fork">Fork</a><a href="#overlaps">Overlaps</a><a href="#issues">Open issues and PRs</a></nav>
+  <nav class="toc"><a href="#fork">Our fork</a><a href="#roadmap">Roadmap</a><a href="#specs">Specs</a><a href="#overlaps">Overlaps</a><a href="#issues">Open issues and PRs</a></nav>
 </div></div>
+
+<section class="band" id="fork"><div class="wrap">
+  <h2>Our fork</h2>
+  <p class="meta">Internal work of suhina-x (fork-items.json), each with its upstream issue or pull request where one exists, then the fork's branches against upstream next.</p>
+  <div class="two" id="forkitems"></div>
+  <div id="ourextra"></div>
+  <h3>Branches</h3>
+  <div class="scroll"><table><thead><tr><th>Branch</th><th>Tip</th><th>Ahead</th><th>Behind</th><th>Files</th><th>State</th><th>Last commit</th></tr></thead><tbody id="brtab"></tbody></table></div>
+</div></section>
 
 <section class="band" id="roadmap"><div class="wrap">
   <h2>Upstream roadmap</h2>
@@ -125,14 +134,6 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
   <h2>Specs</h2>
   <p class="meta" id="specmeta"></p>
   <details><summary>All specs with their status line</summary><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Status</th><th>Verified</th><th>Status line</th><th>Open</th></tr></thead><tbody id="spectab"></tbody></table></div></details>
-</div></section>
-
-<section class="band" id="fork"><div class="wrap">
-  <h2>Our fork</h2>
-  <p class="meta">Branches of suhina-x against upstream next, and the work that lives only in the fork (from fork-items.json).</p>
-  <div class="scroll"><table><thead><tr><th>Branch</th><th>Tip</th><th>Ahead</th><th>Behind</th><th>Files</th><th>State</th><th>Last commit</th></tr></thead><tbody id="brtab"></tbody></table></div>
-  <h3>Fork items</h3>
-  <div class="two" id="forkitems"></div>
 </div></section>
 
 <section class="band" id="overlaps"><div class="wrap">
@@ -212,7 +213,12 @@ $("spectab").innerHTML=D.specs.map(s=>`<tr><td data-l="Spec"><a href="${GH}/blob
 
 // fork
 $("brtab").innerHTML=D.branches.map(b=>`<tr><td><b>${esc(b.name)}</b></td><td class="num"><code>${esc(b.sha)}</code></td><td class="num">${b.ahead}</td><td class="num">${b.behind}</td><td class="num">${b.nfiles}</td><td>${b.local_only?'<span class="tag fork">not pushed</span>':b.pushed?'<span class="tag">pushed</span>':'<span class="tag fork">local ahead</span>'}${b.merged_into?`<span class="tag">in ${esc(b.merged_into)}</span>`:""}${b.on_top_of?`<span class="tag">on ${esc(b.on_top_of)}</span>`:""}</td><td><span class="meta">${esc(b.date)}</span> ${esc(b.last)}</td></tr>`).join("");
-$("forkitems").innerHTML=D.fork.items.map(i=>`<div class="fi"><span class="tag fork">fork</span><span class="tag ${i.status.startsWith("upstream")?"ok":""}">${esc(i.status)}</span>${i.where==="eitr"?'<span class="tag">EITR.main</span>':""}<div class="t">${esc(i.title)}</div><p>${esc(i.note)}</p><div>${i.branches.map(b=>`<span class="tag">${esc(b)}</span>`).join("")}${i.areas.map(a=>`<span class="tag">${esc(a)}</span>`).join("")}</div>${i.upstream.length?`<div>${i.upstream.map(chip).join("")}</div>`:""}</div>`).join("")+`<p class="meta">Fork items kept by hand, updated ${esc(D.fork.updated)}.</p>`;
+const upOf=i=>{const s=new Set(i.upstream);D.prs.forEach(p=>{if(p.closes.some(n=>s.has(n)))s.add(p.number)});return [...s].sort((a,b)=>a-b)};
+const tied=new Set();
+$("forkitems").innerHTML=D.fork.items.map(i=>{const up=upOf(i);up.forEach(n=>tied.add(n));
+  return `<div class="fi"><span class="tag fork">fork</span><span class="tag ${i.status.startsWith("upstream")?"ok":""}">${esc(i.status)}</span>${i.where==="eitr"?'<span class="tag">EITR.main</span>':""}<div class="t">${esc(i.title)}</div><div>${up.length?up.map(chip).join(""):'<span class="tag">fork only</span>'}</div><p>${esc(i.note)}</p><div>${i.branches.map(b=>`<span class="tag">${esc(b)}</span>`).join("")}${i.areas.map(a=>`<span class="tag">${esc(a)}</span>`).join("")}</div></div>`}).join("");
+const extra=D.ours.filter(n=>!tied.has(n));
+$("ourextra").innerHTML=(extra.length?`<h3>Our upstream issues and PRs without a fork item</h3><div>${extra.map(chip).join("")}</div>`:"")+`<p class="meta">Fork items kept by hand, updated ${esc(D.fork.updated)}; links to closed or merged upstream items show as such.</p>`;
 
 // overlaps
 $("ovl").innerHTML=D.overlaps.map(o=>{const pr=o.prs.map(p=>`${chip(p.number)}<span class="meta">${p.n} files${ours.has(p.number)?", ours":""}</span><details><summary>files</summary><code style="font-size:12px;overflow-wrap:anywhere">${p.files.map(esc).join("<br>")}${p.n>p.files.length?"<br>…":""}</code></details>`).join("");
