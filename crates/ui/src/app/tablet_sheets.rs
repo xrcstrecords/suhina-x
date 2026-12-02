@@ -204,7 +204,7 @@ impl App {
         let width = (list.width() - 12.0 * (columns as f32 - 1.0)) / columns as f32;
         // Settings' own words zoomed as its pages are (the theme's size where it sets one).
         let mut words_font = theme::ui_font(theme::TEXT);
-        words_font.size *= SETTINGS_ZOOM;
+        words_font.size *= SETTINGS_ZOOM.min(inner.width() / SETTINGS_ROOM).max(1.0);
         let mut scrolled = ui.new_child(egui::UiBuilder::new().max_rect(list));
         egui::ScrollArea::vertical().id_salt("tablet-menu-items").auto_shrink([false, false]).show(
             &mut scrolled,
@@ -303,7 +303,7 @@ impl App {
     }
 
     /// The settings of the page the settings sheet shows, on a layer of their own over the sheet,
-    /// [`SETTINGS_ZOOM`] times their size: every row, switch and field of Settings, at a size
+    /// up to [`SETTINGS_ZOOM`] times their size: every row, switch and field of Settings, at a size
     /// for fingers.
     fn settings_body(&mut self, ctx: &egui::Context) {
         let Sheet::Settings(page) = self.tablet.sheet else { return };
@@ -311,7 +311,10 @@ impl App {
         self.page.page = page;
         self.page.window = false;
         self.page.tablet = true;
-        let layer = self.tablet_zoomed(ctx, "tablet-settings", body, SETTINGS_ZOOM, |app, ui, _| {
+        // As big as asked, but never so big that the page is narrower than SETTINGS_ROOM points:
+        // the names' column and the controls' (a drop-down's least width) side by side.
+        let zoom = SETTINGS_ZOOM.min(body.width() / SETTINGS_ROOM).max(1.0);
+        let layer = self.tablet_zoomed(ctx, "tablet-settings", body, zoom, |app, ui, _| {
             app.settings_page(ui);
         });
         // Always right over the sheet: both ask to be on top each frame, which keeps the order
@@ -525,6 +528,8 @@ mod tests;
 
 /// How much bigger tablet mode's settings sheet draws the settings than Settings does.
 const SETTINGS_ZOOM: f32 = 2.2;
+/// The least width of a page of Settings on the settings sheet, in its own points.
+const SETTINGS_ROOM: f32 = 600.0;
 
 /// A caption over a group of tiles: `label[kind="caption"]`.
 fn caption(ui: &Ui, rect: Rect, words: &str) {

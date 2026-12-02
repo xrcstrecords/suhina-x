@@ -286,3 +286,15 @@ fn option_buttons_that_run_past_the_row_become_a_drop_down() {
     assert!(!buttons_fit(5, past, row), "five long names past the edge");
     assert!(!buttons_fit(6, inside, row), "more than five choices");
 }
+
+/// B1: a long name (a MIDI input's, say) is cut before its row's control, on a wide row and on a
+/// narrow one (tablet mode on a small screen), so a drop-down's value never lies over the name.
+#[test]
+fn a_setting_s_name_never_reaches_its_control() {
+    for width in [PAGE_WIDTH, 420.0, 300.0] {
+        let row = Rect::from_min_size(Pos2::new(10.0, 20.0), Vec2::new(width, SETTING_ROW));
+        let name = name_rect(row);
+        assert!(!name.intersects(dropdown_field(row)), "{width}: {name:?} under the drop-down");
+        assert!(name.right() < control_x(row), "{width}: {name:?} under the switch or buttons");
+    }
+}

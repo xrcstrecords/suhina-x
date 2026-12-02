@@ -335,7 +335,7 @@ fn render_the_menu_page_a_settings_page_and_the_start_screen() {
         image.save(out.join(format!("tablet-{name}.png"))).unwrap();
     };
     let mut renderer = engine();
-    let mut h = rendered(&mut renderer, true);
+    let mut h = rendered(&mut renderer, true, false);
     h.get_by_label("MENU").click();
     h.run_steps(2);
     shot(&mut h, "menu");
@@ -349,13 +349,24 @@ fn render_the_menu_page_a_settings_page_and_the_start_screen() {
     h.get_by_label("Menu Edit").click();
     h.run_steps(2);
     shot(&mut h, "menu-edit");
-    let mut h = rendered(&mut renderer, false);
+    // A small screen (half the points, twice the pixels): the pages zoom less, names never under
+    // their controls.
+    let mut h = rendered(&mut renderer, true, true);
+    h.get_by_label("MENU").click();
+    h.run_steps(2);
+    for word in ["MIDI", "AUDIO", "APPEARANCE"] {
+        h.get_by_label(&format!("Settings {word}")).click();
+        h.run_steps(2);
+        shot(&mut h, &format!("settings-{}-small", word.to_lowercase()));
+        key(&mut h, egui::Key::Escape);
+    }
+    let mut h = rendered(&mut renderer, false, false);
     shot(&mut h, "start");
 }
 
 /// The window at the tablet's size drawn by the GPU, tablet mode on; with a project open or at
-/// the start, with none.
-fn rendered(renderer: &mut Renderer, project: bool) -> Harness<'static, App> {
+/// the start, with none; `small`, 960 by 540 points at twice the pixels.
+fn rendered(renderer: &mut Renderer, project: bool, small: bool) -> Harness<'static, App> {
     let mut app = App::new();
     app.set_browser_open(false);
     if project {
@@ -365,7 +376,8 @@ fn rendered(renderer: &mut Renderer, project: bool) -> Harness<'static, App> {
     }
     let mut harness = Harness::builder()
         .allow_missing_glyphs()
-        .with_size((1920.0, 1080.0))
+        .with_size(if small { (960.0, 540.0) } else { (1920.0, 1080.0) })
+        .with_pixels_per_point(if small { 2.0 } else { 1.0 })
         .with_step_dt(0.25)
         .with_max_steps(4)
         .wgpu()

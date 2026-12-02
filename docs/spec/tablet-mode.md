@@ -190,7 +190,8 @@ do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
   left. A page's tile opens
   that page of Settings on the same sheet (`menu-grid[kind="settings"]`): `< BACK` to the icons,
   its icon and name, CLOSE, and its settings under them as Settings draws them, 2.2 times their
-  size, over the whole sheet, one setting to a row as wide as the sheet; the page scrolls. TABLET
+  size (less on a small screen, so the page keeps 600 points: names and controls side by side; a
+  long name is cut before its control), over the whole sheet, one setting to a row as wide as the sheet; the page scrolls. TABLET
   MODE OFF and CLOSE sit at the top of the icons; Escape goes back from a page, or from a menu's
   items, to the icons, and from the icons closes the sheet.
 - **Project sheet** (`project-sheet`): the open projects (a tap switches with `project.switch`),

@@ -3483,9 +3483,14 @@ fn choice_dropdown<T: Clone + PartialEq>(
     options: &[(String, T)],
     current: &T,
 ) -> Option<T> {
+    choice_field(ui, painter, dropdown_field(row), name, options, current)
+}
+
+/// Where a drop-down sits in `row`: from the second column to the row's end, moved left on a
+/// narrow row so it keeps its least width.
+pub(crate) fn dropdown_field(row: Rect) -> Rect {
     let left = control_x(row).min(row.right() - DROPDOWN_FIELD);
-    let field = Rect::from_min_size(Pos2::new(left, row.top() + 1.0), Vec2::new(row.right() - left, SEGMENT + 2.0));
-    choice_field(ui, painter, field, name, options, current)
+    Rect::from_min_size(Pos2::new(left, row.top() + 1.0), Vec2::new(row.right() - left, SEGMENT + 2.0))
 }
 
 /// A drop-down in `field`, named `name`: the value of `options` that is `current`, the list under
@@ -3573,9 +3578,17 @@ fn describe(ui: &Ui, painter: &egui::Painter, row: Rect, name: &str, description
     response.on_hover_text(description);
 }
 
+/// Where a setting's name goes in `row`: the first column, ending before the control in the
+/// second (a drop-down moved left on a narrow row too), so a long name is cut, never drawn under
+/// its control.
+pub(crate) fn name_rect(row: Rect) -> Rect {
+    let end = control_x(row).min(dropdown_field(row).left()) - 8.0;
+    Rect::from_min_max(row.min, Pos2::new(end.max(row.left()), row.top() + 16.0))
+}
+
 /// A setting's name and a note under it, on the left of its row.
 fn label(painter: &egui::Painter, row: Rect, name: &str, note: &str) {
-    let top = Rect::from_min_size(row.min, Vec2::new(row.width(), 16.0));
+    let top = name_rect(row);
     let bottom = Rect::from_min_size(Pos2::new(row.left(), top.bottom()), Vec2::new(row.width() - LABEL_WIDTH, 14.0));
     widgets::text_in(painter, top, Align2::LEFT_CENTER, name, theme::ui_font(theme::TEXT), ink().name);
     widgets::text_in(painter, bottom, Align2::LEFT_CENTER, note, theme::ui_font(theme::TEXT_SMALL), ink().caption);
