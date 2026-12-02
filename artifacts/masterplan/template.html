@@ -1,0 +1,242 @@
+<title>Suhina masterplan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a planning bulletin for the fork's owner and agents
+   IDEA a central bank bulletin: the upstream plan stated plainly, our position marked against it
+   PICTURE open upstream work per area as ruled bars, the areas our fork touches marked in red
+   COLOUR white ground, near-black ink, deep teal for upstream, carmine for fork and overlap
+   TYPE Libre Caslon Text for titles and figures, Inter for text and tables
+   LAYOUT laptop: title and figures across, chart two thirds + our items one third; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ecec);--mute:light-dark(#5b636b,#93a1a3);--rule:light-dark(#dfe3e6,#24323a);--soft:light-dark(#f3f6f6,#132126);--up:light-dark(#0b5d63,#4fb3b9);--up2:light-dark(#9cc5c8,#2b6064);--fork:light-dark(#b3261e,#ff7a6e);--forksoft:light-dark(#fbe9e7,#3a1c1a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+a{color:var(--up)}
+.band{padding-block:clamp(22px,3vw,44px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Libre Caslon Text",Georgia,serif;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:28px;margin-bottom:6px}
+h3{font-size:19px;margin:18px 0 8px}
+.lede{font-size:17px;max-width:70ch;margin:10px 0 0}
+.meta{color:var(--mute);font-size:13px;margin-top:8px}
+.head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:end;border-bottom:2px solid var(--ink);padding-bottom:18px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:0}
+.fig1{border-left:1px solid var(--rule);padding:4px 12px}
+.fig1 b{display:block;font:700 34px/1.1 "Libre Caslon Text",Georgia,serif;font-variant-numeric:tabular-nums}
+.fig1 span{font-size:13px;color:var(--mute)}
+.fig1.f b{color:var(--fork)}
+.top{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:32px;margin-top:22px}
+.bars{display:grid;grid-template-columns:max-content minmax(0,1fr) 5.5em;gap:3px 12px;align-items:center;font-size:13px}
+.bars .lab{white-space:nowrap;cursor:pointer}
+.bars .lab:hover{text-decoration:underline}
+.track{height:16px;display:flex;background:var(--soft)}
+.track i{display:block;height:100%}
+.track .iss{background:var(--up)}
+.track .pr{background:var(--up2)}
+.bars .n{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.forkmark{color:var(--fork);font-weight:600}
+.key{font-size:13px;color:var(--mute);margin-top:10px;display:flex;flex-wrap:wrap;gap:14px}
+.sw{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+.side{border-left:1px solid var(--rule);padding-left:20px}
+.side h3{margin-top:0}
+.ours{list-style:none;margin:0;padding:0}
+.ours li{border-top:1px solid var(--rule);padding:8px 0}
+.ours li:first-child{border-top:0}
+.tag{display:inline-block;font-size:12px;line-height:1.5;padding:0 6px;border:1px solid var(--rule);border-radius:3px;margin:1px 3px 1px 0;white-space:nowrap;color:var(--mute)}
+.tag.fork{border-color:var(--fork);color:var(--fork)}
+.tag.ok{border-color:var(--up);color:var(--up)}
+.tag.draft{border-style:dashed}
+.chip{display:inline-block;font-size:12.5px;margin:2px 4px 2px 0;padding:1px 7px;background:var(--soft);border-radius:3px;text-decoration:none;color:var(--ink);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
+.chip b{color:var(--up);font-weight:600}
+.chip.pr b::before{content:"PR "}
+.chip.ov{background:var(--forksoft)}
+.chip.ov b{color:var(--fork)}
+nav.toc{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin-top:16px}
+section{border-top:1px solid var(--rule)}
+.tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.item{border-top:1px solid var(--rule);padding:10px 0}
+.item .t{font-weight:600}
+.item .sz{float:right;font-size:12px;color:var(--mute)}
+.item p{margin:4px 0;color:var(--mute);font-size:13.5px}
+details summary{cursor:pointer;color:var(--up);font-size:13px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{text-align:left;font-weight:600;border-bottom:1.5px solid var(--ink);padding:6px 8px;white-space:nowrap}
+td{border-bottom:1px solid var(--rule);padding:6px 8px;vertical-align:top}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.fi{border-top:1px solid var(--rule);padding:10px 0}
+.fi .t{font-weight:600}
+.fi p{margin:3px 0;font-size:13.5px;color:var(--mute)}
+.filters{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:12px 0 4px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:10px 0;border-bottom:1px solid var(--rule);z-index:2}
+.filters input[type=search],.filters select{font:16px Inter,system-ui,sans-serif;padding:7px 10px;border:1px solid var(--mute);border-radius:4px;background:var(--bg);color:var(--ink)}
+.filters input[type=search]{flex:1 1 16em}
+.filters label{font-size:14px;white-space:nowrap}
+.count{font-size:13px;color:var(--mute)}
+.grp h3{display:flex;gap:10px;align-items:baseline}
+.grp h3 small{font:13px Inter,sans-serif;color:var(--mute)}
+.row{display:grid;grid-template-columns:4.2em minmax(0,1fr) 9em 6em 6.5em;gap:10px;border-top:1px solid var(--rule);padding:7px 0;font-size:13.5px;align-items:baseline}
+.row .no{font-variant-numeric:tabular-nums;white-space:nowrap}
+.row .who,.row .rd,.row .up{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.ov{background:linear-gradient(90deg,var(--forksoft),transparent 60%)}
+.empty{color:var(--mute);padding:16px 0}
+@media(max-width:900px){.tiers{grid-template-columns:minmax(0,1fr)}.top,.head{grid-template-columns:minmax(0,1fr)}.side{border-left:0;padding-left:0;border-top:1px solid var(--rule);padding-top:12px}}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:4em minmax(0,1fr)}.row .who,.row .rd,.row .up{grid-column:2;font-size:12.5px}table{font-size:13px}th,td{padding:6px 4px}.bars{grid-template-columns:max-content minmax(0,1fr) 4.5em}}
+</style>
+
+<div class="band"><div class="wrap">
+  <div class="head">
+    <div>
+      <h1>Suhina masterplan</h1>
+      <p class="lede" id="lede"></p>
+      <p class="meta" id="meta"></p>
+    </div>
+    <div class="figs" id="figs"></div>
+  </div>
+  <div class="top">
+    <div>
+      <h3>Open upstream work by area</h3>
+      <div class="bars" id="bars"></div>
+      <div class="key"><span><i class="sw" style="background:var(--up)"></i>issues</span><span><i class="sw" style="background:var(--up2)"></i>pull requests</span><span class="forkmark">fork</span><span>= our fork works in this area. Click an area to filter the list.</span></div>
+    </div>
+    <div class="side">
+      <h3>Ours upstream</h3>
+      <ul class="ours" id="ours"></ul>
+      <h3>Milestones</h3>
+      <div id="miles"></div>
+    </div>
+  </div>
+  <nav class="toc"><a href="#roadmap">Roadmap</a><a href="#specs">Specs</a><a href="#fork">Fork</a><a href="#overlaps">Overlaps</a><a href="#issues">Open issues and PRs</a></nav>
+</div></div>
+
+<section class="band" id="roadmap"><div class="wrap">
+  <h2>Upstream roadmap</h2>
+  <p class="meta" id="adrmeta"></p>
+  <div class="tiers" id="tiers"></div>
+  <h3>ROADMAP.md: next, in the order ADR 0016 proposes</h3>
+  <div id="next"></div>
+</div></section>
+
+<section class="band" id="specs"><div class="wrap">
+  <h2>Specs</h2>
+  <p class="meta" id="specmeta"></p>
+  <details><summary>All specs with their status line</summary><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Status</th><th>Verified</th><th>Status line</th><th>Open</th></tr></thead><tbody id="spectab"></tbody></table></div></details>
+</div></section>
+
+<section class="band" id="fork"><div class="wrap">
+  <h2>Our fork</h2>
+  <p class="meta">Branches of suhina-x against upstream next, and the work that lives only in the fork (from fork-items.json).</p>
+  <div class="scroll"><table><thead><tr><th>Branch</th><th>Tip</th><th>Ahead</th><th>Behind</th><th>Files</th><th>State</th><th>Last commit</th></tr></thead><tbody id="brtab"></tbody></table></div>
+  <h3>Fork items</h3>
+  <div class="two" id="forkitems"></div>
+</div></section>
+
+<section class="band" id="overlaps"><div class="wrap">
+  <h2>Overlaps</h2>
+  <p class="meta">Open upstream pull requests that change files our branches change, and open issues that name those files. Branches already inside suhina/tablet are counted there; branches built on top of it count only their own files.</p>
+  <div id="ovl"></div>
+</div></section>
+
+<section class="band" id="issues"><div class="wrap">
+  <h2>Open issues and pull requests</h2>
+  <div class="filters">
+    <input type="search" id="q" placeholder="Search title, number, label, person">
+    <select id="area"></select>
+    <select id="kind"><option value="all">Issues and PRs</option><option value="i">Issues</option><option value="p">Pull requests</option></select>
+    <label><input type="checkbox" id="fov"> touches fork</label>
+    <label><input type="checkbox" id="fours"> ours</label>
+    <label><input type="checkbox" id="fcl"> claimed</label>
+    <label><input type="checkbox" id="frd"> Ready</label>
+    <span class="count" id="cnt"></span>
+  </div>
+  <div id="list"></div>
+</div></section>
+
+<script>
+{
+const D=/*DATA*/null;
+const GH="https://github.com/"+D.repo;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const $=id=>document.getElementById(id);
+const day=s=>s?String(s).slice(0,10):"";
+const all=[...D.issues.map(i=>({...i,k:"i"})),...D.prs.map(p=>({...p,k:"p"}))];
+const byNo=new Map(all.map(x=>[x.number,x]));
+const ours=new Set(D.ours);
+const ovMap=new Map();
+D.overlaps.forEach(o=>[...o.prs,...o.issues].forEach(x=>{if(!ovMap.has(x.number))ovMap.set(x.number,new Set());ovMap.get(x.number).add(o.branch)}));
+const forkAreas=new Set(D.fork.items.flatMap(i=>i.areas));
+const areaOf=x=>x.labels.filter(l=>l.startsWith("area:")).map(l=>l.slice(5).trim());
+const claimed=x=>x.k==="p"?[x.user]:x.assignees;
+const chip=n=>{const x=byNo.get(n);const cls=(x&&x.k==="p"?" pr":"")+(ovMap.has(n)?" ov":"");
+  return `<a class="chip${cls}" href="${GH}/${x&&x.k==="p"?"pull":"issues"}/${n}" title="${esc(x?x.title:"closed or merged")}"><b>#${n}</b> ${esc(x?x.title:"closed or merged")}</a>`};
+const chips=(ns,max=6)=>{if(!ns.length)return '<span class="meta">no open issues linked</span>';
+  const a=ns.slice(0,max).map(chip).join(""),b=ns.slice(max);
+  return a+(b.length?`<details><summary>${b.length} more</summary>${b.map(chip).join("")}</details>`:"")};
+
+// header
+const tier1=D.adr.tiers[0]?D.adr.tiers[0].items.reduce((s,i)=>s+i.linked.length,0):0;
+const live=D.overlaps.filter(o=>o.prs.length);
+const ovPrs=new Set(D.overlaps.flatMap(o=>o.prs.map(p=>p.number)).filter(n=>!ours.has(n)));
+$("lede").textContent=`${D.issues.length} open issues and ${D.prs.length} open pull requests upstream. The first tier of ADR 0016 (note editing, automation, recording) has ${tier1} of them linked. ${ovPrs.size} open pull requests by others change files that our fork branches change.`;
+$("meta").innerHTML=`Generated ${esc(D.generated.replace("T"," ").replace("+00:00"," UTC"))} · upstream next <a href="${GH}/commit/${esc(D.next.sha)}">${esc(D.next.sha.slice(0,8))}</a> ${esc(day(D.next.date))}: ${esc(D.next.subject)}`+(D.ready_known?"":" · board Ready state not read (gh token lacks read:project)");
+const figs=[[D.issues.length,"open issues"],[D.prs.length,"open PRs"],[D.branches.length,"fork branches","f"],[ovPrs.size,"PRs overlapping","f"]];
+$("figs").innerHTML=figs.map(f=>`<div class="fig1 ${f[2]||""}"><b>${f[0]}</b><span>${f[1]}</span></div>`).join("");
+
+// area bars
+const areas=new Map();
+all.forEach(x=>{const a=areaOf(x);(a.length?a:["no area"]).forEach(n=>{const e=areas.get(n)||{i:0,p:0};e[x.k]++;areas.set(n,e)})});
+const rows=[...areas.entries()].sort((a,b)=>(b[1].i+b[1].p)-(a[1].i+a[1].p));
+const mx=Math.max(...rows.map(r=>r[1].i+r[1].p),1);
+$("bars").innerHTML=rows.map(([n,e])=>{const f=forkAreas.has("area: "+n);
+  return `<span class="lab" data-a="${esc(n)}">${esc(n)}${f?' <span class="forkmark">fork</span>':""}</span><span class="track"><i class="iss" style="width:${e.i/mx*100}%"></i><i class="pr" style="width:${e.p/mx*100}%"></i></span><span class="n">${e.i}${e.p?` + ${e.p}`:""}</span>`}).join("");
+$("bars").addEventListener("click",ev=>{const l=ev.target.closest(".lab");if(!l)return;$("area").value=l.dataset.a;draw();$("issues").scrollIntoView({behavior:"smooth"})});
+
+// ours upstream
+$("ours").innerHTML=D.ours.map(n=>{const x=byNo.get(n);
+  return `<li>${chip(n)}<br><span class="tag fork">fork</span><span class="tag ${x.draft?"draft":""}">${x.k==="p"?(x.draft?"draft PR":"PR"):"issue"}</span>${x.labels.length?x.labels.map(l=>`<span class="tag">${esc(l)}</span>`).join(""):'<span class="tag">no labels</span>'}${x.k==="i"&&x.ready?`<span class="tag ok">${esc(x.ready)}</span>`:""}<span class="meta"> updated ${day(x.updated_at)}</span></li>`}).join("")||'<li class="meta">none open</li>';
+$("miles").innerHTML=D.roadmap.milestones.map(m=>`<div class="item"><span class="t">${esc(m.id)} ${esc(m.name)}</span><p>${esc(m.status.length>140?m.status.slice(0,140)+"…":m.status)}</p></div>`).join("");
+
+// ADR tiers
+$("adrmeta").innerHTML=`ADR 0016 scope and build order (status ${esc(D.adr.status)}, built ${esc(D.adr.built)}, verified ${esc(D.adr.last_verified)}). Open issues and PRs join an item when the ADR names them, or by title and area label (scope-map.json).`;
+$("tiers").innerHTML=D.adr.tiers.map(t=>`<div><h3>${esc(t.name)}</h3><p class="meta">${esc(t.why)}</p>${t.items.map(it=>`<div class="item"><span class="sz">${esc(it.size)}</span><span class="t">${it.n}. ${esc(it.name)}</span><p>${esc(it.why.length>180?it.why.slice(0,180)+"…":it.why)}</p><div>${it.spec_state.map(s=>`<span class="tag ${s.status==="current"?"ok":""}">${esc(s.name)}: ${esc(s.status)}</span>`).join("")}${it.areas.some(a=>forkAreas.has(a))?'<span class="tag fork">fork area</span>':""}</div>${chips(it.linked)}</div>`).join("")}</div>`).join("");
+$("next").innerHTML=D.roadmap.next.map(n=>`<div class="item"><span class="t">${n.n}.</span> ${esc(n.text)}<div>${n.refs.map(chip).join("")}</div></div>`).join("");
+
+// specs
+const sc={};D.specs.forEach(s=>sc[s.status]=(sc[s.status]||0)+1);
+$("specmeta").textContent=`${D.specs.length} specs on upstream next: `+Object.entries(sc).map(([k,v])=>`${v} ${k}`).join(", ")+".";
+$("spectab").innerHTML=D.specs.map(s=>`<tr><td data-l="Spec"><a href="${GH}/blob/next/docs/spec/${esc(s.name)}.md">${esc(s.name)}</a></td><td data-l="Status">${esc(s.status)}${s.built?` / built ${esc(s.built)}`:""}</td><td class="num" data-l="Verified">${esc(s.verified)}</td><td data-l="Status line">${esc(s.line||s.about)}</td><td data-l="Open">${s.open.map(chip).join("")}</td></tr>`).join("");
+
+// fork
+$("brtab").innerHTML=D.branches.map(b=>`<tr><td><b>${esc(b.name)}</b></td><td class="num"><code>${esc(b.sha)}</code></td><td class="num">${b.ahead}</td><td class="num">${b.behind}</td><td class="num">${b.nfiles}</td><td>${b.local_only?'<span class="tag fork">not pushed</span>':b.pushed?'<span class="tag">pushed</span>':'<span class="tag fork">local ahead</span>'}${b.merged_into?`<span class="tag">in ${esc(b.merged_into)}</span>`:""}${b.on_top_of?`<span class="tag">on ${esc(b.on_top_of)}</span>`:""}</td><td><span class="meta">${esc(b.date)}</span> ${esc(b.last)}</td></tr>`).join("");
+$("forkitems").innerHTML=D.fork.items.map(i=>`<div class="fi"><span class="tag fork">fork</span><span class="tag ${i.status.startsWith("upstream")?"ok":""}">${esc(i.status)}</span>${i.where==="eitr"?'<span class="tag">EITR.main</span>':""}<div class="t">${esc(i.title)}</div><p>${esc(i.note)}</p><div>${i.branches.map(b=>`<span class="tag">${esc(b)}</span>`).join("")}${i.areas.map(a=>`<span class="tag">${esc(a)}</span>`).join("")}</div>${i.upstream.length?`<div>${i.upstream.map(chip).join("")}</div>`:""}</div>`).join("")+`<p class="meta">Fork items kept by hand, updated ${esc(D.fork.updated)}.</p>`;
+
+// overlaps
+$("ovl").innerHTML=D.overlaps.map(o=>{const pr=o.prs.map(p=>`${chip(p.number)}<span class="meta">${p.n} files${ours.has(p.number)?", ours":""}</span><details><summary>files</summary><code style="font-size:12px;overflow-wrap:anywhere">${p.files.map(esc).join("<br>")}${p.n>p.files.length?"<br>…":""}</code></details>`).join("");
+  return `<h3>${esc(o.branch)}</h3><div class="two"><div><b>Pull requests on the same files</b><div>${pr||'<span class="meta">none</span>'}</div></div><div><b>Issues that name these files</b> <span class="meta">(${o.issues.length})</span><div>${chips(o.issues.map(i=>i.number),10)}</div>${o.areas.length?`<p class="meta">Same area labels (${esc(o.areas.join(", "))}): ${o.area_issues.length} open issues.</p>`:""}</div></div>`}).join("")||'<p class="empty">No branch with commits of its own.</p>';
+
+// list
+const areaNames=["all",...rows.map(r=>r[0])];
+$("area").innerHTML=areaNames.map(a=>`<option value="${esc(a)}">${a==="all"?"All areas":esc(a)}</option>`).join("");
+if(!D.ready_known){$("frd").disabled=true;$("frd").parentElement.title="Board state needs gh auth refresh -s read:project"}
+function draw(){
+  const q=$("q").value.trim().toLowerCase(),a=$("area").value,k=$("kind").value;
+  const f=all.filter(x=>(k==="all"||x.k===k)&&(a==="all"||(areaOf(x).length?areaOf(x).includes(a):a==="no area"))
+    &&(!$("fov").checked||ovMap.has(x.number))&&(!$("fours").checked||ours.has(x.number))
+    &&(!$("fcl").checked||(x.k==="i"&&x.assignees.length))&&(!$("frd").checked||x.ready==="Ready")
+    &&(!q||(`#${x.number} ${x.title} ${x.labels.join(" ")} ${x.user} ${(x.assignees||[]).join(" ")} ${x.type||""}`).toLowerCase().includes(q)));
+  $("cnt").textContent=`${f.length} shown`;
+  const g=new Map();
+  f.forEach(x=>{const ar=areaOf(x);(ar.length?ar:["no area"]).forEach(n=>{if(a!=="all"&&n!==a)return;if(!g.has(n))g.set(n,[]);g.get(n).push(x)})});
+  const order=rows.map(r=>r[0]).filter(n=>g.has(n));
+  $("list").innerHTML=order.map(n=>`<div class="grp"><h3>${esc(n)} <small>${g.get(n).length}</small>${forkAreas.has("area: "+n)?'<span class="tag fork">fork area</span>':""}</h3>${g.get(n).sort((x,y)=>y.updated_at.localeCompare(x.updated_at)).map(x=>{
+    const other=x.labels.filter(l=>!l.startsWith("area:"));const cl=claimed(x);const ov=ovMap.get(x.number);
+    return `<div class="row${ov?" ov":""}"><span class="no"><a href="${GH}/${x.k==="p"?"pull":"issues"}/${x.number}">#${x.number}</a></span><span>${x.k==="p"?`<span class="tag ${x.draft?"draft":""}">${x.draft?"draft PR":"PR"}</span>`:""}${ours.has(x.number)?'<span class="tag fork">ours</span>':""}${esc(x.title)} ${x.type?`<span class="tag">${esc(x.type)}</span>`:""}${other.map(l=>`<span class="tag">${esc(l)}</span>`).join("")}${ov?`<span class="tag fork" title="${esc([...ov].join(", "))}">touches fork</span>`:""}</span><span class="who">${cl.length?(x.k==="p"?"by ":"claimed ")+esc(cl.join(", ")):"unclaimed"}</span><span class="rd">${esc(x.k==="i"?(x.ready||(D.ready_known?"no board":"")):(x.review||""))}</span><span class="up">${day(x.updated_at)}</span></div>`}).join("")}</div>`).join("")||'<p class="empty">Nothing matches these filters.</p>';
+}
+["q","area","kind","fov","fours","fcl","frd"].forEach(id=>$(id).addEventListener("input",draw));
+draw();
+}
+</script>

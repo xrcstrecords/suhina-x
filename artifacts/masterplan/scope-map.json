@@ -1,0 +1,28 @@
+{
+  "_about": "Hand-kept hints that tie ADR 0016 build-order items to upstream issues and specs. Items themselves are parsed from docs/decisions/0016-scope.md on upstream/next; only the matching hints live here. An issue joins an item when the item text names it (#123), or when its title matches the item's pattern and its area label is one of the item's areas (or it has no area label).",
+  "items": {
+    "1":  {"areas": ["area: midi-editing"], "match": "piano roll|note edit|notes?\\b|quanti[sz]|velocity", "specs": ["ui-clip-editor"]},
+    "2":  {"areas": ["area: automation"], "match": "automation|envelope|automate", "specs": ["automation"]},
+    "3":  {"areas": ["area: recording"], "match": "record|input|monitor|count-in|arm", "specs": ["recording"]},
+    "4":  {"areas": ["area: mixing"], "match": "send|return|cue|meter|crossfader|track delay|solo", "specs": ["sends-and-returns", "cue-output", "level-meters", "crossfader"]},
+    "5":  {"areas": ["area: arrangement"], "match": "split|consolidate|locator|loop brace|loop", "specs": ["arrangement-editing"]},
+    "6":  {"areas": ["area: effects"], "match": "\\beq\\b|filter|compressor|delay|reverb", "specs": ["eq", "compressor", "delay", "reverb"]},
+    "7":  {"areas": ["area: launcher"], "match": "follow action|launch mode|legato|quanti[sz]|launch", "specs": ["clip-launching"]},
+    "8":  {"areas": ["area: agents", "area: plug-ins", "area: projects", "chore"], "match": "dawproject|installer|appimage|flatpak|msi|\\bdeb\\b|sign(ed|ing)|editor|command", "specs": ["plugin-hosting", "updates"]},
+    "9":  {"areas": ["area: effects", "area: instruments"], "match": "multiband|saturat|sampler|drum", "specs": ["multiband", "saturator", "sampler"]},
+    "10": {"areas": ["area: instruments"], "match": "scale|chord|arpeggi|velocity|midi effect", "specs": ["pitch"]},
+    "11": {"areas": ["area: devices", "area: control"], "match": "group|macro|drum pad|mapping|midi clock|clock|sync|\\blink\\b|controller", "specs": ["device-groups", "midi-mapping"]},
+    "12": {"areas": ["area: recording", "area: export"], "match": "comp(ing)?\\b|take|bounce|resampl|freeze", "specs": ["recording", "export"]},
+    "13": {"areas": ["area: browser"], "match": "collection|tag|collect files|unused", "specs": ["browser"]},
+    "14": {"areas": ["area: audio-to-midi"], "match": "audio to midi|stem|separat|slice", "specs": ["audio-to-midi", "stem-separation"]},
+    "15": {"areas": ["area: midi-editing", "area: audio", "area: instruments"], "match": "groove|tuning|mpe|microton|swing", "specs": ["mpe", "swing"]}
+  },
+  "overlap_ignore": [
+    "Cargo.lock",
+    "docs/INDEX.md",
+    "docs/commands.md",
+    "docs/settings.md",
+    "docs/shortcuts.md",
+    "apps/theme-render/tests/budget.rs"
+  ]
+}
