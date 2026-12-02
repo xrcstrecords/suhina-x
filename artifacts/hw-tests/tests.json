@@ -320,6 +320,24 @@
           ],
           "pass": "All 8 steps behave as described.",
           "report": "Here: pass or fail per step number, with what you saw on a fail."
+        },
+        {
+          "id": "S20",
+          "item": "B5 (tablet UI crawl fixes)",
+          "title": "B5 retest: lists on screen, middle bar, main out, MIDI To, X panel shortcuts",
+          "where": "eitr-x, Suhina d5f2694d in tablet mode, a new Untitled project.",
+          "steps": [
+            "MENU > PROJECTS, tap Backup interval: the list hangs under the field and is whole on the screen. Try one drop-down on AUDIO and MIDI too.",
+            "DEVICE page, + DEVICE: the quick add list is in the middle of the screen, above the keyboard, nothing cut at the right.",
+            "Tap the project name, SAVE AS: the Save dialog sits above the keyboard, Save and Cancel visible. Cancel.",
+            "Middle bar: tap PADS, KNOBS, MUTE, STEPS in turn: no button moves sideways; PADS shows < OCT 0 OCT >, STEPS < BAR 1 BAR >.",
+            "MIXER page: tap OUT on the MAIN strip: Settings > Audio opens.",
+            "MIXER > I/O, MIDI TO on 1 MIDI: the other MIDI track reads 2 MIDI (not # MIDI).",
+            "MENU > HELP > About Suhina: Build shows a date and hash, not unknown.",
+            "X panel (L1 + R1) > GAMEPAD > D-PAD UP > SUHINA SHORTCUTS: one column, whole names."
+          ],
+          "pass": "Every step as written.",
+          "report": "Here: pass or fail, and in the note the step numbers that failed with what you saw."
         }
       ]
     }
