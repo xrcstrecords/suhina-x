@@ -165,8 +165,8 @@ do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
   `tablet-browser { font-size }` says, in the screen's own pixels at any interface scale (EITR
   Dotted: 37 px, a 14 pt file dialog at double scale; 1.9 times its size where a theme sets
   none): its search, places, categories and rows are big enough for a finger. The lists and menus it opens come up at the same size.
-- The menu grid, its pages of Settings and the project sheet cover the page, the middle bar and
-  the deck down to the window's foot.
+- The menu grid, its pages of Settings and the project sheet cover everything under the top bar
+  (the clip and device pages' own rows, the page, the middle bar and the deck).
 - **Menu** (`menu-grid`): a page of big icons with a name under each (`menu-tile` with its
   `menu-icon`): one for each page of Settings, then SYSTEM where Options › System settings… is in
   the menu ([ui-settings](ui-settings.md) › System settings; it opens the system's own settings and

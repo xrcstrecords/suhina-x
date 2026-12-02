@@ -321,7 +321,7 @@ pub(super) fn fitted_font(ui: &Ui, label: &str, room: f32) -> egui::FontId {
 
 /// A button with an icon before its word: the clip page's tools. Its width for `label`.
 pub(super) fn icon_width(ui: &Ui, label: &str) -> f32 {
-    width_for(ui, label) + ICON + 8.0
+    width_for(ui, label) + ICON + 2.0
 }
 
 /// The side of a button's icon.
@@ -1227,11 +1227,11 @@ impl App {
                 self.piano_roll.strip.pressed.push(icon);
             }
         }
-        row.space(GAP * 2.0);
+        row.space(GAP);
         if icon_button(ui, row.take(icon_width(ui, "QUANTIZE")), IconButton::Quantise, "QUANTIZE", false).clicked() {
             self.do_action("pianoRoll.quantize", actions);
         }
-        row.space(GAP * 2.0);
+        row.space(GAP);
         let fold = self.piano_roll.fold;
         for (icon, label, on) in [
             (IconButton::Fold, "FOLD ROWS", fold == crate::detail::piano_roll_scale::Fold::Notes),
@@ -1242,7 +1242,7 @@ impl App {
                 self.piano_roll.strip.pressed.push(icon);
             }
         }
-        row.space(GAP * 2.0);
+        row.space(GAP);
         // The menus open their lists under their buttons; the piano roll shows them.
         let ctx = ui.ctx().clone();
         let strip = &self.piano_roll.strip;
@@ -1253,7 +1253,7 @@ impl App {
         let mut anchors = Vec::new();
         for (menu, label, lit) in words {
             let label = if label.is_empty() { "WORKFLOW".to_owned() } else { label };
-            let rect = row.take(width_for(ui, &label) + 18.0);
+            let rect = row.take(width_for(ui, &label) + 12.0);
             let open = StripState::menu_open(&ctx, menu);
             let name = match menu {
                 StripMenu::Ghosts => "Ghost notes",

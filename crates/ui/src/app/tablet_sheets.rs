@@ -56,9 +56,11 @@ impl App {
             return;
         }
         // Full height: over the page, the middle bar and the deck, down to the window's foot.
+        // From under the top bar (over the clip and device pages' own rows too).
+        let screen = ui.ctx().content_rect();
         let rect = Rect::from_min_max(
-            self.tablet.page_rect.min,
-            Pos2::new(self.tablet.page_rect.right(), ui.ctx().content_rect().bottom()),
+            Pos2::new(self.tablet.page_rect.left(), screen.top() + super::tablet::TOP_BAR),
+            Pos2::new(self.tablet.page_rect.right(), screen.bottom()),
         );
         let ctx = ui.ctx().clone();
         let id = Id::unique("tablet-sheet");
