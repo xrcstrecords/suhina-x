@@ -109,7 +109,8 @@ runs a command or a menu item that exists, through `App::do_action` and `App::ru
   or folded.
 - **Clip**: the detail area over the whole page, showing the clip. One column at the left holds,
   top to bottom, the slot clip's follow action, the clip's properties and its note tools (Notes
-  and Transform); the note editor takes the rest of the width. The piano roll's own toolbar is
+  and Transform), drawn one and a half times its size so its words are about as big as the page's
+  buttons' (at most two fifths of the page's width); the note editor takes the rest of the width. The piano roll's own toolbar is
   left out: the page's strip (`tablet-bar[kind="page"]`, two rows of bar-sized buttons) stands
   in for it, each tool a button with its icon and its word (`button[kind="tool"]`). The first
   row: FOLD folds the whole column to a thin strip (a tap on the strip unfolds it), `< CLIP` and
@@ -201,7 +202,9 @@ drawn over the window) is drawn 2.2 times its size in tablet mode, over
 a dark veil, its box in the middle. Its buttons are `button[kind="dialog"]`, the one that
 answers (the last) lit (`[checked]`). The look is the theme's `dialog` rules: EITR Dotted gives
 it a black box in a dotted frame and pill buttons, the one that answers filled white. The
-system's own file dialog is not part of it.
+system's own file dialog is not part of it. In the New or open dialog's lists a row's name comes
+first, whole where it fits, and its note (tracks and returns, a folder) takes what is left beside
+it, cut to that or left out: the two never lie over each other.
 
 ## Keyboard
 

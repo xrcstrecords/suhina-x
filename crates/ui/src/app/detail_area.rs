@@ -992,11 +992,11 @@ impl App {
             }
         });
         // Tablet mode's clip column: the follow action in the room left for it at the top.
-        if let (Some(info), Some(rect)) = (&tablet_follow, detail_view::tablet_follow_rect(ui.ctx())) {
-            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-                follow_view::show(ui, rect, info, true, actions)
-            });
+        if let Some(info) = &tablet_follow {
+            detail_view::show_tablet_follow(ui, |ui, rect| follow_view::show(ui, rect, info, true, actions));
         }
+        // The menus and lists the zoomed column opened: drawn as they are again out of tablet mode.
+        self.tablet.zoomed_layers.extend(detail_view::take_tablet_column_layers(ui.ctx()));
         // The stacked devices' column, beside the editor: above the panel, in the view's place, so
         // the panel's box is closed first and its `overflow` does not cut the column (#1336).
         panel_style.close_box();
