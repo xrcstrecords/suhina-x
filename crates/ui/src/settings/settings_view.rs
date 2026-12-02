@@ -3051,7 +3051,8 @@ fn output_rows(
     };
     label(painter, r, "Device", &note);
     let default_device = host.and_then(|h| h.devices.iter().find(|d| d.default)).map(|d| d.name.as_str());
-    let mut options: Vec<(String, Option<String>)> = vec![(default_label(default_device), None)];
+    let mut options: Vec<(String, Option<String>)> =
+        vec![(default_label(default_device, host.is_some_and(|h| !h.devices.is_empty())), None)];
     if let Some(host) = host {
         let listed =
             host.devices.iter().filter(|d| listed_device(d.advanced, &d.name, choice.device.as_deref(), all_devices));
@@ -3182,7 +3183,7 @@ fn output_rows(
     let default_input = inputs.iter().find(|i| i.default).map(|i| i.name.as_str());
     let mut options: Vec<(String, suhina_session::InputChoice)> = vec![
         ("Off".to_string(), suhina_session::InputChoice::Off),
-        (default_label(default_input), suhina_session::InputChoice::Default),
+        (default_label(default_input, !inputs.is_empty()), suhina_session::InputChoice::Default),
     ];
     let chosen_input = match &choice.input {
         suhina_session::InputChoice::Named(name) => Some(name.as_str()),
@@ -3201,11 +3202,13 @@ fn output_rows(
 }
 
 /// The Default row of a device list: "Default (what plays)", or "Default" alone when the default
-/// is ALSA's own `default`, which has no other name.
-fn default_label(default_device: Option<&str>) -> String {
+/// is ALSA's own `default`, which has no other name, or is not in the list (a configuration file
+/// that replaces `default` without a hint). "Default (none)" only when the driver lists no device.
+fn default_label(default_device: Option<&str>, any_device: bool) -> String {
     match default_device {
         Some("Default") => "Default".to_string(),
         Some(name) => format!("Default ({name})"),
+        None if any_device => "Default".to_string(),
         None => "Default (none)".to_string(),
     }
 }

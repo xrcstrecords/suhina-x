@@ -76,6 +76,12 @@ On the ALSA driver every PCM has a name of its own (`crates/output/src/alsa_name
   The device's name is added when it says more than "USB Audio", or else its number
   when it is not the first. `plughw` opens the card directly and converts the format
   and channel count, so a card that takes only packed 24-bit or more channels opens.
+- A device ALSA leaves unnamed takes the name the card's use case configuration (UCM)
+  gives it, asked once per card with `alsaucm -c hw:<card> dump text`
+  (`crates/output/src/alsa_ucm.rs`): the AYN Odin2's devices 0 and 1 are
+  "AYN-Odin2 (Speaker)" and "AYN-Odin2 (Headphones)". Where two UCM devices share a PCM
+  the playback one of the highest priority names it. Without `alsaucm` or a UCM file
+  the device keeps its number. A setting saved under the name without it still finds it.
 - `hdmi` PCMs show as "card HDMI".
 - PCMs without arguments that a configuration file or sound server adds (`pulse`,
   `pipewire`, `jack`, `bluealsa`, …) show by their description.
@@ -83,7 +89,9 @@ On the ALSA driver every PCM has a name of its own (`crates/output/src/alsa_name
   `iec958`, `default:CARD=…`, `null` and the like. It is named "card (pcm id)" or
   by its PCM id and listed only when Audio › Advanced › All ALSA devices is on, or
   when it is the device chosen. ALSA's `default` is the Default row, which then reads
-  "Default" alone.
+  "Default" alone; so it does when cpal does not list `default` (a configuration file
+  that replaces it without a hint). It reads "Default (none)" only when the driver lists
+  no device at all.
 - cpal lists a card's PCMs by the card's id (from ALSA's hints) and again by its number;
   both get the same name and the list shows the first, by id, once.
 - A device saved under its old name (the description's first line) is still found:

@@ -33,9 +33,25 @@ const GENERIC_DEVICE_NAMES: [&str; 2] = ["USB Audio", "USB-Audio"];
 /// The name for the PCM `pcm_id` with the description ALSA gives it (its first line is
 /// "card, device" for a card's PCMs, or what a configuration file says).
 pub(crate) fn alsa_name(pcm_id: &str, description: Option<&str>) -> AlsaName {
+    alsa_name_with(pcm_id, description, &crate::alsa_ucm::device_name)
+}
+
+/// [`alsa_name`], with `ucm` naming a card's device (card id, device number) when ALSA's
+/// descriptions do not: the card's use case configuration calls the handheld's devices 0 and 1
+/// "Speaker" and "Headphones".
+pub(crate) fn alsa_name_with(
+    pcm_id: &str,
+    description: Option<&str>,
+    ucm: &dyn Fn(&str, u32) -> Option<String>,
+) -> AlsaName {
     let first = description.and_then(|d| d.lines().next()).map(str::trim).unwrap_or_default();
     let (kind, args) = pcm_id.split_once(':').unwrap_or((pcm_id, ""));
-    let card = card_and_device(first, args);
+    let mut card = card_and_device(first, args);
+    if card.device_name.is_none()
+        && let (Some(id), Some(device)) = (card_id(args), card.device)
+    {
+        card.device_name = ucm(&id, device);
+    }
     match kind {
         _ if !args.is_empty() && kind == "plughw" => shown(card_device_name(&card)),
         _ if !args.is_empty() && kind == "hdmi" => shown(hdmi_name(&card)),
@@ -55,6 +71,17 @@ pub(crate) fn alsa_name(pcm_id: &str, description: Option<&str>) -> AlsaName {
 /// PCM. A setting saved then still finds its device.
 pub(crate) fn legacy_name(pcm_id: &str, description: Option<&str>) -> String {
     description.and_then(|d| d.lines().next()).unwrap_or(pcm_id).to_string()
+}
+
+/// The card a PCM's arguments name (`CARD=AYNOdin2` or the first positional one).
+fn card_id(args: &str) -> Option<String> {
+    let first = args.split(',').map(str::trim).find(|p| !p.is_empty())?;
+    let value = match first.split_once('=') {
+        Some((k, v)) if k.trim().eq_ignore_ascii_case("CARD") => v,
+        Some(_) => return None,
+        None => first,
+    };
+    Some(value.trim().trim_matches('"').to_string()).filter(|v| !v.is_empty())
 }
 
 /// A sound card and one of its devices as a PCM's description and arguments say them.
