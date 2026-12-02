@@ -1,6 +1,6 @@
 {
  "_about": "Fork-only work of suhina-x, kept by hand from the (untracked) HANDOFF.md. The generator reads it; branch state, upstream issue and PR state and overlaps are filled in live. status: built | in progress | upstream draft | upstream proposed | candidate | backlog | open. where: 'fork' = this repository, 'eitr' = EITR.main slot integration.",
- "updated": "2026-12-02",
+ "updated": "2026-12-03",
  "items": [
   {
    "id": "midi-to",
@@ -299,6 +299,21 @@
     "area: tablet-mode"
    ],
    "note": "Owner hand test 2026-12-02 on eitr-x (Suhina ee961682). suhina/tablet 1e1862cb. (1) Manage plug-ins opened nothing in tablet mode: the plug-in manager now shows on the settings sheet (BACK/Escape back to the page). (2) D-pad arrows walk a Settings page row by row, Left/Right along a row, Enter clicks the focused control, Escape backs out; the keys stay on the page. (3) New style property border-dot-shape (round default, square): EITR Dotted draws sharp square dots on the pixel grid, square corners, also knob rings and meters. (4) Project display keeps each counter's widest room, the name no longer jumps. (5) Project sheet: OPEN, NEW, SAVE, SAVE AS, RENAME, DELETE; new commands project.rename (file + its .backup files) and project.delete (confirm required, backups kept; window asks, only its Delete button deletes); none upstream. (6) Clip page FOLD buttons (strip = clip column, middle bar = deck, both in the spec) shared one id, so with a clip shown the one drawn last took the clicks; named apart."
+  },
+  {
+   "id": "B4",
+   "title": "CPU meter in the project pill; interface lag (audio reopen loop, library watch loop)",
+   "status": "fixed (to test)",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode",
+    "area: audio-system"
+   ],
+   "note": "Owner report 2026-12-02 on eitr-x (Suhina 5e1647e7): CPU meter gone from the pill, interface super laggy. (1) CPU meter: the pill dropped the CPU whenever the five fields did not fit (since 54e076fe, kept by caaa23ae); now always shown at the width of 'CPU 100%', on the name's row when the name has its own row (0ba57d22). (2) Lag, main cause: the saved output 'AYN-Odin2' is listed (found by its earlier name since 7c94e7bf, B2) but does not open, so the output fell back to Default and was opened again every 3 s for good; each reopen froze the window about 1.35 s (51 reopens in 4 min, slow frames 1.36-1.5 s). Now a device that is listed but does not open is retried after 3, 6, 12 ... up to 300 s (13091e49), and a device found by its earlier name is no stand-in (0e495033). (3) The library watcher took inotify IN_OPEN as a change and re-read its folders every 0.5 s forever (suhina-library ~18 % of a core, notify ~4 %; 368 opens in 10 s idle); Access events are now ignored (fb83d530). (4) EITR.main suhina-rt: library, sample-map and watcher threads SCHED_IDLE on the big cores. Idle cores 0-2: 22/23/22 % before, 11/9/8 % after. Owner: re-pick the output (Settings > Audio: Headphones or Speaker) so it stops playing on Default with a 5456-frame buffer."
   },
   {
    "id": "B5",
