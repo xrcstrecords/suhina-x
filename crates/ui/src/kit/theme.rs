@@ -1020,13 +1020,37 @@ pub const TEXT_SMALL: f32 = 11.0;
 pub const TEXT_TINY: f32 = 9.0;
 
 pub fn ui_font(size: f32) -> FontId {
-    FontId::new(super::style_class::inherited_font_size(size), FontFamily::Proportional)
+    FontId::new(
+        super::style_class::inherited_font_size(size),
+        super::style_class::inherited_font_family().unwrap_or(FontFamily::Proportional),
+    )
 }
 
-/// Every number, time and position is monospaced.
+/// Every number, time and position is monospaced, unless the sheet names a typeface for them.
 pub fn mono_font(size: f32) -> FontId {
-    FontId::new(super::style_class::inherited_font_size(size), FontFamily::Monospace)
+    FontId::new(
+        super::style_class::inherited_font_size(size),
+        super::style_class::inherited_font_family().unwrap_or(FontFamily::Monospace),
+    )
 }
+
+/// The family of the bundled typefaces a `font-family` list names first: the font egui draws
+/// for it. `None` when the list names none Suhina bundles, so the caller keeps its own.
+pub fn bundled_family(list: &str) -> Option<FontFamily> {
+    list.split(',').find_map(|name| {
+        let name = name.trim().trim_matches(['"', '\'']).trim().to_ascii_lowercase();
+        match name.as_str() {
+            "chakra petch" => Some(FontFamily::Name(CHAKRA_PETCH.into())),
+            "manrope" | "sans-serif" | "system-ui" => Some(FontFamily::Proportional),
+            "encode sans" | "encode sans semiexpanded" => Some(FontFamily::Name("encode-sans".into())),
+            "ibm plex mono" | "monospace" => Some(FontFamily::Monospace),
+            _ => None,
+        }
+    })
+}
+
+/// The family name egui knows Chakra Petch by.
+pub const CHAKRA_PETCH: &str = "chakra-petch";
 
 pub fn hairline(color: Color32) -> Stroke {
     Stroke::new(1.0, color)
@@ -1039,6 +1063,9 @@ const LEGACY_UI_FONT: &[u8] = include_bytes!("../../fonts/encode-sans/EncodeSans
 /// Numbers, times and positions: IBM Plex Mono (SIL Open Font License 1.1,
 /// `fonts/ibm-plex-mono/OFL.txt`).
 pub(crate) const MONO_FONT: &[u8] = include_bytes!("../../fonts/ibm-plex-mono/IBMPlexMono-Regular.ttf");
+/// The typeface a theme names with `font-family: "Chakra Petch"` (SIL Open Font License 1.1,
+/// `fonts/chakra-petch/OFL.txt`).
+pub(crate) const CHAKRA_PETCH_FONT: &[u8] = include_bytes!("../../fonts/chakra-petch/ChakraPetch-Bold.ttf");
 
 /// egui's fonts with ours first: Manrope for UI text, IBM Plex Mono for numbers. egui's own
 /// fonts stay behind them for characters ours lack.
@@ -1060,6 +1087,13 @@ fn fonts() -> egui::FontDefinitions {
             fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "manrope".into());
             fonts.families.insert(FontFamily::Name("encode-sans".into()), vec!["encode-sans".into()]);
             fonts.families.entry(FontFamily::Monospace).or_default().insert(0, "ibm-plex-mono".into());
+            fonts
+                .font_data
+                .insert(CHAKRA_PETCH.into(), std::sync::Arc::new(egui::FontData::from_static(CHAKRA_PETCH_FONT)));
+            // Chakra Petch first, then Suhina's own fonts for the characters it lacks.
+            let mut chakra = vec![CHAKRA_PETCH.to_owned()];
+            chakra.extend(fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default());
+            fonts.families.insert(FontFamily::Name(CHAKRA_PETCH.into()), chakra);
             fonts
         })
         .clone()

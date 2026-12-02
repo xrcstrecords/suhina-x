@@ -442,7 +442,7 @@ fn a_toolbar_copy_of_a_built_in_theme_leaves_the_unsaved_draft_out() {
 #[test]
 fn a_sheet_with_notices_is_named_with_them() {
     let (theme, _) =
-        theme::from_folder(theme::ThemeMeta::new("Odd", theme::DEFAULT_SWATCH), "browser { font-family: 'a'; }");
+        theme::from_folder(theme::ThemeMeta::new("Odd", theme::DEFAULT_SWATCH), "browser { font-variant: 'a'; }");
     let mut themes = Themes::default();
     themes.set(vec![ThemeEntry { id: "odd".into(), theme }, night()], None);
     let view = themes.view(BUILT_IN);

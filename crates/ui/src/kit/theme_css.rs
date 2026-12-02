@@ -250,6 +250,10 @@ pub fn apply(theme: &mut Theme, css: &str) -> Vec<String> {
                             theme.skin.meter = skin::MeterStyle::Segmented;
                             Ok(())
                         }
+                        "dots" => {
+                            theme.skin.meter = skin::MeterStyle::Dots;
+                            Ok(())
+                        }
                         "needle" => {
                             theme.skin.meter = skin::MeterStyle::Needle;
                             Ok(())

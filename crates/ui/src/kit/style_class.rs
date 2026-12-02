@@ -83,6 +83,19 @@ pub(super) fn inherited_font_size(fallback: f32) -> f32 {
     })
 }
 
+/// The bundled typeface the text drawn now inherits from a sheet's `font-family`, or `None` where no
+/// sheet names one Suhina bundles.
+pub(super) fn inherited_font_family() -> Option<egui::FontFamily> {
+    INHERITED.with(|inherited| {
+        let inherited = inherited.borrow();
+        let style = inherited.as_ref()?;
+        match style.value(suhina_style::property::Property::FontFamily) {
+            suhina_style::value::Value::Text(list) if !list.is_empty() => super::theme::bundled_family(&list),
+            _ => None,
+        }
+    })
+}
+
 /// Calls `paint` with the style the text drawn now inherits its `text-shadow` from, if any.
 pub(super) fn with_inherited<R>(paint: impl FnOnce(Option<&super::native_css::Computed>) -> R) -> R {
     INHERITED.with(|inherited| paint(inherited.borrow().as_ref()))

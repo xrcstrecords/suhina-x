@@ -32,6 +32,7 @@ pub(crate) enum Shorthand {
     BorderWidth,
     Flex,
     Outline,
+    Border,
 }
 
 impl Shorthand {
@@ -44,6 +45,7 @@ impl Shorthand {
             "border-width" => Self::BorderWidth,
             "flex" => Self::Flex,
             "outline" => Self::Outline,
+            "border" => Self::Border,
             _ => return None,
         })
     }
@@ -64,6 +66,14 @@ impl Shorthand {
             ],
             Self::Flex => &[Property::FlexGrow, Property::FlexShrink, Property::FlexBasis],
             Self::Outline => &[Property::OutlineWidth, Property::OutlineStyle, Property::OutlineColor],
+            Self::Border => &[
+                Property::BorderTopWidth,
+                Property::BorderRightWidth,
+                Property::BorderBottomWidth,
+                Property::BorderLeftWidth,
+                Property::BorderStyle,
+                Property::BorderColor,
+            ],
         }
     }
 
@@ -74,6 +84,9 @@ impl Shorthand {
         }
         if self == Self::Outline {
             return outline_part(property, value);
+        }
+        if self == Self::Border {
+            return border_part(property, value);
         }
         let words = top_level_words(value);
         let index = self.longhands().iter().position(|p| *p == property).ok_or("Not a longhand of this shorthand")?;
@@ -112,6 +125,7 @@ impl Shorthand {
             Self::BorderWidth => "border-width",
             Self::Flex => "flex",
             Self::Outline => "outline",
+            Self::Border => "border",
         }
     }
 }
@@ -184,6 +198,41 @@ pub(crate) fn outline_part(property: Property, value: &str) -> Result<String, St
         Property::OutlineStyle => Ok(style.unwrap_or_else(|| "none".into())),
         Property::OutlineColor => Ok(color.unwrap_or_else(|| "currentcolor".into())),
         _ => Err("Not an outline longhand".into()),
+    }
+}
+
+/// The part of a `border` shorthand (`2px dotted #fff`, in any order) that sets `property`: the
+/// width goes to all four sides. As in CSS an omitted width is `medium` (3 points), style `none`
+/// and color the current foreground, so `border: 1px red` draws no border.
+pub(crate) fn border_part(property: Property, value: &str) -> Result<String, String> {
+    crate::syntax::validate(value)?;
+    let mut parser = Parser::new(value);
+    let (mut width, mut style, mut color) = (None, None, None);
+    while !parser.is_exhausted() {
+        let start = parser.position();
+        let token = parser.next().map_err(|_| "Invalid border")?.clone();
+        if matches!(token, Token::Function(_)) {
+            nested(&mut parser, consume)?;
+        }
+        let text = parser.slice_from(start).trim().to_owned();
+        if width.is_none() && crate::value::Length::parse(&text).is_ok() {
+            width = Some(text);
+        } else if style.is_none() && Property::BorderStyle.parse(&text).is_ok() {
+            style = Some(text);
+        } else if color.is_none() && crate::value::Color::parse(&text).is_ok() {
+            color = Some(text);
+        } else {
+            return Err("A border is a width, a style and a color".into());
+        }
+    }
+    match property {
+        Property::BorderTopWidth
+        | Property::BorderRightWidth
+        | Property::BorderBottomWidth
+        | Property::BorderLeftWidth => Ok(width.unwrap_or_else(|| "3px".into())),
+        Property::BorderStyle => Ok(style.unwrap_or_else(|| "none".into())),
+        Property::BorderColor => Ok(color.unwrap_or_else(|| "currentcolor".into())),
+        _ => Err("Not a border longhand".into()),
     }
 }
 

@@ -272,6 +272,13 @@ pub(in crate::kit) fn box_end(
         if around.is_positive() {
             let stroke = egui::Stroke::new(width, color.gamma_multiply(style.opacity));
             let radius = if offset > 0.0 { radius + offset } else { radius };
+            if style.value(suhina_style::property::Property::OutlineStyle)
+                == suhina_style::value::Value::Keyword("dotted")
+            {
+                let painter = outer_painter(painter, outer, rect, around.expand(width));
+                dotted_border(&painter, around.expand(width), radius + width, [width; 4], stroke.color);
+                return;
+            }
             outer_painter(painter, outer, rect, around.expand(width)).rect_stroke(
                 around,
                 radius,
@@ -298,6 +305,14 @@ pub(crate) fn border(painter: &Painter, rect: Rect, radius: f32, style: &super::
     }
     let color = style.border.gamma_multiply(style.opacity);
     let [top, right, bottom, left] = style.border_sides;
+    match style.value(suhina_style::property::Property::BorderStyle) {
+        suhina_style::value::Value::Keyword("none") => return,
+        suhina_style::value::Value::Keyword("dotted") => {
+            dotted_border(painter, rect, radius, style.border_sides, color);
+            return;
+        }
+        _ => {}
+    }
     if [top, right, bottom, left].iter().all(|side| *side == top) {
         painter.rect_stroke(rect, radius, egui::Stroke::new(top, color), egui::StrokeKind::Inside);
         return;
@@ -317,6 +332,99 @@ pub(crate) fn border(painter: &Painter, rect: Rect, radius: f32, style: &super::
     ];
     for side in sides.into_iter().filter(|side| side.is_positive()) {
         painter.rect_filled(side.intersect(rect), 0.0, color);
+    }
+}
+
+/// A dotted border (`border-style: dotted`): square dots as wide as each side's border, a dot's
+/// width apart, inside `rect`. Sides of one width follow the corners; sides of different widths
+/// are dotted straight, each along its own edge.
+pub(crate) fn dotted_border(painter: &Painter, rect: Rect, radius: f32, sides: [f32; 4], color: Color32) {
+    if !rect.is_positive() {
+        return;
+    }
+    let [top, right, bottom, left] = sides.map(|side| side.clamp(0.0, 32.0));
+    if top == right && right == bottom && bottom == left {
+        if top > 0.0 {
+            dots_along(painter, &rounded_path(rect.shrink(top / 2.0), (radius - top / 2.0).max(0.0)), top, color, true);
+        }
+        return;
+    }
+    let lines = [
+        (top, [rect.left_top() + Vec2::new(0.0, top / 2.0), rect.right_top() + Vec2::new(0.0, top / 2.0)]),
+        (right, [rect.right_top() - Vec2::new(right / 2.0, 0.0), rect.right_bottom() - Vec2::new(right / 2.0, 0.0)]),
+        (
+            bottom,
+            [rect.left_bottom() - Vec2::new(0.0, bottom / 2.0), rect.right_bottom() - Vec2::new(0.0, bottom / 2.0)],
+        ),
+        (left, [rect.left_top() + Vec2::new(left / 2.0, 0.0), rect.left_bottom() + Vec2::new(left / 2.0, 0.0)]),
+    ];
+    for (width, line) in lines {
+        if width > 0.0 {
+            dots_along(painter, &line, width, color, false);
+        }
+    }
+}
+
+/// The outline of `rect` with corners of `radius`, as a closed list of points (the first is not
+/// repeated at the end).
+pub(crate) fn rounded_path(rect: Rect, radius: f32) -> Vec<egui::Pos2> {
+    // A rect squeezed to nothing (or less) has no room for corners: clamp would panic (min > max).
+    let radius = radius.clamp(0.0, (rect.width().min(rect.height()) / 2.0).max(0.0));
+    if radius < 0.5 {
+        return vec![rect.left_top(), rect.right_top(), rect.right_bottom(), rect.left_bottom()];
+    }
+    const STEPS: usize = 8;
+    let corners = [
+        (egui::Pos2::new(rect.right() - radius, rect.top() + radius), -90.0_f32),
+        (egui::Pos2::new(rect.right() - radius, rect.bottom() - radius), 0.0),
+        (egui::Pos2::new(rect.left() + radius, rect.bottom() - radius), 90.0),
+        (egui::Pos2::new(rect.left() + radius, rect.top() + radius), 180.0),
+    ];
+    let mut points = Vec::with_capacity(4 * (STEPS + 1));
+    for (center, start) in corners {
+        for step in 0..=STEPS {
+            let angle = (start + 90.0 * step as f32 / STEPS as f32).to_radians();
+            points.push(center + Vec2::new(angle.cos(), angle.sin()) * radius);
+        }
+    }
+    points
+}
+
+/// Square dots `width` across along `path`, upright whatever the path's direction (so the dots
+/// round a corner stay squares), a dot's width apart: spaced evenly so that a closed
+/// path's last gap is as wide as the others, and an open one starts and ends on a dot.
+pub(crate) fn dots_along(painter: &Painter, path: &[egui::Pos2], width: f32, color: Color32, closed: bool) {
+    if path.len() < 2 || width.is_nan() || width <= 0.0 || color.a() == 0 {
+        return;
+    }
+    let mut segments: Vec<(egui::Pos2, egui::Pos2)> = path.windows(2).map(|w| (w[0], w[1])).collect();
+    if closed && let (Some(first), Some(last)) = (path.first(), path.last()) {
+        segments.push((*last, *first));
+    }
+    let length: f32 = segments.iter().map(|(a, b)| a.distance(*b)).sum();
+    if !length.is_finite() || length <= 0.0 {
+        return;
+    }
+    let pitch = width * 2.0;
+    // At most 4096 dots on one path, however long it is.
+    let count = ((length / pitch).round() as usize).clamp(1, 4096);
+    let (count, pitch) = if closed { (count, length / count as f32) } else { (count + 1, length / count as f32) };
+    let mut segment = 0;
+    let mut walked = 0.0;
+    for index in 0..count {
+        let at = index as f32 * pitch;
+        while let Some((a, b)) = segments.get(segment) {
+            let span = a.distance(*b);
+            if at <= walked + span || segment + 1 == segments.len() {
+                let t = if span > 0.0 { ((at - walked) / span).clamp(0.0, 1.0) } else { 0.0 };
+                // An upright square, its corners rounded by at most a point.
+                let square = Rect::from_center_size(a.lerp(*b, t), Vec2::splat(width));
+                painter.rect_filled(square, (width * 0.2).min(1.0), color);
+                break;
+            }
+            walked += span;
+            segment += 1;
+        }
     }
 }
 

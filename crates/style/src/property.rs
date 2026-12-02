@@ -23,14 +23,15 @@ const ALIGN: &[&str] = &[
 const VISIBILITY: &[&str] = &["visible", "hidden", "collapse"];
 const TEXT_ALIGN: &[&str] = &["left", "center", "right", "start", "end"];
 const OVERFLOW: &[&str] = &["visible", "hidden", "clip"];
-const OUTLINE_STYLE: &[&str] = &["none", "solid"];
+const OUTLINE_STYLE: &[&str] = &["none", "solid", "dotted"];
+const BORDER_STYLE: &[&str] = &["none", "solid", "dotted"];
 const APPEARANCE: &[&str] = &["native", "knob", "field"];
 const VALUE_POSITION: &[&str] = &["right", "left", "top", "bottom", "inside", "center", "none", "hidden"];
 const DECIMALS: &[&str] = &["0", "1", "2"];
 const ON_OFF: &[&str] = &["on", "off"];
 const SIDE: &[&str] = &["left", "right"];
 const PARAM_LABEL: &[&str] = &["left", "top", "hidden"];
-const METER_STYLE: &[&str] = &["continuous", "segmented", "needle", "frames"];
+const METER_STYLE: &[&str] = &["continuous", "segmented", "dots", "needle", "frames"];
 const DRAG_POINTER: &[&str] = &["auto", "hidden", "visible"];
 
 /// A value's unit (`" dB"`): a quoted string of at most ten characters.
@@ -39,6 +40,26 @@ fn quoted_unit(text: &str) -> bool {
     text.len() >= 2
         && (text.starts_with('"') && text.ends_with('"') || text.starts_with('\'') && text.ends_with('\''))
         && text.chars().count() <= 10
+}
+
+/// A `font-family` list: comma-separated family names, each quoted or a bare name of letters,
+/// digits, spaces and hyphens, at most eight names and 200 characters. Suhina draws the first it
+/// bundles (`docs/guide/theme-authoring.md` › Fonts) and its own font where it bundles none.
+fn font_family(text: &str) -> bool {
+    let text = text.trim();
+    if text.is_empty() || text.chars().count() > 200 {
+        return false;
+    }
+    let names: Vec<&str> = text.split(',').map(str::trim).collect();
+    names.len() <= 8
+        && names.iter().all(|name| {
+            let bare = name
+                .strip_prefix('"')
+                .and_then(|n| n.strip_suffix('"'))
+                .or_else(|| name.strip_prefix('\'').and_then(|n| n.strip_suffix('\'')))
+                .unwrap_or(name);
+            !bare.trim().is_empty() && bare.chars().all(|c| c.is_alphanumeric() || c == ' ' || c == '-')
+        })
 }
 
 /// Glass strengths: `auto`, or three integers from 0 to 100 (panels, tracks, clips).
@@ -175,6 +196,8 @@ properties! {
     BorderRightWidth, "border-right-width", Length, Value::Length(Length::Px(0.0)), false, "Width of an element's right border.";
     BorderBottomWidth, "border-bottom-width", Length, Value::Length(Length::Px(0.0)), false, "Width of an element's bottom border.";
     BorderLeftWidth, "border-left-width", Length, Value::Length(Length::Px(0.0)), false, "Width of an element's left border.";
+    BorderStyle, "border-style", Keyword(BORDER_STYLE), Value::Keyword("solid"), false, "How the border is drawn: solid, dotted (a row of dots as wide as the border) or none.";
+    FontFamily, "font-family", Text(font_family), Value::Text(String::new()), true, "Inherited typeface: a list of family names, of which Suhina draws the first it bundles (Chakra Petch, Manrope, Encode Sans, IBM Plex Mono).";
     FontSize, "font-size", Length, Value::Length(Length::Px(11.0)), true, "Inherited text size.";
     Opacity, "opacity", Number, Value::Number(1.0), false, "Paint opacity from zero to one.";
     Width, "width", Length, Value::Length(Length::Auto), false, "Preferred element width.";
@@ -222,7 +245,7 @@ properties! {
     TextShadow, "text-shadow", TextShadows, Value::Shadows(Vec::new()), true, "Up to four shadows behind native glyphs.";
     Overflow, "overflow", Keyword(OVERFLOW), Value::Keyword("visible"), false, "hidden (or clip) keeps what the element's children paint, their shadows too, inside its box; regions are hidden.";
     OutlineWidth, "outline-width", Length, Value::Length(Length::Px(0.0)), false, "Width of a line drawn around the element, outside its border; `outline` sets width, style and color.";
-    OutlineStyle, "outline-style", Keyword(OUTLINE_STYLE), Value::Keyword("none"), false, "solid draws the outline; none (the default) draws none.";
+    OutlineStyle, "outline-style", Keyword(OUTLINE_STYLE), Value::Keyword("none"), false, "solid or dotted draws the outline; none (the default) draws none.";
     OutlineColor, "outline-color", Color, Value::Color(Color::Current), false, "Ink of the outline, defaulting to the current foreground.";
     OutlineOffset, "outline-offset", Length, Value::Length(Length::Px(0.0)), false, "Space between the border and the outline; negative draws it inside.";
     Appearance, "appearance", Keyword(APPEARANCE), Value::Keyword(""), true, "A value control drawn as a knob or a field, over the user's choice; native keeps it.";
@@ -236,8 +259,8 @@ properties! {
     HeaderMinWidth, "header-min-width", Length, Value::Length(Length::Auto), false, "The least width of the Arrangement view's header column, 160 to 520 points.";
     HeaderTint, "header-tint", Integer, Value::Integer(-1), false, "How strongly a track's color tints its Arrangement header, 0 to 100.";
     ParamLabel, "param-label", Keyword(PARAM_LABEL), Value::Keyword(""), true, "Where a device's generated parameters show their names: left, top or hidden.";
-    MeterStyle, "meter-style", Keyword(METER_STYLE), Value::Keyword(""), false, "How level meters draw: continuous, segmented, needle or frames (artwork).";
-    MeterSegments, "meter-segments", Integer, Value::Integer(0), false, "Segments of a segmented meter, 4 to 64.";
+    MeterStyle, "meter-style", Keyword(METER_STYLE), Value::Keyword(""), false, "How level meters draw: continuous, segmented, dots (a column of square dots), needle or frames (artwork).";
+    MeterSegments, "meter-segments", Integer, Value::Integer(0), false, "Segments of a segmented meter, 4 to 64; on `meter`, the dots of a dotted one (`meter-style: dots`).";
     MeterIntensity, "meter-intensity", Integer, Value::Integer(-1), false, "How strongly a meter's level shows, 0 to 100.";
     ArtworkFps, "artwork-fps", Integer, Value::Integer(0), false, "Frames per second of animated artwork, 1 to 30.";
     Liquid, "liquid", Text(liquid), Value::Text(String::new()), false, "Glass strengths: auto, or three integers from 0 to 100 for panels, tracks and clips.";

@@ -218,7 +218,9 @@ pub fn show(
                 )
             }
         };
-        painter.rect_filled(bar, 0.0, background);
+        if skin.meter != super::skin::MeterStyle::Dots {
+            painter.rect_filled(bar, 0.0, background);
+        }
         let level_el = super::element::METER_LEVEL.enter();
         let opacity = level_el.style().map_or(1.0, |style| style.opacity);
         let mut native_ink = ink.clone();
@@ -238,6 +240,12 @@ pub fn show(
         }
         let peak = fraction(level.peak.get(side).copied().unwrap_or(0.0));
         let rms = fraction(level.rms.get(side).copied().unwrap_or(0.0));
+        if skin.meter == super::skin::MeterStyle::Dots {
+            // The unlit dots in `meter-level`'s `background-color`, the rails' color where it sets none.
+            let unlit = level_el.style().filter(|s| s.authored.background).map_or(background, |s| s.background);
+            dots(&native_ink, bar, upright, (peak.max(rms), hot_from), (normal, hot, unlit));
+            continue;
+        }
         if peak > 0.0 {
             level_el.level_glow(&ink, part(0.0, peak));
         }
@@ -284,6 +292,40 @@ pub fn show(
             };
             native_ink.rect_filled(line, 0.0, color);
         }
+    }
+}
+
+/// A level as a column of square dots (`meter-style: dots`): `meter-segments` of them along the
+/// bar, each lit up to `to` in the level's color, or its hot color from `hot_from`
+/// on; the others in the rails' `unlit` color.
+fn dots(
+    painter: &egui::Painter,
+    bar: Rect,
+    upright: bool,
+    (to, hot_from): (f32, f32),
+    (normal, hot, unlit): (egui::Color32, egui::Color32, egui::Color32),
+) {
+    let (across, along) = if upright { (bar.width(), bar.height()) } else { (bar.height(), bar.width()) };
+    // `meter { meter-segments }` gives the count (24 when the theme sets none).
+    let count = usize::from(super::skin::current().segments.clamp(4, 64));
+    // A dot fills most of its share of the length, never more than the bar is wide.
+    let size = across.clamp(1.0, 6.0).min(along / count as f32 * 0.7).max(1.0);
+    let pitch = along / count as f32;
+    for index in 0..count {
+        let from = index as f32 / count as f32;
+        let color = if from >= to {
+            unlit
+        } else if from >= hot_from {
+            hot
+        } else {
+            normal
+        };
+        let center = if upright {
+            Pos2::new(bar.center().x, bar.bottom() - pitch * (index as f32 + 0.5))
+        } else {
+            Pos2::new(bar.left() + pitch * (index as f32 + 0.5), bar.center().y)
+        };
+        painter.rect_filled(Rect::from_center_size(center, Vec2::splat(size)), (size * 0.2).min(1.0), color);
     }
 }
 

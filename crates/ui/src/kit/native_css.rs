@@ -182,7 +182,7 @@ impl Computed {
     /// The element's outline, when it has one: its width, color and offset in points.
     pub fn outline(&self) -> Option<(f32, Color32, f32)> {
         use suhina_style::value::Length;
-        if self.value(Property::OutlineStyle) != Value::Keyword("solid") {
+        if !matches!(self.value(Property::OutlineStyle), Value::Keyword("solid" | "dotted")) {
             return None;
         }
         let width = match self.value(Property::OutlineWidth) {

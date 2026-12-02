@@ -57,6 +57,8 @@ pub enum MeterStyle {
     #[default]
     Continuous,
     Segmented,
+    /// A column of square dots, lit up to the level (`meter-style: dots`).
+    Dots,
     Needle,
     Frames,
 }
@@ -65,6 +67,7 @@ impl MeterStyle {
         match self {
             Self::Continuous => "continuous",
             Self::Segmented => "segmented",
+            Self::Dots => "dots",
             Self::Needle => "needle",
             Self::Frames => "frames",
         }
@@ -400,10 +403,11 @@ impl Skin {
             skin.meter = match style.as_str() {
                 Some("continuous") => MeterStyle::Continuous,
                 Some("segmented") => MeterStyle::Segmented,
+                Some("dots") => MeterStyle::Dots,
                 Some("needle") => MeterStyle::Needle,
                 Some("frames") => MeterStyle::Frames,
                 _ => {
-                    warnings.push("skin.meter must be continuous, segmented, needle or frames".into());
+                    warnings.push("skin.meter must be continuous, segmented, dots, needle or frames".into());
                     MeterStyle::Continuous
                 }
             };
