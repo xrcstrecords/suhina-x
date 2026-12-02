@@ -36,8 +36,9 @@ impl App {
     pub(super) fn window_input(&self, size: Vec2, has_project: bool, notice: bool) -> WindowInput {
         let (detail, browser) = self.window_place(has_project);
         // Tablet mode draws its own bars round the page: no menu bar, tabs, toolbar or status bar,
-        // and the clip and device pages are the detail area itself.
-        let tablet = has_project && self.tablet_shows();
+        // and the clip and device pages are the detail area itself. At its start screen (no
+        // project open) the start panel alone, at tablet mode's size.
+        let tablet = if has_project { self.tablet_shows() } else { self.tablet_zooms() };
         let menu_bar = self.settings.view.menu_bar && !tablet;
         let mut input = WindowInput { size, detail, browser, menu_bar, ..Default::default() };
         let height = |height: f32| [None, Some(height)];

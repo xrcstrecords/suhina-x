@@ -19,8 +19,13 @@ const ICON_TILE: Vec2 = Vec2::new(132.0, 132.0);
 const TILE_GAP: f32 = 10.0;
 /// An icon's side in its tile.
 const ICON_SIDE: f32 = 56.0;
-/// A row of a menu's items.
+/// A row of the project sheet's lists.
 const ITEM: f32 = 44.0;
+/// A row of a menu's items on the menu page: as tall as a row of the pages of Settings, which are
+/// drawn [`SETTINGS_ZOOM`] times their size.
+const MENU_ITEM: f32 = 58.0;
+/// The least width of a column of a menu's items.
+const MENU_COLUMN: f32 = 640.0;
 
 /// A row of a menu's items: the item's id (none for a submenu's name), its words, whether it can
 /// be run, and how far it is indented.
@@ -125,7 +130,7 @@ impl App {
         let settings_rows = if open.is_some() { 0 } else { tiles.div_ceil(per_row) };
         let rows_total = settings_rows + 1;
         let captions = 28.0 + if settings_rows > 0 { 36.0 } else { 0.0 };
-        let items_room = if open.is_some() { 4.0 * ITEM + 8.0 } else { 0.0 };
+        let items_room = if open.is_some() { 4.0 * MENU_ITEM + 8.0 } else { 0.0 };
         let room = inner.bottom() - top - captions - items_room;
         let tile_height = ((room - TILE_GAP * rows_total as f32) / rows_total as f32).clamp(72.0, ICON_TILE.y);
         if settings_rows > 0 {
@@ -189,16 +194,48 @@ impl App {
         let mut items = Vec::new();
         item_rows(&menu.entries, 0, &mut items);
         let list_top = tiles.top() + rows as f32 * (tile_height + TILE_GAP) + 8.0;
-        let columns = ((inner.width() + 12.0) / 300.0).floor().max(1.0) as usize;
-        let per_column = ((inner.bottom() - list_top) / ITEM).floor().max(1.0) as usize;
-        let width = (inner.width() - 12.0 * (columns as f32 - 1.0)) / columns as f32;
-        for (index, (id, label, enabled, depth)) in items.iter().enumerate().take(columns * per_column) {
+        // In big words, as the pages of Settings show theirs: wide columns, filled down first; a
+        // list longer than the room scrolls.
+        let list = Rect::from_min_max(Pos2::new(inner.left(), list_top), inner.max);
+        let columns = ((list.width() + 12.0) / MENU_COLUMN).floor().max(1.0) as usize;
+        let fit = ((list.height() / MENU_ITEM).floor().max(1.0) as usize) * columns;
+        let columns = if items.len() <= fit { columns } else { columns.min(2) };
+        let per_column = items.len().div_ceil(columns).max(1);
+        let width = (list.width() - 12.0 * (columns as f32 - 1.0)) / columns as f32;
+        // Settings' own words zoomed as its pages are (the theme's size where it sets one).
+        let mut words_font = theme::ui_font(theme::TEXT);
+        words_font.size *= SETTINGS_ZOOM;
+        let mut scrolled = ui.new_child(egui::UiBuilder::new().max_rect(list));
+        egui::ScrollArea::vertical().id_salt("tablet-menu-items").auto_shrink([false, false]).show(
+            &mut scrolled,
+            |ui| {
+                let origin = ui.max_rect().min;
+                ui.allocate_rect(
+                    Rect::from_min_size(origin, Vec2::new(width, per_column as f32 * MENU_ITEM)),
+                    Sense::hover(),
+                );
+                self.menu_items(ui, &items, origin, (per_column, width), &words_font, actions);
+            },
+        );
+    }
+
+    /// A menu's item rows from `origin`, `per_column` to a column `width` wide.
+    fn menu_items(
+        &mut self,
+        ui: &mut Ui,
+        items: &[ItemRow],
+        origin: Pos2,
+        (per_column, width): (usize, f32),
+        words_font: &egui::FontId,
+        actions: &mut Vec<Action>,
+    ) {
+        for (index, (id, label, enabled, depth)) in items.iter().enumerate() {
             let at = Pos2::new(
-                inner.left() + (index / per_column) as f32 * (width + 12.0),
-                list_top + (index % per_column) as f32 * ITEM,
+                origin.x + (index / per_column) as f32 * (width + 12.0),
+                origin.y + (index % per_column) as f32 * MENU_ITEM,
             );
-            let line = Rect::from_min_size(at, Vec2::new(width, ITEM - 4.0));
-            let words = line.shrink2(Vec2::new(12.0 + 20.0 * *depth as f32, 0.0));
+            let line = Rect::from_min_size(at, Vec2::new(width, MENU_ITEM - 6.0));
+            let words = line.shrink2(Vec2::new(16.0 + 32.0 * *depth as f32, 0.0));
             match id {
                 Some(id) => {
                     let response = ui
@@ -208,7 +245,7 @@ impl App {
                         .inner;
                     let style = el::LIST_ROW.response(&response).enter();
                     let ink = widgets::hover_face(ui, ui.painter(), line, &style, &response, false, 4.0);
-                    widgets::text_in(ui.painter(), words, Align2::LEFT_CENTER, label, font(), ink);
+                    widgets::text_in(ui.painter(), words, Align2::LEFT_CENTER, label, words_font.clone(), ink);
                     drop(style);
                     let entered = *enabled && self.nav_item(ui, line);
                     if response.clicked() || entered {
@@ -224,7 +261,7 @@ impl App {
                         words,
                         Align2::LEFT_CENTER,
                         &label.to_uppercase(),
-                        font(),
+                        words_font.clone(),
                         style.color(),
                     );
                 }

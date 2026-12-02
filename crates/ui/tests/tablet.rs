@@ -440,8 +440,23 @@ fn the_start_screen_takes_tablet_mode_s_size() {
         // The start panel's own layer, zoomed as tablet mode's sheets are.
         let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::unique(("tablet-zoomed", "start-panel")));
         let scale = h.ctx.layer_transform_to_global(layer).map_or(1.0, |t| t.scaling);
-        h.get_by_label("New project").rect().width() * scale
+        (h.get_by_label("New project").rect().width() * scale, h.query_by_label("File").is_some())
     };
-    let (mouse, tablet) = (width(false), width(true));
+    let ((mouse, menu_bar), (tablet, tablet_menu_bar)) = (width(false), width(true));
     assert!(tablet > mouse * 2.0, "New project is {tablet} wide in tablet mode, {mouse} without");
+    assert!(menu_bar, "the mouse interface's start screen has its menu bar");
+    assert!(!tablet_menu_bar, "tablet mode's start screen is the start panel alone");
+}
+
+/// B1: a menu's items on the menu page are rows as big as the pages of Settings show theirs.
+#[test]
+fn a_menu_s_items_are_big_rows() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    h.get_by_label("MENU").click();
+    h.run_steps(2);
+    h.get_by_label("Menu Edit").click();
+    h.run_steps(2);
+    let undo = h.get_by_label_contains("Undo").rect();
+    assert!(undo.height() >= 50.0 && undo.width() >= 600.0, "Undo's row is {undo:?}");
 }

@@ -22,8 +22,9 @@ settings file). Off, the window is the mouse interface as it is. On, with a proj
 bar, the project tabs, the toolbar and the status bar give way to a frame made for a touch screen
 of about 1920 by 1080 points, around the views Suhina already has. It is GUI only: every button
 runs a command or a menu item that exists, through `App::do_action` and `App::run_menu_item`.
-With no project open (the start panel), tablet mode on draws the start panel and the dialogs over
-it 2.2 times their size, as it draws its dialogs.
+With no project open (the start panel), tablet mode on shows the start panel alone over the window
+(no menu bar, toolbar or status bar), it and the dialogs over it 2.2 times their size, as it
+draws its dialogs.
 
 ## The frame
 
@@ -181,8 +182,9 @@ do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
   `menu-icon`): one for each page of Settings, then SYSTEM where Options › System settings… is in
   the menu ([ui-settings](ui-settings.md) › System settings; it opens the system's own settings and
   closes the sheet), then one for each menu of the menu bar but Options. A menu's
-  tile shows its items as rows under the tiles, run as the menu bar runs them; while they show,
-  the pages' tiles give way to them, and a tap on the lit tile brings the pages back. The tiles
+  tile shows its items as rows under the tiles, in words as big as the pages of Settings show
+  theirs, in wide columns that scroll when they do not fit, run as the menu bar runs them;
+  while they show, the pages' tiles give way to them, and a tap on the lit tile brings the pages back. The tiles
   are as tall as lets them all fit the screen, and a long name gets smaller rather than cut. The
   project sheet keeps CLOSE at the right of its bottom row; the File menu's items take what is
   left. A page's tile opens
