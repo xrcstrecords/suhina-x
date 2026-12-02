@@ -171,8 +171,9 @@ do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
 - The menu grid, its pages of Settings and the project sheet cover everything under the top bar
   (the clip and device pages' own rows, the page, the middle bar and the deck).
 - **Menu** (`menu-grid`): a page of big icons with a name under each (`menu-tile` with its
-  `menu-icon`): one for each page of Settings, then one for each menu of the menu bar but Options
-  (its pages are the Settings tiles). A menu's
+  `menu-icon`): one for each page of Settings, then SYSTEM where Options › System settings… is in
+  the menu ([ui-settings](ui-settings.md) › System settings; it opens the system's own settings and
+  closes the sheet), then one for each menu of the menu bar but Options. A menu's
   tile shows its items as rows under the tiles, run as the menu bar runs them; while they show,
   the pages' tiles give way to them, and a tap on the lit tile brings the pages back. The tiles
   are as tall as lets them all fit the screen, and a long name gets smaller rather than cut. The

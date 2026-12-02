@@ -116,10 +116,13 @@ impl App {
         // items take their place, so the tiles and the items fit the screen's height.
         let mut top = inner.top() + 64.0;
         let pages = settings_view::Page::ALL;
-        let tile_width = ((inner.width() + TILE_GAP) / pages.len() as f32 - TILE_GAP).clamp(96.0, ICON_TILE.x);
+        // The system's own settings, after Suhina's pages, where there is a program for them
+        // (`interaction::system_settings`).
+        let tiles = pages.len() + usize::from(self.system_settings);
+        let tile_width = ((inner.width() + TILE_GAP) / tiles as f32 - TILE_GAP).clamp(96.0, ICON_TILE.x);
         let per_row = ((inner.width() + TILE_GAP) / (tile_width + TILE_GAP)).floor().max(1.0) as usize;
         self.tablet.sheet_columns = per_row;
-        let settings_rows = if open.is_some() { 0 } else { pages.len().div_ceil(per_row) };
+        let settings_rows = if open.is_some() { 0 } else { tiles.div_ceil(per_row) };
         let rows_total = settings_rows + 1;
         let captions = 28.0 + if settings_rows > 0 { 36.0 } else { 0.0 };
         let items_room = if open.is_some() { 4.0 * ITEM + 8.0 } else { 0.0 };
@@ -139,6 +142,19 @@ impl App {
             let entered = self.nav_item(ui, tile);
             if icon_tile(ui, tile, icon, word, &format!("Settings {word}"), false).clicked() || entered {
                 self.tablet.sheet = Sheet::Settings(*page);
+            }
+        }
+        if self.system_settings && settings_rows > 0 {
+            let index = pages.len();
+            let at = Pos2::new(
+                inner.left() + (index % per_row) as f32 * (tile_width + TILE_GAP),
+                top + (index / per_row) as f32 * (tile_height + TILE_GAP),
+            );
+            let tile = Rect::from_min_size(at, Vec2::new(tile_width, tile_height));
+            let entered = self.nav_item(ui, tile);
+            if icon_tile(ui, tile, Icon::Gear, "SYSTEM", "System settings", false).clicked() || entered {
+                self.tablet.sheet = Sheet::None;
+                self.run_menu_item("menu.systemSettings", ui.ctx(), actions);
             }
         }
         if settings_rows > 0 {

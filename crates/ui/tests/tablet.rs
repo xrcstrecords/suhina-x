@@ -210,3 +210,25 @@ fn on_the_clip_page_the_arrows_step_through_the_notes_and_shift_moves_them() {
         "Shift+Right moved it later: {later:?}"
     );
 }
+
+#[test]
+fn the_menu_page_s_system_tile_asks_for_the_system_s_settings_only_where_there_is_a_program() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    // Linux without SUHINA_SYSTEM_SETTINGS_CMD: no tile.
+    h.state_mut().set_system_settings_available(false);
+    h.get_by_label("MENU").click();
+    h.run_steps(2);
+    assert!(h.query_by_label("System settings").is_none());
+    h.get_by_label("MENU").click();
+    h.run_steps(2);
+    // With a program: the tile closes the menu page and asks the app once.
+    h.state_mut().set_system_settings_available(true);
+    h.get_by_label("MENU").click();
+    h.run_steps(2);
+    h.get_by_label("System settings").click();
+    h.run_steps(2);
+    assert!(h.query_by_label("TABLET MODE OFF").is_none(), "the menu page closed");
+    assert!(h.state_mut().take_system_settings_request());
+    assert!(!h.state_mut().take_system_settings_request(), "asked once");
+}

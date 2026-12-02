@@ -272,6 +272,13 @@ impl App {
             .collect()
     }
 
+    /// Shows or hides Options › System settings… and the menu page's SYSTEM tile, whatever
+    /// `SUHINA_SYSTEM_SETTINGS_CMD` says, for tests.
+    #[doc(hidden)]
+    pub fn set_system_settings_available(&mut self, available: bool) {
+        self.system_settings = available;
+    }
+
     /// Whether the list a mixer pill opened shows, for tests.
     #[doc(hidden)]
     pub fn tablet_io_sheet_open(&self) -> bool {
