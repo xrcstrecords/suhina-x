@@ -692,7 +692,10 @@ impl App {
         let keys = &self.tablet.keyboard;
         let keyboard_up = self.tablet_shows() && keys.target.is_some() && keys.hidden_for != keys.target;
         let room = if keyboard_up {
-            Rect::from_min_max(screen.min, Pos2::new(screen.right(), screen.bottom() - super::tablet_keyboard::KEYBOARD))
+            Rect::from_min_max(
+                screen.min,
+                Pos2::new(screen.right(), screen.bottom() - super::tablet_keyboard::KEYBOARD),
+            )
         } else {
             screen
         };
@@ -712,8 +715,11 @@ impl App {
                     fit_zoomed(rect, zoom, screen, room, true)
                 }
                 // egui's own lists, menus and tooltips: zoomed round the point they hang from.
-                _ => match egui::AreaState::load(ctx, layer.id).and_then(|state| state.pivot_pos) {
-                    Some(pivot) => popup_transform(rect, pivot, base.scaling, room),
+                _ => match egui::AreaState::load(ctx, layer.id).filter(|state| state.pivot_pos.is_some()) {
+                    Some(state) => {
+                        let zoom = opener_zoom(ctx, *layer, &state).unwrap_or(base.scaling);
+                        popup_transform(rect, state.pivot_pos.unwrap_or(rect.min), zoom, room)
+                    }
                     None => fit_zoomed(rect, base.scaling, screen, room, false),
                 },
             };
@@ -1474,7 +1480,26 @@ fn opened_transform(
     }
     let Some(state) = egui::AreaState::load(ctx, opened.id) else { return transform };
     let Some(pivot) = state.pivot_pos else { return transform };
+    let zoom = opener_zoom(ctx, opened, &state).unwrap_or(zoom);
     popup_transform(state.rect(), pivot, zoom, ctx.content_rect())
+}
+
+/// The zoom of the layer an egui list or menu hangs from: the one just past its pivot, on the
+/// side away from the list. A list opened from a dialog drawn at its own size while a zoomed part
+/// of tablet mode draws (the start screen's Audio settings) takes the dialog's size, not the
+/// part's: zoomed with the part it opened far off to the bottom right of its field, in big
+/// letters. `None` when no other layer is there.
+fn opener_zoom(ctx: &egui::Context, popup: egui::LayerId, state: &egui::AreaState) -> Option<f32> {
+    let pivot = state.pivot_pos?;
+    let away = |align: egui::Align| match align {
+        egui::Align::Min => -2.0,
+        egui::Align::Max => 2.0,
+        egui::Align::Center => 0.0,
+    };
+    let (dx, dy) = (away(state.pivot.x()), away(state.pivot.y()));
+    let probe = if dy == 0.0 { pivot + Vec2::new(dx, 0.0) } else { pivot + Vec2::new(0.0, dy) };
+    let opener = ctx.layer_id_at(probe).filter(|layer| *layer != popup)?;
+    Some(ctx.layer_transform_to_global(opener).map_or(1.0, |t| t.scaling))
 }
 
 /// The transform that zooms `popup` (in the window's points) `zoom` times round `pivot`, moved so
@@ -1505,7 +1530,11 @@ fn popup_transform(popup: Rect, pivot: Pos2, zoom: f32, window: Rect) -> egui::e
 /// window's middle stays there); then moved in so none of it is past an edge.
 pub(super) fn fit_zoomed(rect: Rect, zoom: f32, screen: Rect, room: Rect, centered: bool) -> egui::emath::TSTransform {
     let size = rect.size() * zoom;
-    let room = if size.y > room.height() { Rect::from_min_max(room.min, Pos2::new(room.right(), screen.bottom())) } else { room };
+    let room = if size.y > room.height() {
+        Rect::from_min_max(room.min, Pos2::new(room.right(), screen.bottom()))
+    } else {
+        room
+    };
     let place = |at: f32, len: f32, lo: f32, hi: f32, zoomed: f32| -> f32 {
         let start = if centered && hi - lo > len {
             let share = ((at - lo) / (hi - lo - len)).clamp(0.0, 1.0);

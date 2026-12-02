@@ -205,6 +205,68 @@ fn a_drop_down_on_a_page_of_settings_opens_under_its_field() {
     assert_eq!(to_screen(list).scaling, to_screen(page).scaling, "the list zoomed like the page");
 }
 
+/// The same on the start screen's Audio settings (no project open), where the owner met it.
+#[test]
+fn a_drop_down_in_the_start_screens_audio_settings_opens_under_its_field() {
+    for (size, ppp, zoom) in [((1920.0, 1080.0), 1.0, 100), ((960.0, 540.0), 2.0, 100)] {
+        let mut h = Harness::builder()
+            .allow_missing_glyphs()
+            .with_size(size)
+            .with_pixels_per_point(ppp)
+            .with_step_dt(0.25)
+            .with_max_steps(4)
+            .build_ui_state(|ui, app: &mut App| app.ui(ui), {
+                let mut app = App::new();
+                app.set_browser_open(false);
+                app
+            });
+        theme::install(&h.ctx);
+        let ctx = h.ctx.clone();
+        let mut settings = h.state().settings().clone();
+        settings.view.tablet.on = true;
+        settings.zoom = zoom;
+        h.state_mut().set_settings(&ctx, settings);
+        h.run();
+        let panel = h
+            .ctx
+            .memory(|m| m.areas().visible_layer_ids())
+            .into_iter()
+            .find(|l| {
+                l.order == egui::Order::Middle && h.ctx.layer_transform_to_global(*l).is_some_and(|t| t.scaling > 1.0)
+            })
+            .unwrap();
+        let button = h.ctx.layer_transform_to_global(panel).unwrap() * h.get_by_label("Audio settings").rect();
+        h.hover_at(button.center());
+        h.run_steps(2);
+        for pressed in [true, false] {
+            h.input_mut().events.push(egui::Event::PointerButton {
+                pos: button.center(),
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+            h.step();
+        }
+        h.run_steps(4);
+        let field = h.get_by_label_contains("Device: ");
+        let at = field.rect();
+        field.click();
+        h.run_steps(4);
+        let layers = h.ctx.memory(|m| m.areas().visible_layer_ids());
+        let to_screen = |layer: &egui::LayerId| h.ctx.layer_transform_to_global(*layer).unwrap_or_default();
+        let list = layers.iter().find(|l| egui::Popup::is_id_open(&h.ctx, l.id)).expect("the list open");
+        let dialog = layers.iter().find(|l| l.id == egui::Id::unique("settings-dialog")).expect("the dialog");
+        let field = to_screen(dialog) * at;
+        let entry = to_screen(list) * h.get_by_label("Default (none)").rect();
+        assert!(
+            entry.top() >= field.bottom() - 4.0 && entry.top() <= field.bottom() + field.height(),
+            "{size:?}: the list under the field: field {field:?}, first entry {entry:?}"
+        );
+        assert!((entry.left() - field.left()).abs() <= field.height(), "{size:?}: {field:?}, {entry:?}");
+        assert_eq!(to_screen(list).scaling, to_screen(dialog).scaling, "the list as big as the dialog");
+    }
+}
+
 /// The notes of the Keys track's clip in its second slot ("Chords 1").
 fn chord_notes(h: &Harness<'static, App>) -> Vec<Note> {
     let p = h.state().session().unwrap().project();
