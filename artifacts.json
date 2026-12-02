@@ -29,6 +29,11 @@
   ],
   "build": "python3 artifacts/hw-tests/build.py",
   "sync": "Edit tests.json (new ids S16+, never reuse), build, publish to the URL with capabilities omitted, artifacts stamp hw-tests. Owner results: ArtifactData list collection results (doc per test id: status, note, at).",
-  "nudge": true
+  "nudge": true,
+  "published": {
+   "commit": "8a63c25b",
+   "at": "2026-12-02T18:44:13+0100",
+   "host": "XMBP14"
+  }
  }
 }
