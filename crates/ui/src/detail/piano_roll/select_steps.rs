@@ -28,6 +28,10 @@ pub(super) enum Step {
     /// Ctrl+Shift+Up, Ctrl+Shift+Down: the same, in the clip's order.
     Grow,
     Shrink,
+    /// Tablet mode's D-pad Up and Down on the clip page (no key of the keymap): one note, the
+    /// nearest higher (lower) one, nearest in time first and then nearest in key.
+    Higher,
+    Lower,
 }
 
 impl Step {
@@ -42,6 +46,8 @@ impl Step {
             "pianoRoll.shrinkSelectionOnKey" => Self::ShrinkOnKey,
             "pianoRoll.growSelection" => Self::Grow,
             "pianoRoll.shrinkSelection" => Self::Shrink,
+            "pianoRoll.selectHigherNote" => Self::Higher,
+            "pianoRoll.selectLowerNote" => Self::Lower,
             _ => return None,
         })
     }
@@ -49,7 +55,7 @@ impl Step {
     /// Whether the step goes on in time: with nothing selected it takes the clip's first note,
     /// else its last.
     fn forward(self) -> bool {
-        matches!(self, Self::NextOnKey | Self::Next | Self::GrowOnKey | Self::Grow)
+        matches!(self, Self::NextOnKey | Self::Next | Self::GrowOnKey | Self::Grow | Self::Higher)
     }
 }
 
@@ -127,7 +133,28 @@ pub(super) fn stepped_from(
         Step::NextOnKey | Step::PreviousOnKey | Step::GrowOnKey | Step::ShrinkOnKey => {
             on_keys(step, notes, &order, selected, anchor)
         }
+        Step::Higher | Step::Lower => one(vertical(step == Step::Higher, notes, &order, selected)),
     }
+}
+
+/// Up (`higher`) or Down from the selection: from its highest (lowest) note, the shown note on a
+/// higher (lower) key that starts nearest to it in time, then on the nearest key, then the
+/// earlier. A chord is walked through note by note, a line goes to the neighbour above or below.
+/// With none further the step stays on that highest (lowest) note.
+fn vertical(higher: bool, notes: &[Note], order: &[usize], selected: &BTreeSet<usize>) -> Option<usize> {
+    let picked = order.iter().copied().filter(|i| selected.contains(i));
+    let from = if higher { picked.max_by_key(|i| notes[*i].key) } else { picked.min_by_key(|i| notes[*i].key) }?;
+    let at = &notes[from];
+    let beyond = |n: &Note| if higher { n.key > at.key } else { n.key < at.key };
+    let found = order.iter().copied().filter(|i| beyond(&notes[*i])).min_by(|a, b| {
+        let (x, y) = (&notes[*a], &notes[*b]);
+        (x.time - at.time)
+            .abs()
+            .total_cmp(&(y.time - at.time).abs())
+            .then(x.key.abs_diff(at.key).cmp(&y.key.abs_diff(at.key)))
+            .then(x.time.total_cmp(&y.time))
+    });
+    Some(found.unwrap_or(from))
 }
 
 /// What a Shift step does to a run of places `first..=last`: a place let go or taken in.

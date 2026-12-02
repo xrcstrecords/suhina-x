@@ -53,10 +53,28 @@ pub(super) fn step_focus(at: usize, key: NavKey, count: usize, columns: usize) -
     }
 }
 
+/// What an arrow does on the clip page: without SHIFT it steps the note selection (Left and
+/// Right the note before or after in time, Up and Down the nearest higher or lower note), with
+/// SHIFT it moves the selected notes as the mouse interface's arrows do (Left and Right in time,
+/// Up and Down in key). `None` for any other key.
+pub(super) fn clip_page_action(key: egui::Key, shift: bool) -> Option<&'static str> {
+    Some(match (key, shift) {
+        (egui::Key::ArrowLeft, false) => "pianoRoll.selectPreviousNote",
+        (egui::Key::ArrowRight, false) => "pianoRoll.selectNextNote",
+        (egui::Key::ArrowUp, false) => "pianoRoll.selectHigherNote",
+        (egui::Key::ArrowDown, false) => "pianoRoll.selectLowerNote",
+        (egui::Key::ArrowLeft, true) => "pianoRoll.earlier",
+        (egui::Key::ArrowRight, true) => "pianoRoll.later",
+        (egui::Key::ArrowUp, true) => "pianoRoll.up",
+        (egui::Key::ArrowDown, true) => "pianoRoll.down",
+        _ => return None,
+    })
+}
+
 impl App {
     /// At the start of a frame in tablet mode: the keys the keyboard on the screen takes (its
-    /// arrows move along its keys, Enter presses the one it is on, Escape hides it), the clip
-    /// page's Left and Right (the note before or after), and whether the focus shows.
+    /// arrows move along its keys, Enter presses the one it is on, Escape hides it), and whether
+    /// the focus shows.
     pub(super) fn tablet_nav_keys(&mut self, ctx: &egui::Context) {
         self.tablet.nav_count = 0;
         let frame = ctx.cumulative_pass_nr();
@@ -116,28 +134,49 @@ impl App {
             } else if let Some(key) = press {
                 self.tablet_keyboard_press(ctx, key);
             }
-            return;
         }
-        // The clip page: Left and Right select the note before or after (the piano roll's
-        // `pianoRoll.selectPreviousNote` and `selectNextNote`); Up and Down move it as there.
-        if self.tablet.page == Page::Clip && self.tablet.sheet == Sheet::None && !ctx.egui_wants_keyboard_input() {
+    }
+
+    /// Before the keymap's shortcuts in tablet mode: the clip page's arrows
+    /// (`clip_page_action`). The D-pad steps the note selection, and with SHIFT held (the game
+    /// pad's lower-left button arrives as Shift; or SHIFT on the screen, latched or held) it moves
+    /// the selected notes. The arrows taken here run no shortcut.
+    pub(super) fn tablet_clip_keys(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
+        if self.tablet_shows()
+            && self.tablet.page == Page::Clip
+            && self.tablet.sheet == Sheet::None
+            && !ctx.egui_wants_keyboard_input()
+            && !egui::Popup::is_any_open(ctx)
+            && !self.dialog_holds_actions()
+        {
+            let screen_shift = self.tablet.shift
+                || (self.tablet.touches.active && self.tablet.touches.down_in(self.tablet.shift_rect));
+            let mut run = Vec::new();
             ctx.input_mut(|i| {
-                for event in &mut i.events {
-                    if let egui::Event::Key { key, modifiers, .. } = event
-                        && modifiers.is_none()
-                    {
-                        let to = match key {
-                            egui::Key::ArrowLeft => Some(egui::Key::ArrowDown),
-                            egui::Key::ArrowRight => Some(egui::Key::ArrowUp),
-                            _ => None,
-                        };
-                        if let Some(to) = to {
-                            *key = to;
-                            *modifiers = egui::Modifiers::COMMAND;
-                        }
+                i.events.retain(|event| {
+                    let egui::Event::Key { key, pressed, modifiers, .. } = event else { return true };
+                    let shift = if modifiers.is_none() {
+                        screen_shift
+                    } else if *modifiers == egui::Modifiers::SHIFT {
+                        true
+                    } else {
+                        return true;
+                    };
+                    let Some(action) = clip_page_action(*key, shift) else { return true };
+                    if *pressed {
+                        run.push(action);
                     }
-                }
+                    false
+                });
             });
+            if !run.is_empty() {
+                self.tablet.nav_shown = true;
+                // The clip page is the piano roll's: its keys act there without a click in it first.
+                self.piano_roll.focused = true;
+            }
+            for action in run {
+                self.do_action(action, actions);
+            }
         }
     }
 

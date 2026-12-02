@@ -3519,6 +3519,8 @@ impl App {
         // The floating color tool owns Escape while a text draft or drag is active.
         self.show_color_window(ui.ctx(), &mut actions);
         self.preview_color_targets(ui.ctx());
+        // Tablet mode's clip page takes the arrows (the game pad's D-pad) before the keymap.
+        self.tablet_clip_keys(ui.ctx(), &mut actions);
         self.shortcuts(ui, &mut actions);
         self.apply_zoom(ui.ctx());
         self.frame_trace.mark("keys");

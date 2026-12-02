@@ -61,3 +61,18 @@ fn the_tablet_browser_is_zoomed_to_the_themes_size_on_the_screen() {
     // At an interface scale of 1.5 the same words on the screen need less zoom.
     assert!((zoom_for(Some(36.0), 1.5) - at_one / 1.5).abs() < 1e-4);
 }
+
+#[test]
+fn on_the_clip_page_the_d_pad_steps_the_selection_and_with_shift_moves_the_notes() {
+    use super::super::tablet_nav::clip_page_action;
+    use egui::Key;
+    assert_eq!(clip_page_action(Key::ArrowLeft, false), Some("pianoRoll.selectPreviousNote"));
+    assert_eq!(clip_page_action(Key::ArrowRight, false), Some("pianoRoll.selectNextNote"));
+    assert_eq!(clip_page_action(Key::ArrowUp, false), Some("pianoRoll.selectHigherNote"));
+    assert_eq!(clip_page_action(Key::ArrowDown, false), Some("pianoRoll.selectLowerNote"));
+    assert_eq!(clip_page_action(Key::ArrowLeft, true), Some("pianoRoll.earlier"));
+    assert_eq!(clip_page_action(Key::ArrowRight, true), Some("pianoRoll.later"));
+    assert_eq!(clip_page_action(Key::ArrowUp, true), Some("pianoRoll.up"));
+    assert_eq!(clip_page_action(Key::ArrowDown, true), Some("pianoRoll.down"));
+    assert_eq!(clip_page_action(Key::Enter, false), None);
+}
