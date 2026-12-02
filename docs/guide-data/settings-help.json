@@ -2975,5 +2975,29 @@
       "crates/session/src/commands/track/lifecycle.rs",
       "docs/spec/arrangement-editing.md"
     ]
+  },
+  "Audio/Advanced/audio_all_devices": {
+    "sourceFingerprint": "350ec853673217b62776e199d65dd38e6b7121be2324a4f47b6a9f369b5bea69",
+    "summary": "Show ALSA's raw devices in the Device and Input lists on Linux.",
+    "description": "On Linux the ALSA driver knows many devices for each sound card: the card itself (hw and plughw), a mixing device (dmix), a recording share (dsnoop), sysdefault, front, surround and S/PDIF variants, and null, which discards sound. With this setting Off, the Device and Input lists show each sound card once per device, by the card's name (for example \"Elektron Digitone II\" or \"HDA Intel PCH (ALC892 Analog)\"); it opens the card directly and converts the sample format and channel count Suhina uses into what the card takes. Sound servers and devices that a configuration file adds (PulseAudio, PipeWire, JACK, BlueALSA) are listed by their description, and Default plays through ALSA's default device.\n\nWith this setting On, every ALSA device is listed as well, named after its card and its ALSA name, for example \"AYN-Odin2 (dmix:CARD=AYNOdin2,DEV=0)\". A device that is chosen stays listed with the setting Off. A device chosen before this version, under the name its card gave every device, is still found and opened. The setting has no effect with other drivers.",
+    "options": [
+      {
+        "name": "Off",
+        "description": "List each sound card once per device, plus sound servers and configured devices. This is the default."
+      },
+      {
+        "name": "On",
+        "description": "Also list the raw ALSA devices: hw (no conversion), dmix, dsnoop, sysdefault, front, surround, S/PDIF and null."
+      }
+    ],
+    "whenToChange": "Turn it On to open a card without any conversion (its hw device) or to reach a device a configuration file defines without a description. Leave it Off otherwise.",
+    "references": [
+      "crates/ui/src/settings/settings_rows.rs",
+      "crates/ui/src/settings.rs",
+      "crates/ui/src/settings/settings_view.rs",
+      "crates/output/src/alsa_names.rs",
+      "crates/output/src/devices.rs",
+      "docs/spec/ui-settings.md"
+    ]
   }
 }

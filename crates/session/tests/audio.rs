@@ -74,6 +74,7 @@ impl AudioSystem for Stand {
             buffer_range: Some((256, 1024)),
             default_buffer: None,
             exclusive: false,
+            advanced: false,
         };
         let mut devices = vec![device.clone()];
         if self.missing.lock().unwrap().as_deref() != Some("USB") {

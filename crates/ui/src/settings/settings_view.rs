@@ -2799,7 +2799,8 @@ pub(crate) fn audio_output(cx: &mut Cx<'_>, y: &mut f32) {
     }
     let active = cx.settings.output_choice();
     let shown = cx.state.audio_pending.as_ref().unwrap_or(&active);
-    let picked = output_rows(cx.ui, cx.painter, cx.page, y, shown, cx.about, cx.state.audio_pending.is_some());
+    let lists = Lists { pending: cx.state.audio_pending.is_some(), all_devices: cx.settings.audio_all_devices };
+    let picked = output_rows(cx.ui, cx.painter, cx.page, y, shown, cx.about, lists);
     if let Some(picked) = picked {
         if matches!(picked, OutputPick::ControlPanel) {
             cx.outcome.audio_control_panel = true;
@@ -2976,6 +2977,13 @@ fn select_output(
 }
 
 /// The rows of Audio › Output; returns a new choice.
+/// How the output rows list: with a driver choice pending, and with ALSA's plumbing.
+#[derive(Clone, Copy)]
+struct Lists {
+    pending: bool,
+    all_devices: bool,
+}
+
 fn output_rows(
     ui: &Ui,
     painter: &egui::Painter,
@@ -2983,8 +2991,9 @@ fn output_rows(
     y: &mut f32,
     choice: &suhina_session::OutputChoice,
     about: &About,
-    pending: bool,
+    lists: Lists,
 ) -> Option<OutputPick> {
+    let Lists { pending, all_devices } = lists;
     let Chosen { choice, default_host, host, device } = chosen_output(choice.clone(), about);
     let row = |y: &mut f32| setting_row(page, y);
     let mut picked: Option<suhina_session::OutputChoice> = None;
@@ -3011,10 +3020,12 @@ fn output_rows(
         }
     };
     label(painter, r, "Device", &note);
-    let default_device = host.and_then(|h| h.devices.iter().find(|d| d.default)).map_or("none", |d| d.name.as_str());
-    let mut options: Vec<(String, Option<String>)> = vec![(format!("Default ({default_device})"), None)];
+    let default_device = host.and_then(|h| h.devices.iter().find(|d| d.default)).map(|d| d.name.as_str());
+    let mut options: Vec<(String, Option<String>)> = vec![(default_label(default_device), None)];
     if let Some(host) = host {
-        options.extend(host.devices.iter().map(|d| (d.name.clone(), Some(d.name.clone()))));
+        let listed =
+            host.devices.iter().filter(|d| listed_device(d.advanced, &d.name, choice.device.as_deref(), all_devices));
+        options.extend(listed.map(|d| (d.name.clone(), Some(d.name.clone()))));
     }
     let mut device_options: Vec<_> = options.into_iter().map(|(label, value)| (label, Some(value))).collect();
     let selected = if pending {
@@ -3138,12 +3149,17 @@ fn output_rows(
         _ => "What tracks with an audio input hear: microphones, an interface's inputs".to_string(),
     };
     label(painter, r, "Input", &note);
-    let default_input = inputs.iter().find(|i| i.default).map_or("none", |i| i.name.as_str());
+    let default_input = inputs.iter().find(|i| i.default).map(|i| i.name.as_str());
     let mut options: Vec<(String, suhina_session::InputChoice)> = vec![
         ("Off".to_string(), suhina_session::InputChoice::Off),
-        (format!("Default ({default_input})"), suhina_session::InputChoice::Default),
+        (default_label(default_input), suhina_session::InputChoice::Default),
     ];
-    options.extend(inputs.iter().map(|i| {
+    let chosen_input = match &choice.input {
+        suhina_session::InputChoice::Named(name) => Some(name.as_str()),
+        _ => None,
+    };
+    let listed = inputs.iter().filter(|i| listed_device(i.advanced, &i.name, chosen_input, all_devices));
+    options.extend(listed.map(|i| {
         let label = format!("{} ({} in)", i.name, i.channels);
         (label, suhina_session::InputChoice::Named(i.name.clone()))
     }));
@@ -3152,6 +3168,22 @@ fn output_rows(
     }
 
     picked.map(OutputPick::Setting)
+}
+
+/// The Default row of a device list: "Default (what plays)", or "Default" alone when the default
+/// is ALSA's own `default`, which has no other name.
+fn default_label(default_device: Option<&str>) -> String {
+    match default_device {
+        Some("Default") => "Default".to_string(),
+        Some(name) => format!("Default ({name})"),
+        None => "Default (none)".to_string(),
+    }
+}
+
+/// Whether a device shows in a Device or Input list: ALSA plumbing only when every ALSA device is
+/// asked for, or when it is the one chosen, so the list still says what is chosen.
+fn listed_device(advanced: bool, name: &str, chosen: Option<&str>, all_devices: bool) -> bool {
+    !advanced || all_devices || chosen.is_some_and(|chosen| chosen.trim().eq_ignore_ascii_case(name.trim()))
 }
 
 /// How the Buffer size row shows: a dropdown to choose from, or the one size the driver takes,

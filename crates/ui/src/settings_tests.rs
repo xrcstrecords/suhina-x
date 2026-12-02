@@ -221,6 +221,7 @@ fn settings_survive_a_round_trip() {
         auto_arm: true,
         implicit_tones: true,
         render_threads: 4,
+        audio_all_devices: true,
     };
     assert_eq!(Settings::from_text(&settings.to_text()), (settings, Vec::new()));
     assert_eq!(Settings::from_text(&Settings::default().to_text()).0, Settings::default());

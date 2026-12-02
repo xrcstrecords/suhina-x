@@ -323,6 +323,9 @@ pub struct DeviceInfo {
     pub default_buffer: Option<u32>,
     /// Whether it can be opened in exclusive mode (WASAPI).
     pub exclusive: bool,
+    /// ALSA plumbing (`hw`, `dmix`, `sysdefault`, `null`, …), listed only when Settings › Audio ›
+    /// All ALSA devices is on.
+    pub advanced: bool,
 }
 
 /// An audio input device and what it can be opened with.
@@ -334,6 +337,8 @@ pub struct InputInfo {
     /// Its input channels; a track's audio input names them from 1.
     pub channels: u16,
     pub sample_rates: Vec<u32>,
+    /// ALSA plumbing, listed only when Settings › Audio › All ALSA devices is on.
+    pub advanced: bool,
 }
 
 /// What an open output runs with now.
