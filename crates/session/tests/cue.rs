@@ -56,6 +56,7 @@ impl AudioSystem for Interface {
                 buffer_range: None,
                 default_buffer: None,
                 exclusive: false,
+                advanced: false,
             }],
             inputs: Vec::new(),
             error: None,

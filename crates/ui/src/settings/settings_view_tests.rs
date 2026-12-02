@@ -298,3 +298,21 @@ fn a_setting_s_name_never_reaches_its_control() {
         assert!(name.right() < control_x(row), "{width}: {name:?} under the switch or buttons");
     }
 }
+
+#[test]
+fn alsa_plumbing_shows_only_when_asked_for_or_chosen() {
+    use super::listed_device;
+    assert!(listed_device(false, "Elektron Digitone II", None, false));
+    assert!(!listed_device(true, "AYN-Odin2 (dmix:CARD=AYNOdin2,DEV=0)", None, false));
+    assert!(listed_device(true, "AYN-Odin2 (dmix:CARD=AYNOdin2,DEV=0)", None, true));
+    assert!(listed_device(true, "null", Some("NULL "), false), "the chosen one stays listed");
+    assert!(!listed_device(true, "null", Some("Elektron Digitone II"), false));
+}
+
+#[test]
+fn the_default_row_says_what_plays_unless_it_is_alsas_default() {
+    use super::default_label;
+    assert_eq!(default_label(Some("Default")), "Default");
+    assert_eq!(default_label(Some("Speakers")), "Default (Speakers)");
+    assert_eq!(default_label(None), "Default (none)");
+}

@@ -82,14 +82,52 @@ pub(crate) fn wanted_buffer(host: &str, chosen: Option<u32>, engine_block: u32) 
 }
 
 /// The name a device goes by, or `None` when it cannot say, as when it was just disconnected. cpal's
-/// `Display` fails then, and `to_string` would panic.
+/// `Display` fails then, and `to_string` would panic. An ALSA PCM goes by a name of its own
+/// ([`crate::alsa_names`]): ALSA's descriptions repeat one card's name on all its PCMs.
 pub(crate) fn name_of(device: &cpal::Device) -> Option<String> {
-    device.description().ok().map(|description| description.name().to_string())
+    let description = device.description().ok()?;
+    Some(match alsa_pcm(device, &description) {
+        Some(pcm) => crate::alsa_names::alsa_name(pcm, Some(description.name())).name,
+        None => description.name().to_string(),
+    })
+}
+
+/// Whether `device` is ALSA plumbing (`hw`, `dmix`, `sysdefault`, `null`, …), which the device
+/// lists show only when asked for every ALSA device.
+pub(crate) fn is_plumbing(device: &cpal::Device) -> bool {
+    device.description().ok().is_some_and(|description| {
+        alsa_pcm(device, &description)
+            .is_some_and(|pcm| crate::alsa_names::alsa_name(pcm, Some(description.name())).plumbing)
+    })
+}
+
+/// The ALSA PCM `device` opens, when it is an ALSA device (cpal keeps it as the driver).
+fn alsa_pcm<'a>(device: &cpal::Device, description: &'a cpal::DeviceDescription) -> Option<&'a str> {
+    let alsa = device.id().ok().is_some_and(|id| id.host().name() == "ALSA");
+    if alsa { description.driver() } else { None }
+}
+
+/// The name `device` went by before ALSA's PCMs had names of their own: a setting saved then
+/// still finds it.
+fn legacy_name_of(device: &cpal::Device) -> Option<String> {
+    let description = device.description().ok()?;
+    let pcm = alsa_pcm(device, &description)?;
+    Some(crate::alsa_names::legacy_name(pcm, Some(description.name())))
 }
 
 /// Whether `device` goes by `name`.
 pub(crate) fn named(device: &cpal::Device, name: &str) -> bool {
     name_of(device).is_some_and(|own| same_name(&own, name))
+}
+
+/// The device in `devices` that goes by `name`, or else the first one that went by it before ALSA's
+/// PCMs had names of their own.
+pub(crate) fn find_named(devices: Vec<cpal::Device>, name: &str) -> Option<cpal::Device> {
+    let position = devices
+        .iter()
+        .position(|d| named(d, name))
+        .or_else(|| devices.iter().position(|d| legacy_name_of(d).is_some_and(|own| same_name(&own, name))))?;
+    devices.into_iter().nth(position)
 }
 
 pub(crate) fn default_output(host: &cpal::Host) -> Option<cpal::Device> {
@@ -524,6 +562,7 @@ fn list_inputs(host: &cpal::Host) -> Vec<InputInfo> {
             let own = server_converts(host_name).then(|| device.default_input_config().ok()).flatten();
             Some(InputInfo {
                 default: default.as_deref() == Some(name.as_str()),
+                advanced: is_plumbing(&device),
                 channels: listed_channels(host_name, own.map(|config| config.channels()), most),
                 sample_rates: sample_rates(&ranges),
                 name,
@@ -551,6 +590,10 @@ trait Listed {
     /// What its ASIO driver answered about buffer sizes; none on other hosts.
     fn driver(&self) -> Option<DriverBuffers> {
         None
+    }
+    /// Whether it is ALSA plumbing, listed only when every ALSA device is asked for.
+    fn advanced(&self) -> bool {
+        false
     }
 }
 
@@ -589,6 +632,10 @@ impl Listed for cpal::Device {
     fn driver(&self) -> Option<DriverBuffers> {
         // The answer kept from the last time the driver was asked: listing calls no driver.
         driver_buffers(self)
+    }
+
+    fn advanced(&self) -> bool {
+        is_plumbing(self)
     }
 }
 
@@ -635,6 +682,7 @@ fn listed_outputs<D: Listed>(
                 buffer_sizes,
                 buffer_range,
                 default_buffer: driver.and_then(|driver| driver.default_size()),
+                advanced: device.advanced(),
                 name,
                 ..DeviceInfo::default()
             })

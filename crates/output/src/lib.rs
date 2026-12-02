@@ -48,6 +48,7 @@
 //! host (`input`, ADR 0017). `open_chosen` gives a `Player` whose stream lives on its own thread;
 //! `DeviceOutput` is the session's `AudioSystem`. The only code that opens an audio device.
 
+mod alsa_names;
 pub mod devices;
 #[cfg(windows)]
 mod exclusive;
@@ -766,8 +767,7 @@ impl Output {
         let host = cpal::host_from_id(host_id).map_err(|e| format!("audio host {}: {e}", host_id.name()))?;
         let host_name = host_id.name().to_string();
         let chosen = choice.device.as_ref().and_then(|name| {
-            let found =
-                devices::output_devices(&host).ok().and_then(|list| list.into_iter().find(|d| devices::named(d, name)));
+            let found = devices::output_devices(&host).ok().and_then(|list| devices::find_named(list, name));
             if found.is_none() {
                 notices.push(format!("the audio device {name} is not there; the default output plays"));
             }
@@ -1752,7 +1752,7 @@ fn chosen_device_present(choice: &OutputChoice) -> bool {
         return false;
     }
     let Ok(host) = cpal::host_from_id(id) else { return false };
-    host.output_devices().is_ok_and(|mut list| list.any(|d| devices::named(&d, device)))
+    host.output_devices().is_ok_and(|list| devices::find_named(list.collect(), device).is_some())
 }
 
 /// The background look for the chosen device: one at a time, its answer kept for the next ask.

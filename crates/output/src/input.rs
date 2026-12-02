@@ -66,9 +66,7 @@ pub(crate) fn open(
         .ok_or_else(|| format!("the audio host {host_name} is gone"))?;
     let host = cpal::host_from_id(host_id).map_err(|e| e.to_string())?;
     let device = match choice {
-        InputChoice::Named(name) => devices::input_devices(&host)?
-            .into_iter()
-            .find(|d| devices::named(d, name))
+        InputChoice::Named(name) => devices::find_named(devices::input_devices(&host)?, name)
             .ok_or_else(|| format!("the audio input {name} is not there"))?,
         _ => devices::default_input(&host).ok_or("there is no audio input device")?,
     };

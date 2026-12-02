@@ -568,6 +568,9 @@ pub struct Settings {
     /// Advanced, `audio.setRenderThreads`, ADR 0038): 1, the render thread alone, until
     /// rendering on several threads is measured on every platform; 0 lets Suhina choose.
     pub render_threads: u32,
+    /// List ALSA's plumbing too (`hw`, `dmix`, `sysdefault`, `null`, …) in the Device and Input
+    /// lists; off, so each sound card shows once.
+    pub audio_all_devices: bool,
     /// The size of the whole window, in percent (`ZOOMS`): everything is drawn this much larger
     /// or smaller.
     pub zoom: u32,
@@ -664,6 +667,7 @@ impl Default for Settings {
             auto_arm: false,
             implicit_tones: false,
             render_threads: 1,
+            audio_all_devices: false,
         }
     }
 }

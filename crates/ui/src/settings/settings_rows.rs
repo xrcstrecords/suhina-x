@@ -196,6 +196,14 @@ pub(crate) static ROWS: &[Entry] = &[
             cx.choose(r, &[("Off", 1u32), ("Automatic", 0), ("2", 2), ("4", 4), ("8", 8)], |s| &mut s.render_threads)
         },
     ),
+    row(
+        Page::Audio,
+        "Advanced",
+        "All ALSA devices",
+        "Also list each sound card's raw ALSA devices (hw, dmix, sysdefault and others) under Device and Input on Linux",
+        &["audio_all_devices"],
+        |cx, r| cx.on_off(r, |s| &mut s.audio_all_devices),
+    ),
     block(
         Page::Midi,
         "MIDI inputs",

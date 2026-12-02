@@ -65,6 +65,28 @@ ASIO instance. Exclusive mode is shown only for WASAPI. Audio status reports the
 engine block and measured driver callback separately from total output latency;
 internal driver buffers are configured through the native panel.
 
+### Audio device names on Linux
+
+ALSA lists many PCMs per sound card, and its descriptions put "card, device" on the
+first line, so a card with unnamed devices read "AYN-Odin2," on every one of them.
+On the ALSA driver every PCM has a name of its own (`crates/output/src/alsa_names.rs`):
+
+- A sound card shows once per device, as its `plughw` PCM, named after the card:
+  "Elektron Digitone II", "HDA Intel PCH (ALC892 Analog)", "AYN-Odin2 (device 1)".
+  The device's name is added when it says more than "USB Audio", or else its number
+  when it is not the first. `plughw` opens the card directly and converts the format
+  and channel count, so a card that takes only packed 24-bit or more channels opens.
+- `hdmi` PCMs show as "card HDMI".
+- PCMs without arguments that a configuration file or sound server adds (`pulse`,
+  `pipewire`, `jack`, `bluealsa`, …) show by their description.
+- The rest is plumbing: `hw`, `dmix`, `dsnoop`, `sysdefault`, `front`, `surround…`,
+  `iec958`, `default:CARD=…`, `null` and the like. It is named "card (pcm id)" or
+  by its PCM id and listed only when Audio › Advanced › All ALSA devices is on, or
+  when it is the device chosen. ALSA's `default` is the Default row, which then reads
+  "Default" alone.
+- A device saved under its old name (the description's first line) is still found:
+  the first PCM that went by that name opens, as before.
+
 ## Pages and groups
 
 The list on the left shows the pages in this order. Each page has headed groups; every setting is
@@ -79,7 +101,7 @@ what is inside it).
 | Audio | Status | Audio status: the output and input in use, how long sound takes to come out, dropouts, the render threads and their late blocks, List devices again (a panel, not a setting) |
 | Audio | Output | Audio device: Driver, Device, Sample rate, Buffer size (or Engine block), Exclusive mode, Input; Default track input (None, each channel and each pair of the input device; each audio device keeps its own with its Input, so choosing another Device brings both back; only a note while Input is Off) |
 | Audio | Cue | Headphone output: Cue output, Cue volume |
-| Audio | Advanced | Render threads (Off, Automatic, 2, 4, 8; [render threads](render-threads.md)) |
+| Audio | Advanced | Render threads (Off, Automatic, 2, 4, 8; [render threads](render-threads.md)); All ALSA devices (Off, On) |
 | MIDI | MIDI inputs | Each MIDI input port, on or off |
 | MIDI | Expression | MPE mode per input (Off, Automatic, Manual); manual lower/upper member counts and member/manager bend ranges. Independent expression works in FM Synth, Sampler and direct SDK voice groups; other chains use ordinary-note compatibility. |
 | MIDI | Arming | Arm selected track |

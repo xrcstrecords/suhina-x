@@ -337,12 +337,14 @@ impl suhina_session::AudioSystem for StandAudio {
                 },
                 default_buffer: None,
                 exclusive: wasapi,
+                advanced: false,
             }],
             inputs: vec![suhina_session::audio::InputInfo {
                 name: "Stand In".into(),
                 default: true,
                 channels: 2,
                 sample_rates: vec![48_000],
+                advanced: false,
             }],
             error: None,
         }]
