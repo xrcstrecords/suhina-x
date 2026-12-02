@@ -15,14 +15,14 @@ fn opening_settings_after_a_stream_keeps_all_cached_drivers_without_probing() {
 #[test]
 fn buffers_are_the_drivers_powers_of_two_and_ends() {
     assert_eq!(allowed_buffers(None), BUFFER_SIZES.to_vec());
-    assert_eq!(allowed_buffers(Some((32, 1024))), vec![64, 128, 256, 512, 1024]);
+    assert_eq!(allowed_buffers(Some((16, 1024))), vec![64, 128, 256, 512, 1024]);
     assert_eq!(allowed_buffers(Some((96, 2000))), vec![96, 128, 256, 512, 1024, 2000]);
     // Nonsense from a driver: as if it said nothing.
     assert_eq!(allowed_buffers(Some((0, 0))), BUFFER_SIZES.to_vec());
     assert_eq!(allowed_buffers(Some((2048, 64))), BUFFER_SIZES.to_vec());
     // A range the engine has no size in holds nothing: no size of it is offered, and none
     // of it is ever asked for.
-    assert!(allowed_buffers(Some((8, 32))).is_empty());
+    assert!(allowed_buffers(Some((8, 16))).is_empty());
     assert!(allowed_buffers(Some((8192, 16384))).is_empty());
 }
 
@@ -75,14 +75,14 @@ fn wasapi_shared_takes_any_size_for_the_engine_and_asks_the_device_for_none() {
 #[test]
 fn a_driver_is_never_asked_for_a_size_outside_its_range() {
     // The driver's own range caps what is asked for, and what is offered.
-    assert_eq!(fit_for_host("ASIO", 4096, Some((32, 2048))), (2048, Some(2048)));
-    assert_eq!(offered_buffers("ASIO", Some((32, 2048))), vec![64, 128, 256, 512, 1024, 2048]);
+    assert_eq!(fit_for_host("ASIO", 4096, Some((16, 2048))), (2048, Some(2048)));
+    assert_eq!(offered_buffers("ASIO", Some((16, 2048))), vec![64, 128, 256, 512, 1024, 2048]);
     // A driver that declares nothing keeps its own size; the engine's block is ours.
     assert_eq!(fit_for_host("ASIO", 512, Some((0, 0))), (512, None));
     assert_eq!(fit_for_host("ASIO", 512, Some((2048, 64))), (512, None));
     // A declared range the engine cannot render in: nothing is asked for, the block is ours.
     assert_eq!(fit_for_host("ASIO", 4096, Some((8192, 16384))), (4096, None));
-    assert_eq!(fit_for_host("ASIO", 4096, Some((8, 32))), (4096, None));
+    assert_eq!(fit_for_host("ASIO", 4096, Some((8, 16))), (4096, None));
     assert!(offered_buffers("ASIO", Some((8192, 16384))).is_empty());
 }
 
@@ -271,7 +271,7 @@ fn a_driver_fixed_to_its_control_panels_size_offers_that_size_by_default() {
     // A size saved before the control panel changed comes to the driver's one size.
     assert_eq!(fit_to_driver(2048, &fixed), (128, Some(128)));
     // A size outside what the engine renders in is asked for no size: the driver keeps its own.
-    let tiny = driver(32, 32, 32, 0);
+    let tiny = driver(16, 16, 16, 0);
     assert!(tiny.sizes().is_empty());
     assert_eq!(tiny.default_size(), None);
     assert_eq!(fit_to_driver(1024, &tiny).1, None);
@@ -298,13 +298,13 @@ fn a_driver_answering_one_size_takes_it_whatever_granularity_it_states() {
         Some("Interface plays only 480 frames, the size set in its control panel")
     );
     // Still within what the engine renders in.
-    assert!(driver(32, 32, 32, -1).sizes().is_empty());
+    assert!(driver(16, 16, 16, -1).sizes().is_empty());
 }
 
 #[test]
 fn powers_of_two_are_every_power_in_the_drivers_range() {
-    let powers = driver(32, 8192, 256, -1);
-    assert_eq!(powers.sizes(), vec![64, 128, 256, 512, 1024, 2048, 4096]);
+    let powers = driver(16, 8192, 256, -1);
+    assert_eq!(powers.sizes(), vec![32, 64, 128, 256, 512, 1024, 2048, 4096]);
     assert_eq!(powers.default_size(), Some(256));
     // Ends that are not powers of two are not sizes such a driver takes.
     assert_eq!(driver(96, 1000, 128, -1).sizes(), vec![128, 256, 512]);
@@ -313,19 +313,19 @@ fn powers_of_two_are_every_power_in_the_drivers_range() {
 
 #[test]
 fn a_stepped_driver_offers_every_size_on_its_steps() {
-    // 48 to 480 in steps of 48: 96, 144 and 192 are offered, though they are no powers of two.
+    // 48 to 480 in steps of 48: 48, 96, 144 and 192 are offered, though they are no powers of two.
     let stepped = driver(48, 480, 144, 48);
-    assert_eq!(stepped.sizes(), vec![96, 144, 192, 240, 288, 336, 384, 432, 480]);
+    assert_eq!(stepped.sizes(), vec![48, 96, 144, 192, 240, 288, 336, 384, 432, 480]);
     assert_eq!(stepped.default_size(), Some(144));
     assert_eq!(fit_to_driver(200, &stepped), (192, Some(192)));
     // A size off its steps is never asked for.
     assert_eq!(fit_to_driver(256, &stepped), (240, Some(240)));
     // Fine-grained drivers retain every permitted size, including past 64 entries.
     let fine = driver(16, 4096, 200, 8);
-    assert_eq!(fine.sizes(), (64..=4096).step_by(8).collect::<Vec<_>>());
+    assert_eq!(fine.sizes(), (32..=4096).step_by(8).collect::<Vec<_>>());
     // Steps that never land on a common size still give a list, every size on them.
     let coarse = driver(48, 8192, 192, 48);
-    assert_eq!(coarse.sizes(), (96..=4080).step_by(48).collect::<Vec<_>>());
+    assert_eq!(coarse.sizes(), (48..=4080).step_by(48).collect::<Vec<_>>());
     assert!(coarse.sizes().iter().all(|n| (n - 48).is_multiple_of(48)));
     // A granularity below -1 is a step no size but the smallest is on, as the stream checks it.
     assert_eq!(driver(64, 2048, 64, -2).sizes(), vec![64]);
@@ -387,8 +387,8 @@ fn the_list_holds_what_the_asio_driver_allows_and_its_preferred_size() {
     assert_eq!(listed[0].buffer_sizes, vec![128]);
     assert_eq!(listed[0].buffer_range, Some((128, 128)));
     assert_eq!(listed[0].default_buffer, Some(128));
-    let listed = listed_outputs([Driven(driver(32, 2048, 256, -1))], "ASIO", None);
-    assert_eq!(listed[0].buffer_sizes, vec![64, 128, 256, 512, 1024, 2048]);
+    let listed = listed_outputs([Driven(driver(16, 2048, 256, -1))], "ASIO", None);
+    assert_eq!(listed[0].buffer_sizes, vec![32, 64, 128, 256, 512, 1024, 2048]);
     assert_eq!(listed[0].default_buffer, Some(256));
     // Other hosts say no preferred size.
     let own = Offer { rates: (48_000, 48_000), channels: 2, buffer: Some((256, 512)) };
@@ -427,11 +427,11 @@ fn a_notice_says_what_the_driver_takes() {
     let (block, asked) = fit_to_driver(256, &powers);
     assert_eq!(driver_notice("Interface", 256, block, asked, &powers), None);
     // A driver whose sizes the engine cannot render in keeps its own.
-    let tiny = driver(32, 32, 32, 0);
+    let tiny = driver(16, 16, 16, 0);
     let (block, asked) = fit_to_driver(1024, &tiny);
     assert_eq!(
         driver_notice("Interface", 1024, block, asked, &tiny).as_deref(),
-        Some("Interface takes only 32 frames, which Suhina cannot render in; it keeps its own buffer size")
+        Some("Interface takes only 16 frames, which Suhina cannot render in; it keeps its own buffer size")
     );
 }
 

@@ -951,7 +951,7 @@ mod tests {
     fn a_choice_refuses_nonsense() {
         let start = OutputChoice::default();
         for bad in [
-            json!({ "bufferFrames": 32 }),
+            json!({ "bufferFrames": 16 }),
             json!({ "bufferFrames": 8192 }),
             json!({ "bufferFrames": -1 }),
             json!({ "bufferFrames": 1.5 }),
