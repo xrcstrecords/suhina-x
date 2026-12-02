@@ -44,7 +44,7 @@ const FORMAT: &str = "suhina";
 /// change to what a file holds, so a Suhina that reads up to an older version refuses the file
 /// rather than dropping what it does not know (ADR 0010 › Amendment: format versions,
 /// `docs/spec/suhina-format.md` › Versions). Files of every earlier version are still read.
-pub const VERSION: u64 = 19;
+pub const VERSION: u64 = 21;
 /// A larger file is refused before it is parsed.
 const MAX_FILE: u64 = 512 * 1024 * 1024;
 
@@ -326,6 +326,14 @@ fn project_value(p: &Project) -> Value {
     // From version 11 (#1322); left out when no channel's lanes were laid out.
     if !p.lane_layouts.is_empty() {
         out.insert("lane_layouts".into(), p.lane_layouts.iter().map(lane_layout_value).collect());
+    }
+    // From version 18 (#1082): the devices folded to a strip, by id, in order, each once; left out
+    // when none is.
+    if !p.collapsed_devices.is_empty() {
+        let mut ids: Vec<u32> = p.collapsed_devices.iter().map(|d| d.0).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        out.insert("collapsed_devices".into(), json!(ids));
     }
     // Left out when there is none, so a project without one is written as before.
     if let Some(scale) = p.default_scale {
@@ -1257,6 +1265,7 @@ fn read_project(value: &Value, version: u64) -> Result<Project, ProjectFileError
         default_scale: read_scale(p, "default_scale", "project")?,
         controller_mappings,
         lane_layouts: read_lane_layouts(p)?,
+        collapsed_devices: read_collapsed_devices(p)?,
         next_id: optional_whole(p, "next_id", "project")?.unwrap_or(0),
     };
     // A file written before ids, or an object added by hand without one: the objects without an
@@ -1264,7 +1273,57 @@ fn read_project(value: &Value, version: u64) -> Result<Project, ProjectFileError
     // A stale `next_id` moves past the ids in use. Markers, automation points and tempo changes
     // got new ids as their lists were built: the file holds none (#763 › 1).
     project.assign_ids().map_err(|e| ProjectFileError(format!("project: {e}")))?;
+    // Before version 19 the EQ's cuts were four types of fixed steepness (Low Cut 48 and 12, High
+    // Cut 12 and 48): its bands and their type lanes move onto the types as they are now and the
+    // cuts' Slope, so each band sounds as it did (docs/spec/eq.md › Projects saved before the cut
+    // slopes).
+    // The EITR fork (suhina-x) wrote versions 18 and 19 of its own before it merged upstream's,
+    // with the EQ as it was before the slopes: its version 19 files move as well
+    // (`docs/spec/suhina-format.md` › Files of the EITR fork).
+    if version < 19 || (version == 19 && written_by_the_fork(value)) {
+        for channel in &mut project.channels {
+            suhina_model::visit_devices_mut(&mut channel.devices, &mut suhina_model::eq_device_legacy_types);
+        }
+    }
     Ok(project)
+}
+
+/// Whether a version 19 project is the EITR fork's rather than upstream's: it holds one of the
+/// fork's fields (a track's `midi_output`, a content's `"key"` scale), or none of upstream's
+/// (`collapsed_devices`, an EQ's `a<n>Slope` in its values or lanes). The fork's version 19
+/// files are the ones this build meets; upstream's of that version always fold a device or set a
+/// slope when they differ from the fork's.
+fn written_by_the_fork(project: &Value) -> bool {
+    let has_text = |v: &Value, word: &str| v.as_str() == Some(word);
+    let tracks = project.get("tracks").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+    let contents = project.get("contents").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+    if tracks.iter().any(|t| t.get("midi_output").is_some_and(|m| !m.is_null()))
+        || contents.iter().any(|c| c.get("scale").is_some_and(|s| has_text(s, "key")))
+    {
+        return true;
+    }
+    if project.get("collapsed_devices").is_some_and(|d| d.as_array().is_some_and(|a| !a.is_empty())) {
+        return false;
+    }
+    !holds_a_slope(project.get("channels").unwrap_or(&Value::Null))
+}
+
+/// Whether any EQ value or lane under `value` is a band's `a<n>Slope`.
+fn holds_a_slope(value: &Value) -> bool {
+    let slope = |id: Option<&str>| {
+        id.and_then(|id| id.strip_prefix('a'))
+            .and_then(|id| id.strip_suffix("Slope"))
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    };
+    match value {
+        Value::Array(items) => items.iter().any(holds_a_slope),
+        Value::Object(map) => {
+            slope(map.get("id").and_then(Value::as_str))
+                || slope(map.get("param").and_then(Value::as_str))
+                || map.values().any(holds_a_slope)
+        }
+        _ => false,
+    }
 }
 
 /// A lane of a layout: `{device?, param}`, the device by its id.
@@ -1304,6 +1363,25 @@ fn lane_layout_value(layout: &LaneLayout) -> Value {
 fn read_lane_ref(value: &Value, at: &str) -> Result<LaneRef, ProjectFileError> {
     let o = object(value, at)?;
     Ok(LaneRef { device: optional_whole(o, "device", at)?.map(DeviceId), param: text(o, "param", at)? })
+}
+
+/// The project's `collapsed_devices` (version 18 on): the devices folded to a strip, each a
+/// device's id.
+fn read_collapsed_devices(p: &Obj) -> Result<Vec<DeviceId>, ProjectFileError> {
+    let listed = list(p, "collapsed_devices", "project")?;
+    if listed.len() > 65_536 {
+        return Err("project.collapsed_devices: too many devices".into());
+    }
+    listed
+        .iter()
+        .enumerate()
+        .map(|(i, v)| {
+            v.as_u64()
+                .and_then(|n| u32::try_from(n).ok())
+                .map(DeviceId)
+                .ok_or_else(|| ProjectFileError(format!("project.collapsed_devices[{i}]: expected a device's id")))
+        })
+        .collect()
 }
 
 /// The project's `lane_layouts` (version 11 on): each whole, within its limits.
@@ -1685,6 +1763,8 @@ fn read_device(value: &Value, at: &str) -> Result<Device, ProjectFileError> {
     // move onto the slots so it sounds as it did (docs/spec/eq.md › Projects saved with two
     // curves). The ids tell, so no format version marks it.
     suhina_model::eq_device_to_slots(&mut device);
+    // Nor does a project hold the EQ's audition: one a file carries is dropped.
+    suhina_model::eq_drop_passing(&mut device);
     Ok(device)
 }
 

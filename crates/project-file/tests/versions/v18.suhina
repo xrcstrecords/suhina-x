@@ -696,6 +696,9 @@
         "volume": 0.5
       }
     ],
+    "collapsed_devices": [
+      9
+    ],
     "contents": [
       {
         "extensions": [
@@ -890,12 +893,6 @@
         "color": null,
         "crossfade_assign": "b",
         "id": 1,
-        "midi_output": {
-          "channel": null,
-          "to": {
-            "track": 2
-          }
-        },
         "name": "Track 1",
         "notes": false,
         "parent": null
@@ -910,12 +907,6 @@
           "monitor": "auto",
           "port": {
             "name": "Keys: Port 1, \"A\""
-          }
-        },
-        "midi_output": {
-          "channel": 10,
-          "to": {
-            "port": "Digitone MIDI 1"
           }
         },
         "name": "Track 2",

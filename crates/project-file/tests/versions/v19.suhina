@@ -397,6 +397,41 @@
             "name": "Lost synth",
             "params": [],
             "state": null
+          },
+          {
+            "automation": [
+              {
+                "param": "a1Type",
+                "points": [
+                  {
+                    "beat": 0.0,
+                    "value": 0.0
+                  },
+                  {
+                    "beat": 8.0,
+                    "value": 2.0
+                  }
+                ]
+              }
+            ],
+            "enabled": true,
+            "id": 15,
+            "kind": {
+              "id": "eq",
+              "type": "builtin"
+            },
+            "name": "Cut EQ",
+            "params": [
+              {
+                "id": "a1Type",
+                "value": 0.0
+              },
+              {
+                "id": "a1Slope",
+                "value": 8.0
+              }
+            ],
+            "state": null
           }
         ],
         "id": 1,
@@ -467,7 +502,7 @@
               }
             ],
             "enabled": true,
-            "id": 15,
+            "id": 16,
             "kind": {
               "id": "fm-synth",
               "type": "builtin"
@@ -490,7 +525,7 @@
                 "key": "Vst3ControllerState"
               }
             ],
-            "id": 16,
+            "id": 17,
             "kind": {
               "id": "0123456789ABCDEF0123456789ABCDEF",
               "type": "vst3"
@@ -516,7 +551,7 @@
               }
             ],
             "enabled": true,
-            "id": 17,
+            "id": 18,
             "kind": {
               "type": "sd"
             },
@@ -531,7 +566,7 @@
           },
           {
             "enabled": true,
-            "id": 18,
+            "id": 19,
             "kind": {
               "id": 1234567,
               "type": "vst2"
@@ -542,7 +577,7 @@
           },
           {
             "enabled": true,
-            "id": 19,
+            "id": 20,
             "kind": {
               "id": "nam-amp-modeler",
               "type": "builtin"
@@ -562,7 +597,7 @@
           },
           {
             "enabled": true,
-            "id": 20,
+            "id": 21,
             "kind": {
               "id": "nam-cab-loader",
               "type": "builtin"
@@ -609,7 +644,7 @@
               }
             ],
             "enabled": true,
-            "id": 21,
+            "id": 22,
             "kind": {
               "id": "com.example.clap",
               "type": "clap"
@@ -632,7 +667,7 @@
                 "key": "GlueCompressor"
               }
             ],
-            "id": 22,
+            "id": 23,
             "kind": {
               "format": "als",
               "id": "GlueCompressor",
@@ -696,6 +731,9 @@
         "volume": 0.5
       }
     ],
+    "collapsed_devices": [
+      9
+    ],
     "contents": [
       {
         "extensions": [
@@ -732,8 +770,7 @@
         ],
         "length": 8.0,
         "linked": true,
-        "name": "Chords",
-        "scale": "key"
+        "name": "Chords"
       },
       {
         "id": 2,
@@ -779,10 +816,6 @@
       }
     ],
     "crossfader": 0.25,
-    "default_scale": {
-      "mode": "minor",
-      "root": 9
-    },
     "extensions": [
       {
         "data": "AAEC/w==",
@@ -881,7 +914,7 @@
         }
       ]
     },
-    "next_id": 23,
+    "next_id": 24,
     "tracks": [
       {
         "audio": true,
@@ -895,12 +928,6 @@
         "color": null,
         "crossfade_assign": "b",
         "id": 1,
-        "midi_output": {
-          "channel": null,
-          "to": {
-            "track": 2
-          }
-        },
         "name": "Track 1",
         "notes": false,
         "parent": null
@@ -915,12 +942,6 @@
           "monitor": "auto",
           "port": {
             "name": "Keys: Port 1, \"A\""
-          }
-        },
-        "midi_output": {
-          "channel": 10,
-          "to": {
-            "port": "Digitone MIDI 1"
           }
         },
         "name": "Track 2",

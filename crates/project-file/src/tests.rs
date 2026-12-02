@@ -311,6 +311,7 @@ fn everything() -> Project {
                 device: Some(DeviceId(5)),
             }],
         }],
+        collapsed_devices: Vec::new(),
         next_id: 0,
     };
     // Every lane, clip and scene gets an id, as a project in the app has.
@@ -1558,7 +1559,18 @@ fn every_feature() -> Project {
         Device::new("Lost synth", DeviceKind::Foreign { format: "flp".into(), id: "Lost synth".into() });
     placeholder.mark_missing_instrument();
     project.channels[0].devices.push(placeholder);
-    renumbered(project)
+    // Version 19: an EQ whose band 1 is a 96 dB/octave low cut, its type moved by a lane.
+    let mut eq = Device::new("Cut EQ", DeviceKind::Builtin("eq".into()));
+    eq.params = vec![DeviceParam::new("a1Type", 0.0), DeviceParam::new("a1Slope", 8.0)];
+    let mut lane = AutomationLane::new("a1Type");
+    lane.insert(AutomationPoint::new(0.0, 0.0));
+    lane.insert(AutomationPoint::new(8.0, 2.0));
+    eq.automation.push(lane);
+    project.channels[0].devices.push(eq);
+    let mut project = renumbered(project);
+    // Version 18: a device folded to a strip (#1082).
+    project.collapsed_devices = vec![project.channels[0].devices[0].id];
+    project
 }
 
 /// `project` with its devices' ids given again in document order, right after the other objects'
@@ -1645,6 +1657,14 @@ fn a_file_of_every_version_reads() {
                 }
             }
         }
+        if version < 18 {
+            // Folded devices came with version 18 (#1082).
+            expected.collapsed_devices.clear();
+        }
+        if version < 19 {
+            // The EQ's cut slopes came with version 19.
+            expected.channels[0].devices.retain(|d| d.name != "Cut EQ");
+        }
         if version < 16 {
             // The stretch modes' settings came with version 16.
             for clip in expected.arrangement.lanes.iter_mut().flat_map(|l| &mut l.clips) {
@@ -1658,14 +1678,14 @@ fn a_file_of_every_version_reads() {
                 track.crossfade_assign = CrossfadeAssign::Off;
             }
         }
-        if version < 18 {
-            // A track's MIDI output came with version 18 (docs/spec/midi-output.md).
+        if version < 20 {
+            // A track's MIDI output came with version 20 (docs/spec/midi-output.md).
             for track in &mut expected.tracks {
                 track.midi_output = MidiOutput::default();
             }
         }
-        if version < 19 {
-            // The project's key and contents that follow it came with version 19.
+        if version < 21 {
+            // The project's key and contents that follow it came with version 21.
             expected.default_scale = None;
             for content in &mut expected.contents {
                 content.scale_follows = false;
@@ -1675,6 +1695,62 @@ fn a_file_of_every_version_reads() {
         assert_eq!(from_json(&text).map(renumbered), Ok(renumbered(expected)), "version {version}");
     }
     assert!(!version_file(VERSION + 1).exists(), "a file for a version this Suhina does not write");
+}
+
+/// The EITR fork (suhina-x) wrote versions 18 (a track's MIDI output) and 19 (the project's key)
+/// of its own before it took upstream's; its files of both still read with their MIDI routes and
+/// key, without upstream's folded devices and cut-slope EQ, which the fork never wrote
+/// (`docs/spec/suhina-format.md` › Files of the EITR fork).
+#[test]
+fn the_forks_own_version_18_and_19_files_read() {
+    for version in [18u64, 19] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/versions/fork/v{version}.suhina"));
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let mut expected = every_feature();
+        expected.collapsed_devices.clear();
+        expected.channels[0].devices.retain(|d| d.name != "Cut EQ");
+        if version < 19 {
+            expected.default_scale = None;
+            for content in &mut expected.contents {
+                content.scale_follows = false;
+            }
+        }
+        let read = from_json(&text).map(renumbered);
+        assert_eq!(read, Ok(renumbered(expected)), "fork version {version}");
+        let read = read.unwrap_or_default();
+        assert!(read.tracks.iter().any(|t| t.midi_output != MidiOutput::default()), "fork version {version}: routes");
+        if version == 19 {
+            assert!(read.default_scale.is_some() && read.contents.iter().any(|c| c.scale_follows), "the key");
+        }
+    }
+}
+
+/// A version 19 file of the fork holds the EQ types from before the cut slopes, and moves onto
+/// them as a version 18 file does; one of upstream's (a slope or a folded device in it) does not.
+#[test]
+fn a_forks_version_19_eq_takes_the_cut_slopes_and_upstreams_does_not() {
+    let file = |extra: &str, params: &str| {
+        format!(
+            r#"{{ "format": "suhina", "version": 19, "project": {{ {extra} "channels": [ {{ "id": 1, "devices": [ {{
+            "id": 5, "name": "EQ", "kind": {{ "type": "builtin", "id": "eq" }}, "params": [ {params} ] }} ] }} ] }} }}"#
+        )
+    };
+    let values = |text: &str| {
+        let project = from_json(text).unwrap_or_else(|e| panic!("{e}: {text}"));
+        let eq = &project.channels[0].devices[0];
+        let value = |id: &str| eq.params.iter().find(|p| p.id == id).map(|p| p.value);
+        (value("a1Type"), value("a1Slope"))
+    };
+    let low_cut_48 = r#"{ "id": "a1Type", "value": 0 }"#;
+    // The fork's: no mark of either, or a track's MIDI output.
+    assert_eq!(values(&file("", low_cut_48)), (Some(0.0), Some(6.0)), "no marks: the fork's");
+    let routed = r#""tracks": [ { "id": 1, "name": "A", "midi_output": { "to": { "port": "X" }, "channel": 1 } } ],"#;
+    assert_eq!(values(&file(routed, low_cut_48)), (Some(0.0), Some(6.0)), "a MIDI output: the fork's");
+    // Upstream's: a slope, or a folded device.
+    let sloped = r#"{ "id": "a1Type", "value": 0 }, { "id": "a1Slope", "value": 8 }"#;
+    assert_eq!(values(&file("", sloped)), (Some(0.0), Some(8.0)), "a slope: upstream's");
+    let folded = r#""collapsed_devices": [5],"#;
+    assert_eq!(values(&file(folded, low_cut_48)), (Some(0.0), None), "a folded device: upstream's");
 }
 
 /// What a file holds is pinned to its version: a change to what is written fails here until
@@ -1698,6 +1774,45 @@ fn what_is_written_is_the_current_versions_file() {
          in docs/spec/suhina-format.md › Versions",
         VERSION + 1
     );
+}
+
+/// An EQ saved before version 19 moves onto the types as they are now: a 48 dB low cut becomes a
+/// Low Cut with a 48 dB/octave Slope, a bell the bell's new index, a lane of a type its points'
+/// types, a 12 dB cut keeps the default Slope (docs/spec/eq.md › Projects saved before the cut
+/// slopes).
+#[test]
+fn an_eq_before_version_19_takes_the_cut_slopes() {
+    let text = r#"{ "format": "suhina", "version": 18, "project": { "channels": [ { "id": 1, "devices": [ {
+        "name": "EQ", "kind": { "type": "builtin", "id": "eq" },
+        "params": [ { "id": "a1Type", "value": 0 }, { "id": "a2Type", "value": 3 }, { "id": "a9Type", "value": 1 } ],
+        "automation": [ { "param": "a2Type", "points": [ { "beat": 0, "value": 3 }, { "beat": 4, "value": 7 } ] } ]
+    } ] } ] } }"#;
+    let project = from_json(text).expect("a version 18 file reads");
+    let eq = &project.channels[0].devices[0];
+    let value = |id: &str| eq.params.iter().find(|p| p.id == id).map(|p| p.value);
+    assert_eq!((value("a1Type"), value("a1Slope")), (Some(0.0), Some(6.0)), "Low Cut 48");
+    assert_eq!(value("a2Type"), Some(2.0), "Bell");
+    assert_eq!((value("a9Type"), value("a9Slope")), (Some(0.0), Some(1.0)), "Low Cut 12");
+    let lane: Vec<f64> = eq.automation[0].points.iter().map(|p| p.value).collect();
+    assert_eq!(lane, [2.0, 5.0], "a bell, then a high cut");
+    assert_eq!(value("a2Slope"), Some(6.0), "48 dB/octave, as the lane's High Cut 48");
+}
+
+/// A project never holds the EQ's audition: a file that does (written by hand or by another
+/// program) is read without it, so no band is heard alone for good.
+#[test]
+fn an_eqs_stored_audition_is_dropped_when_read() {
+    let text = r#"{ "format": "suhina", "version": 19, "project": { "channels": [ { "id": 1, "devices": [ {
+        "name": "EQ", "kind": { "type": "builtin", "id": "eq" },
+        "params": [ { "id": "audition", "value": 3 }, { "id": "auditionLevel", "value": 6 },
+                    { "id": "auditionKind", "value": 1 }, { "id": "a3Gain", "value": 2 } ],
+        "automation": [ { "param": "audition", "points": [ { "beat": 0, "value": 3 } ] } ]
+    } ] } ] } }"#;
+    let project = from_json(text).expect("the file reads");
+    let eq = &project.channels[0].devices[0];
+    let ids: Vec<&str> = eq.params.iter().map(|p| p.id.as_str()).collect();
+    assert_eq!(ids, ["a3Gain"], "only the stored values stay");
+    assert!(eq.automation.is_empty(), "and no lane of the audition");
 }
 
 #[test]
