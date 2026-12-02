@@ -29,6 +29,7 @@ fn content(id: u32, lanes: Vec<ContentLane>) -> ClipContent {
         lanes: lanes.into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     }
 }
 

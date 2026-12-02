@@ -185,6 +185,7 @@ mod tests {
                 lanes: vec![ContentLane { target: None, data: LaneData::Audio(region("a.wav")) }].into(),
                 extensions: Extensions::default(),
                 scale: None,
+                scale_follows: false,
             }],
             arrangement: Arrangement {
                 lanes: vec![suhina_model::ArrangementLane {

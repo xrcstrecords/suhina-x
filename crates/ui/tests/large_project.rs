@@ -36,6 +36,7 @@ fn large(per_lane: u32) -> Project {
             .into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         });
         let clips = (0..per_lane).map(|c| Clip::new(ContentId(t + 1), f64::from(c) * 0.25, 0.25)).collect();
         p.arrangement.lanes.push(ArrangementLane { track: Some(id), clips, ..ArrangementLane::default() });

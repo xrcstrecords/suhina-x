@@ -139,11 +139,11 @@ pub(super) static COMMANDS: &[CommandSpec] = &[
     },
     CommandSpec {
         id: "project.setDefaultScale",
-        label: "Set the scale new MIDI clips take (clip.create, recorded and dropped MIDI clips), or clear it with off; clips that exist keep theirs",
+        label: "Set the project's key: the scale of every MIDI clip that follows it (new MIDI clips do: clip.create, recorded and dropped ones); clear it with off; clips with a scale of their own keep theirs",
         params: &[
             SCALE_ROOT,
             SCALE_MODE,
-            optional("off", ParamType::Bool, "true clears the default scale; not with root or mode"),
+            optional("off", ParamType::Bool, "true clears the project's key; not with root or mode"),
         ],
         kind: CommandKind::EDIT,
         run: crate::scales::set_default_scale,

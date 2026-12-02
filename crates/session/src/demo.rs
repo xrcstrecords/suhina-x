@@ -160,6 +160,7 @@ fn content_of(id: ContentId, name: &str, track: u8) -> ClipContent {
         lanes: vec![ContentLane { target: None, data: LaneData::Notes(notes) }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     }
 }
 

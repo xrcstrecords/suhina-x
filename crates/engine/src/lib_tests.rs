@@ -53,6 +53,7 @@ fn project_with(lanes: Vec<ContentLane>, clips: Vec<Clip>, tracks: u32) -> Proje
             lanes: lanes.into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         arrangement: Arrangement {
             lanes: vec![ArrangementLane { id: Default::default(), name: "l".into(), track: Some(TrackId(1)), clips }],

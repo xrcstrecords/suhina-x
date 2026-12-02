@@ -74,6 +74,7 @@ fn project_built() -> Project {
         lanes: vec![ContentLane { target: None, data: LaneData::Notes(vec![note].into()) }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     };
     Project {
         tracks: vec![track],

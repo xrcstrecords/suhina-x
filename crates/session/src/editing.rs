@@ -212,6 +212,7 @@ pub(crate) fn consolidate(session: &mut Session, params: &Value) -> Result<Value
         lanes: vec![ContentLane { target: None, data }].into(),
         extensions: Default::default(),
         scale,
+        scale_follows: false,
     });
     let clip = Clip {
         id: p.new_clip_id()?,

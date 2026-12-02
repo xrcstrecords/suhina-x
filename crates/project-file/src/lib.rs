@@ -44,7 +44,7 @@ const FORMAT: &str = "suhina";
 /// change to what a file holds, so a Suhina that reads up to an older version refuses the file
 /// rather than dropping what it does not know (ADR 0010 › Amendment: format versions,
 /// `docs/spec/suhina-format.md` › Versions). Files of every earlier version are still read.
-pub const VERSION: u64 = 19;
+pub const VERSION: u64 = 20;
 /// A larger file is refused before it is parsed.
 const MAX_FILE: u64 = 512 * 1024 * 1024;
 
@@ -630,8 +630,11 @@ fn content_value(c: &ClipContent) -> Value {
         .collect();
     let mut out = json!({ "id": c.id.0, "name": c.name, "length": number(c.length), "lanes": lanes });
     if let Some(map) = out.as_object_mut() {
-        // Left out when the content has none, so a project without scales is written as before.
-        if let Some(scale) = c.scale {
+        // Left out when the content has none, so a project without scales is written as before;
+        // "key" when it follows the project's key (version 20).
+        if c.scale_follows {
+            map.insert("scale".into(), Value::String("key".into()));
+        } else if let Some(scale) = c.scale {
             map.insert("scale".into(), scale_value(scale));
         }
         // Left out unless its clips are linked copies, so other projects are written as before.
@@ -1808,7 +1811,12 @@ fn read_content(value: &Value, at: &str) -> Result<(ClipContent, Option<ClipAudi
         length: float(c, "length", at)?,
         lanes: lanes.into(),
         extensions: extensions(c, at)?,
-        scale: read_scale(c, "scale", at)?,
+        // From version 20, "key": the content follows the project's key.
+        scale: match c.get("scale") {
+            Some(Value::String(word)) if word == "key" => None,
+            _ => read_scale(c, "scale", at)?,
+        },
+        scale_follows: matches!(c.get("scale"), Some(Value::String(word)) if word == "key"),
     };
     Ok((content, legacy))
 }

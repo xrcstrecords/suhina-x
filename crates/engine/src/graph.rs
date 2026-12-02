@@ -180,7 +180,7 @@ impl Graph {
                             content_lane,
                             &tempo,
                             (track, gain_left, gain_right, column, bus, meter),
-                            musical_scale(content.scale),
+                            musical_scale(project.scale_of(content)),
                             clip.swing.effective(project.transport.swing),
                             &mut events,
                         ),

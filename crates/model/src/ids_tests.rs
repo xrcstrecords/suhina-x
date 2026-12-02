@@ -28,6 +28,7 @@ fn project() -> Project {
             lanes: Vec::new().into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         arrangement: Arrangement { lanes: vec![lane(1), lane(2)], markers: Default::default(), takes: Vec::new() },
         launcher: Launcher {

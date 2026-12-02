@@ -65,6 +65,7 @@ fn one_track() -> Project {
                 .into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         arrangement: Arrangement {
             lanes: vec![ArrangementLane {

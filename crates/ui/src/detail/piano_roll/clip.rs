@@ -192,7 +192,7 @@ pub(super) fn piano_clip_from(project: &Project, track: TrackId, clip: &Clip) ->
             room: None,
         },
         ghosts: Ghosts::default(),
-        scale: content.scale,
+        scale: project.scale_of(content),
         others_first,
         swings: clip.swing.effective(project.transport.swing) > 0.0,
     })

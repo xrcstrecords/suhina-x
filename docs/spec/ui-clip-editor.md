@@ -1166,11 +1166,15 @@ clip scales) and is saved with the project; a clip has none until one is set.
 - **A shared content.** Setting the scale through a clip whose content other clips also play gives
   that clip its own copy of the content first, as a note edit does (› Coordinates): the other
   clips keep theirs, and one undo takes back both. A shared pattern stays one content.
-- **The project's default scale** (`project.setDefaultScale`, also in `project.info`) is the
-  scale a new MIDI clip takes: one `clip.create` makes, a recorded take and a MIDI file dropped
-  on a track. Clips that exist keep theirs; a new audio clip has none. There is no control for it
-  in the window yet; agents and the CLI set it. Settings' **Default scale** is apart from it: it is
-  only what a clip's switch turns on.
+- **The project's key** (`project.setDefaultScale`, `default_scale` in `project.info`) is the
+  scale every MIDI clip that follows it has: a new MIDI clip follows it (one `clip.create` makes, a
+  recorded take and a MIDI file dropped on a track), so the piano roll marks and highlights the
+  key's rows for it, and a change of the key changes them all (one undo step).
+  `clip.setScale` with `follow: true` makes a clip follow it again; a scale of its own, or
+  `off`, ends that. `clip.scale` says whether a clip follows (`follows`). Clips made before
+  (project files before version 20) keep the scale they have; a new audio clip has none. There is
+  no control for it in the window yet; agents and the CLI set it. Settings'
+  **Default scale** is apart from it: it is only what a clip's switch turns on.
 - **Fit to scale** (`note.fitToScale`, › Note tools) fits to the clip's own scale when the
   call names neither a root nor a scale; the Notes tab's button fits to the clip's scale, and for
   a clip with none sets one first (the panel's Scale sets it too, › Clip column).
@@ -1539,7 +1543,7 @@ note another writer deletes leaves it.
 | `note.split` | clip, `notes`, `at`, `times` or `ats`, `keepLonger?` | Splits each named note that spans the beat `at` (or its own entry of `times`, one per entry of `notes`) into two there; with `ats` each note is cut at every one of those beats it spans (not with `keepLonger`); a note that starts or ends at its beat is left alone; the first half keeps the note's id; returns the indices and ids of the second halves. With `keepLonger` each note keeps only its longer piece (the first when they are as long), in its place, and `trimmed` lists them |
 | `clip.scale` | clip | The clip's scale, `{ "root": "D", "mode": "dorian" }` or `null`, and the project's `default_scale` the same way; changes nothing |
 | `clip.setScale` | clip, `root?`, `mode?`, `off?` | Sets the clip's scale: `root` (a key name such as `"C"`, `"F#"` or `"Bb"`, or 0 to 11) and `mode` (one of the names `note.fitToScale` takes as `scale`), the one left out kept from the scale the clip has (C, major when it has none); `off: true` clears it, and is an error with `root` or `mode`; one of them is needed. A content other clips play is copied for this clip first (› Scale and key). Returns the scale and whether it changed; the same scale again changes nothing and is no undo step |
-| `project.setDefaultScale` | `root?`, `mode?`, `off?` | The same for the scale new MIDI clips take; clips that exist keep theirs |
+| `project.setDefaultScale` | `root?`, `mode?`, `off?` | The same for the project's key, which every clip that follows it (new MIDI clips do) takes; clips with a scale of their own keep theirs |
 | `clip.setLoop` | clip, `loop?`, `start?`, `end?` | With `loop` alone: `true` turns the loop on (keeping the loop the clip has, else from 0 over its length), `false` off. With `start` and `end` (content beats, end after start), sets the loop and turns it on; while the clip loops, one of them alone moves that end. `loop: false` with `start` or `end` is an error. Any clip, MIDI or audio |
 | `clip.setLength` | clip, `length` | How long the clip plays, in beats (above 0, at most 120 000). An arrangement clip keeps its start and may not run into the next clip on its lane (the nearest that starts after it); fades are shortened to fit. Any clip |
 | `clip.setStart` | clip, `offset` | The start marker, in content beats (0 to 120 000). A clip that does not loop keeps its end marker, so its length changes by as much (and an arrangement clip may not run into the next clip); a looping clip keeps its length, and the marker must be before the loop's end. Any clip |

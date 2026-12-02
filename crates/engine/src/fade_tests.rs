@@ -42,6 +42,7 @@ pub(crate) fn project((region, audio): Source, length: f64, fade_in: f64, fade_o
             lanes: vec![ContentLane { target: None, data: LaneData::Audio(region) }].into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         arrangement: Arrangement {
             lanes: vec![ArrangementLane {

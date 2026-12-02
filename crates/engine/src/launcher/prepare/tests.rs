@@ -45,6 +45,7 @@ fn warped(id: u32, file: &str) -> ClipContent {
         lanes: vec![ContentLane { target: None, data: LaneData::Audio(region) }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     }
 }
 
