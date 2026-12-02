@@ -261,7 +261,12 @@ impl App {
         {
             let name = el::STRIP_NAME.color(tint).enter();
             let inner = name.paint(ui.painter(), layout.name).content;
-            let words = format!("{number} {}", column.name.to_uppercase());
+            // A return track is named by its letter (A Return), never numbered.
+            let words = if column.kind == ColumnKind::Return {
+                column.name.to_uppercase()
+            } else {
+                tablet::numbered(number, &column.name).to_uppercase()
+            };
             widgets::text_in(
                 ui.painter(),
                 inner.shrink2(Vec2::new(8.0, 0.0)),
@@ -904,30 +909,38 @@ fn pill(
     let response = widgets::button_area(ui, rect, id, name);
     let style = el::BUTTON.attribute("kind", "pill").color(tint).attr(Checked, routed).response(&response).enter();
     let inner = style.paint(ui.painter(), rect).content;
-    let caption = Rect::from_min_size(
-        Pos2::new(inner.left() + 10.0, inner.top()),
-        Vec2::new(inner.width() * 0.3, inner.height()),
-    );
     let small = {
         let mut f = font();
         f.size *= 0.75;
         f
     };
     let caption_style = el::LABEL.attribute("kind", "caption").enter();
-    widgets::text_in(ui.painter(), caption, Align2::LEFT_CENTER, word, small, caption_style.color());
-    drop(caption_style);
-    let words = Rect::from_min_max(
-        Pos2::new(caption.right() + 4.0, inner.top()),
-        Pos2::new(inner.right() - 8.0, inner.bottom()),
-    );
-    widgets::text_in(
-        ui.painter(),
-        words,
-        Align2::LEFT_CENTER,
-        text,
-        tablet::fitted_font(ui, text, words.width()),
-        style.color(),
-    );
+    // The word beside the route where both fit whole, else the word over the route (a narrow
+    // strip): never cut to "MI...".
+    let word_width = widgets::text_width(ui, word, small.clone());
+    let text_width = widgets::text_width(ui, text, font());
+    let room = inner.width() - 26.0;
+    if word_width + text_width <= room {
+        let caption = Rect::from_min_size(Pos2::new(inner.left() + 10.0, inner.top()), Vec2::new(word_width, inner.height()));
+        widgets::text_in(ui.painter(), caption, Align2::LEFT_CENTER, word, small, caption_style.color());
+        drop(caption_style);
+        let words = Rect::from_min_max(Pos2::new(caption.right() + 6.0, inner.top()), Pos2::new(inner.right() - 10.0, inner.bottom()));
+        widgets::text_in(ui.painter(), words, Align2::LEFT_CENTER, text, font(), style.color());
+    } else {
+        let middle = inner.top() + inner.height() * 0.42;
+        let caption = Rect::from_min_max(Pos2::new(inner.left() + 8.0, inner.top()), Pos2::new(inner.right() - 8.0, middle));
+        widgets::text_in(ui.painter(), caption, Align2::CENTER_BOTTOM, word, small, caption_style.color());
+        drop(caption_style);
+        let words = Rect::from_min_max(Pos2::new(inner.left() + 8.0, middle), Pos2::new(inner.right() - 8.0, inner.bottom()));
+        widgets::text_in(
+            ui.painter(),
+            words,
+            Align2::CENTER_CENTER,
+            text,
+            tablet::fitted_font(ui, text, words.width()),
+            style.color(),
+        );
+    }
     drop(style);
     if focused {
         focus_ring(ui, rect);

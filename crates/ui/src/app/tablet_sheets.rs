@@ -55,7 +55,11 @@ impl App {
         if !self.tablet_shows() || self.tablet.sheet == Sheet::None || !self.tablet.page_rect.is_positive() {
             return;
         }
-        let rect = self.tablet.page_rect;
+        // Full height: over the page, the middle bar and the deck, down to the window's foot.
+        let rect = Rect::from_min_max(
+            self.tablet.page_rect.min,
+            Pos2::new(self.tablet.page_rect.right(), ui.ctx().content_rect().bottom()),
+        );
         let ctx = ui.ctx().clone();
         let id = Id::unique("tablet-sheet");
         let sheet = self.tablet.sheet;

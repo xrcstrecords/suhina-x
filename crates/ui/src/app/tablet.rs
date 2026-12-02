@@ -26,7 +26,7 @@ pub(super) const DECK: f32 = 176.0;
 /// The room between buttons.
 const GAP: f32 = 6.0;
 /// The least room the project display keeps in the top bar.
-const LCD_LEAST: f32 = 280.0;
+const LCD_LEAST: f32 = 200.0;
 /// How much bigger tablet mode draws the dialogs than the mouse interface.
 pub(super) const DIALOG_ZOOM: f32 = crate::kit::dialog::TABLET_ZOOM;
 /// The room round a bar's contents.
@@ -108,6 +108,9 @@ pub(super) struct TabletUi {
     pub sheet_columns: usize,
     /// How many items the selected strip of the mixer has for the keys.
     pub mixer_items: usize,
+    /// The list of the deck's modes is open under (or over) the one deck-mode button a narrow
+    /// middle bar has.
+    pub deck_menu: bool,
 }
 
 impl Default for TabletUi {
@@ -142,6 +145,7 @@ impl Default for TabletUi {
             frame: 0,
             sheet_columns: 1,
             mixer_items: 0,
+            deck_menu: false,
         }
     }
 }
@@ -282,7 +286,7 @@ pub(super) fn font_sized(times: f32) -> egui::FontId {
 
 /// A button's width for `label`: its words and room on each side.
 pub(super) fn width_for(ui: &Ui, label: &str) -> f32 {
-    (widgets::text_width(ui, label, font()) + 28.0).max(64.0)
+    (widgets::text_width(ui, label, font()) + 22.0).max(56.0)
 }
 
 /// A button of tablet mode: `label` on a `button[kind]`, `[checked]` while `on`. Named `label`
@@ -360,6 +364,12 @@ pub(super) fn menu_button(ui: &Ui, rect: Rect, label: &str, name: &str, on: bool
 
 /// The value's box between a pair of step buttons.
 const VALUE_BOX: f32 = 52.0;
+
+/// The one deck-mode button of a narrow middle bar: wide enough for any mode's word and its
+/// chevron.
+fn deck_mode_width(ui: &Ui) -> f32 {
+    DeckMode::ALL.iter().map(|m| width_for(ui, m.label())).fold(0.0, f32::max) + 18.0
+}
 
 /// The current number in its box between a pair of step buttons: `label[kind="value"]`, its box
 /// drawn as the sheet gives it, with the selected track's color as its `color` attribute (a sheet
@@ -458,6 +468,15 @@ enum Symbol {
     Stop,
     Play,
     Record,
+}
+
+/// A track's name with its number before it, as a pad or a strip shows it: `name` as it is where
+/// it already starts with that number (a name such as `# MIDI` is shown numbered, `10-JD-800`
+/// carries its own), else the number, a space and the name.
+pub(super) fn numbered(number: usize, name: &str) -> String {
+    let digits = number.to_string();
+    let own = name.strip_prefix(digits.as_str()).is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_digit()));
+    if own { name.to_owned() } else { format!("{digits} {name}") }
 }
 
 /// A place counted from 1, or "-" for none (0).
@@ -673,7 +692,9 @@ impl App {
         }
         // Escape leaves a sheet, then the clip page for the page it was opened from.
         if !ctx.egui_wants_keyboard_input() && ctx.input(|i| i.key_pressed(Key::Escape)) {
-            if self.tablet.io_sheet.is_some() {
+            if self.tablet.deck_menu {
+                self.tablet.deck_menu = false;
+            } else if self.tablet.io_sheet.is_some() {
                 self.tablet.io_sheet = None;
             } else if let Sheet::Settings(_) = self.tablet.sheet {
                 self.tablet.sheet = Sheet::Menu(None);
@@ -781,7 +802,7 @@ impl App {
         let running = grid.running;
         let recording = self.session().is_some_and(|s| s.records_arrangement());
         let square = row.bottom - row.top;
-        let wide = square * 1.15;
+        let wide = square;
         if transport_button(ui, row.take(wide), "Stop", Symbol::Stop, (false, false)).clicked() {
             self.do_action("transport.stop", actions);
         }
@@ -826,7 +847,7 @@ impl App {
         }
         row.space(0.0);
         let pages: Vec<Rect> =
-            Page::ALL.iter().rev().map(|page| row.take_right(width_for(ui, page.label()).max(96.0))).collect();
+            Page::ALL.iter().rev().map(|page| row.take_right(width_for(ui, page.label()).max(72.0))).collect();
         for (page, rect) in Page::ALL.iter().rev().zip(pages) {
             if button(ui, rect, page.label(), "page", self.tablet.page == *page).clicked() {
                 self.tablet_go(*page, actions);
@@ -871,22 +892,52 @@ impl App {
             .map_or_else(|| "NO KEY".to_owned(), |k| format!("{} {}", k.root_name(), short_mode(k.mode)));
         let painter = ui.painter();
         let title = el::LABEL.attribute("kind", "title").enter();
-        let half = inner.width() * 0.42;
-        let name_rect = Rect::from_min_max(inner.min, Pos2::new(inner.left() + half, inner.bottom()));
-        widgets::text_in(painter, name_rect, Align2::LEFT_CENTER, &name, theme::ui_font(TEXT + 4.0), title.color());
-        drop(title);
         let label = el::LABEL.enter();
-        let room = Rect::from_min_max(Pos2::new(name_rect.right(), inner.top()), inner.max);
-        // A narrow display (a big interface scale) keeps the tempo, the key and the position.
-        let fields: Vec<String> =
-            if room.width() < 5.0 * 84.0 { vec![tempo, key, position] } else { vec![cpu, tempo, key, position, time] };
-        let each = room.width() / fields.len() as f32;
-        for (index, text) in fields.iter().enumerate() {
-            let cell = Rect::from_min_size(
-                Pos2::new(room.left() + each * index as f32, room.top()),
-                Vec2::new(each, room.height()),
-            );
-            widgets::text_in(painter, cell, Align2::RIGHT_CENTER, text, theme::mono_font(TEXT + 2.0), label.color());
+        // The fields keep their whole words, packed from the right, the name in what is left: all
+        // five on one row where they fit beside a name, else the tempo, the key and the position;
+        // where even those leave no room for the name, the name goes on a row of its own above them.
+        let gap = 14.0;
+        let mono = theme::mono_font(TEXT + 2.0);
+        let width_of = |fields: &[String], font: &egui::FontId| {
+            fields.iter().map(|f| widgets::text_width(ui, f, font.clone())).sum::<f32>()
+                + gap * fields.len().saturating_sub(1) as f32
+        };
+        const NAME_LEAST: f32 = 120.0;
+        let all = vec![cpu, tempo.clone(), key.clone(), position.clone(), time];
+        let few = vec![tempo, key, position];
+        let (fields, two_rows) = if width_of(&all, &mono) + NAME_LEAST <= inner.width() {
+            (all, false)
+        } else if width_of(&few, &mono) + NAME_LEAST <= inner.width() {
+            (few, false)
+        } else {
+            (few, true)
+        };
+        let (name_rect, fields_rect, font, name_font) = if two_rows {
+            let middle = inner.center().y;
+            (
+                Rect::from_min_max(inner.min, Pos2::new(inner.right(), middle)),
+                Rect::from_min_max(Pos2::new(inner.left(), middle), inner.max),
+                theme::mono_font(TEXT),
+                theme::ui_font(TEXT),
+            )
+        } else {
+            let right = inner.right() - width_of(&fields, &mono) - gap;
+            (
+                Rect::from_min_max(inner.min, Pos2::new(right, inner.bottom())),
+                Rect::from_min_max(Pos2::new(right + gap, inner.top()), inner.max),
+                mono,
+                theme::ui_font(TEXT + 4.0),
+            )
+        };
+        widgets::text_in(painter, name_rect, Align2::LEFT_CENTER, &name, name_font, title.color());
+        drop(title);
+        // From the right: the last field ends at the display's edge.
+        let mut right = fields_rect.right();
+        for text in fields.iter().rev() {
+            let width = widgets::text_width(ui, text, font.clone());
+            let cell = Rect::from_min_max(Pos2::new(right - width, fields_rect.top()), Pos2::new(right, fields_rect.bottom()));
+            widgets::text_in(painter, cell, Align2::RIGHT_CENTER, text, font.clone(), label.color());
+            right -= width + gap;
         }
         if response.clicked() {
             self.tablet.sheet = if self.tablet.sheet == Sheet::Project { Sheet::None } else { Sheet::Project };
@@ -917,25 +968,43 @@ impl App {
             1 => self.do_action("track.selectNext", actions),
             _ => {}
         }
-        row.space(GAP);
-        let device_number = self
-            .selected_device
-            .as_ref()
-            .filter(|(t, _)| Some(*t) == track)
-            .map_or_else(|| "-".to_owned(), |(_, at)| number(at.0.first().copied().unwrap_or(0) + 1));
-        match stepper(ui, &mut row, "DEVICE", (&device_number, tint), "") {
-            -1 => self.do_action("device.selectPrevious", actions),
-            1 => self.do_action("device.selectNext", actions),
-            _ => {}
+        let mode = self.settings.view.tablet.deck(page);
+        // The mixer's middle bar has no device pair and one deck-mode button (mixer-rework.html);
+        // any page's has one deck-mode button where the seven would not fit without scrolling.
+        let mixer = page == Page::Mixer;
+        let room = rect.width() - 2.0 * INSET;
+        let one_mode = mixer || self.middle_bar_width(ui, page, mode) * LEAST_SQUEEZE > room;
+        if !mixer {
+            row.space(GAP);
+            let device_number = self
+                .selected_device
+                .as_ref()
+                .filter(|(t, _)| Some(*t) == track)
+                .map_or_else(|| "-".to_owned(), |(_, at)| number(at.0.first().copied().unwrap_or(0) + 1));
+            match stepper(ui, &mut row, "DEVICE", (&device_number, tint), "") {
+                -1 => self.do_action("device.selectPrevious", actions),
+                1 => self.do_action("device.selectNext", actions),
+                _ => {}
+            }
         }
         row.space(GAP * 2.0);
-        let mode = self.settings.view.tablet.deck(page);
-        for each in DeckMode::ALL {
-            let rect = row.take(width_for(ui, each.label()).clamp(72.0, 84.0));
-            if button(ui, rect, each.label(), "deck-mode", mode == each).clicked() {
-                self.settings.view.tablet.set_deck(page, each);
-                self.settings.view.tablet.set_folded(page, false);
-                self.settings_changed = true;
+        if one_mode {
+            let rect = row.take(deck_mode_width(ui));
+            if menu_button(ui, rect, mode.label(), "Deck mode", self.tablet.deck_menu).clicked() {
+                self.tablet.deck_menu = !self.tablet.deck_menu;
+            }
+            if self.tablet.deck_menu {
+                self.deck_mode_list(ui, rect, page, mode);
+            }
+        } else {
+            self.tablet.deck_menu = false;
+            for each in DeckMode::ALL {
+                let rect = row.take(width_for(ui, each.label()).clamp(72.0, 84.0));
+                if button(ui, rect, each.label(), "deck-mode", mode == each).clicked() {
+                    self.settings.view.tablet.set_deck(page, each);
+                    self.settings.view.tablet.set_folded(page, false);
+                    self.settings_changed = true;
+                }
             }
         }
         // From the right: FOLD or OPEN, then the page's own.
@@ -994,6 +1063,64 @@ impl App {
                     }
                 }
             }
+        }
+    }
+
+    /// The width the middle bar asks for on `page` with the deck in `mode` and all seven
+    /// deck-mode buttons: what decides whether it shows them or the one deck-mode button.
+    fn middle_bar_width(&self, ui: &Ui, page: Page, mode: DeckMode) -> f32 {
+        let pair = |word: &str| width_for(ui, &format!("< {word}")) + VALUE_BOX + width_for(ui, &format!("{word} >")) + 3.0 * GAP;
+        let mut width = width_for(ui, "SHIFT") + GAP * 4.0 + pair("TRACK") + pair("DEVICE");
+        width += DeckMode::ALL.iter().map(|m| width_for(ui, m.label()).clamp(72.0, 84.0) + GAP).sum::<f32>();
+        width += width_for(ui, "FOLD").max(width_for(ui, "OPEN")) + GAP;
+        if page == Page::Arranger {
+            width += width_for(ui, "FOLLOW") + GAP;
+        }
+        if matches!(mode, DeckMode::Steps | DeckMode::Pads | DeckMode::Keys | DeckMode::Chords) {
+            width += pair("BAR");
+        }
+        width
+    }
+
+    /// The deck's modes as a list of big buttons, four to a row, under the deck-mode button `at`
+    /// (over the deck) or, with the deck folded, above it. A tap picks one and closes the list,
+    /// as a tap anywhere else does.
+    fn deck_mode_list(&mut self, ui: &Ui, at: Rect, page: Page, mode: DeckMode) {
+        let ctx = ui.ctx().clone();
+        let cell = Vec2::new(deck_mode_width(ui).max(96.0), MIDDLE_BAR - 8.0);
+        let size = Vec2::new(cell.x * 4.0 + GAP * 5.0, cell.y * 2.0 + GAP * 3.0);
+        let screen = ctx.content_rect();
+        let below = screen.bottom() - at.bottom() > size.y + GAP * 2.0;
+        let top = if below { at.bottom() + GAP * 2.0 } else { at.top() - GAP * 2.0 - size.y };
+        let left = at.left().min(screen.right() - size.x - GAP).max(screen.left() + GAP);
+        let list = Rect::from_min_size(Pos2::new(left, top), size);
+        let id = Id::unique("tablet-deck-modes");
+        let mut picked = None;
+        egui::Area::new(id).order(egui::Order::Foreground).fixed_pos(list.min).show(&ctx, |ui| {
+            ui.set_min_size(size);
+            let _tablet = el::TABLET.attribute("kind", page.id()).enter();
+            let sheet = el::TABLET_SHEET.enter();
+            sheet.paint(ui.painter(), list);
+            for (index, each) in DeckMode::ALL.iter().enumerate() {
+                let (column, line) = (index % 4, index / 4);
+                let rect = Rect::from_min_size(
+                    list.min + Vec2::new(GAP + column as f32 * (cell.x + GAP), GAP + line as f32 * (cell.y + GAP)),
+                    cell,
+                );
+                if button(ui, rect, each.label(), "deck-mode", mode == *each).clicked() {
+                    picked = Some(*each);
+                }
+            }
+        });
+        if let Some(each) = picked {
+            self.settings.view.tablet.set_deck(page, each);
+            self.settings.view.tablet.set_folded(page, false);
+            self.settings_changed = true;
+            self.tablet.deck_menu = false;
+        } else if ctx.input(|i| i.pointer.any_pressed())
+            && ctx.input(|i| i.pointer.interact_pos()).is_some_and(|p| !list.contains(p) && !at.contains(p))
+        {
+            self.tablet.deck_menu = false;
         }
     }
 

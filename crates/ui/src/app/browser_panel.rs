@@ -42,6 +42,8 @@ impl App {
         // Tablet mode draws the same browser on a layer of its own, zoomed for fingers: every
         // row, tab and button [`TABLET_BROWSER_ZOOM`] times its size, over most of the page.
         if self.tablet_shows() {
+            // A full-height sheet: down over the middle bar and the deck to the window's foot.
+            let panel = Rect::from_min_max(panel.min, Pos2::new(panel.right(), ui.ctx().content_rect().bottom()));
             let zoom = tablet_browser_zoom(ui.ctx().pixels_per_point());
             let origin = panel.min;
             let logical = |r: Rect| Rect::from_min_size(origin + (r.min - origin) / zoom, r.size() / zoom);

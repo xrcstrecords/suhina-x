@@ -76,3 +76,12 @@ fn on_the_clip_page_the_d_pad_steps_the_selection_and_with_shift_moves_the_notes
     assert_eq!(clip_page_action(Key::ArrowDown, true), Some("pianoRoll.down"));
     assert_eq!(clip_page_action(Key::Enter, false), None);
 }
+
+#[test]
+fn a_name_that_starts_with_its_number_is_not_numbered_twice() {
+    assert_eq!(super::numbered(1, "1 MIDI"), "1 MIDI");
+    assert_eq!(super::numbered(10, "10-JD-800"), "10-JD-800");
+    assert_eq!(super::numbered(1, "OsTIrus PAD"), "1 OsTIrus PAD");
+    // 1 is not the start of 12.
+    assert_eq!(super::numbered(1, "12 Bass"), "1 12 Bass");
+}

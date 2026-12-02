@@ -29,8 +29,10 @@ runs a command or a menu item that exists, through `App::do_action` and `App::ru
   (`transport.stop`, `transport.play`, with SHIFT `transport.toggle`, `transport.toggleRecord`),
   BROWSE (`view.browser`), UNDO and REDO (`edit.undo`, `edit.redo`), the project display (`lcd`:
   the project's name, the CPU, the tempo, the project's key (such as `A MIN`, or `NO KEY`), the
-  position and the time; a narrow display keeps the tempo, the key and the position; a tap opens
-  the project sheet, where the key is set), the page buttons LAUNCH, ARRANGE, MIXER, CLIP and DEVICE, `< ARR`
+  position and the time, each whole, packed from the right with the name in what is left; a
+  narrow display keeps the tempo, the key and the position, and where those leave no room for the
+  name, the name goes on a row of its own above them; a tap opens the project sheet, where the key
+  is set), the page buttons LAUNCH, ARRANGE, MIXER, CLIP and DEVICE, `< ARR`
   (`launcher.backToArrangement`, lit while launched clips override the arrangement) and MENU.
 - **Middle bar** (`tablet-bar[kind="middle"]`): SHIFT (latched by a tap, or held by a finger
   while another one plays: finer drags on the deck and the mixer, and play goes on from where it
@@ -39,7 +41,11 @@ runs a command or a menu item that exists, through `App::do_action` and `App::ru
   (`device.selectPrevious`, `device.selectNext`), each pair with the current number in a small box
   between (`label[kind="value"]`, with the selected track's color as its `color` attribute), the
   deck's modes PADS, KEYS, CHORDS, KNOBS, MUTE, MIX and STEPS, the page's own buttons, and FOLD or OPEN for
-  the deck.
+  the deck. Where the seven modes would make the bar scroll, and always on the mixer page, they
+  are one button with the current mode's word and a chevron (`button[kind="menu"]`, "Deck mode"):
+  a tap opens the seven as big buttons, four to a row, over the deck (above the bar when the deck
+  is folded); a tap on one picks it, a tap elsewhere or Escape closes the list. The mixer page's
+  middle bar has no `< DEVICE` and `DEVICE >`.
 - **The page** in the middle, and the **deck** (`deck[kind]`) along the bottom: open on every page
   by default; each page keeps its own deck mode and whether its deck is folded
   (`tablet_decks`, `tablet_deck_folded`).
@@ -61,7 +67,10 @@ runs a command or a menu item that exists, through `App::do_action` and `App::ru
   `< BANK` and `BANK >` on the middle bar (the box between shows the bank, such as `1-8`) or a
   swipe across the strips, never with narrower strips. Each strip is tinted with its track's color
   under a solid name block (`strip-name`: the track's number and name); the selected track's strip
-  has a solid outline, the others a dotted one; a tap on the name selects the track. Top to
+  has a solid outline, the others a dotted one; a tap on the name selects the track. A name that
+  already starts with the track's number (`# MIDI` is shown as `1 MIDI`, `10-JD-800`) is not
+  numbered twice, here and on the MUTE pads; a return track's strip shows its name alone (`A
+  RETURN`). Top to
   bottom:
   - the part the middle bar's MIX, I/O and DEVICES choose (`button[kind="page-mode"]`), the only
     part that changes, as tall in every mode:
@@ -70,7 +79,8 @@ runs a command or a menu item that exists, through `App::do_action` and `App::ru
       a drag on the row moves it by how far it went, a double tap resets it (pan to the center, a
       send off) (`track.setPan`, `track.setSend`);
     - I/O: three big pills IN, OUT and MIDI TO (`button[kind="pill"]`, outlined in the track's
-      color while it routes something). A pill opens one big list over the mixer
+      color while it routes something; a pill too narrow for its word and its route side by side
+      shows the word over the route). A pill opens one big list over the mixer
       (`tablet-sheet`, its rows `list-row[kind="sheet"]` as big as the browser's): IN lists the
       MIDI inputs (All ins, the ports, No input) of a MIDI track or the audio inputs of an audio
       track, with the channel as `< CHANNEL` [n] `CHANNEL >` and Monitor (IN, AUTO, OFF) along
@@ -131,7 +141,7 @@ do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
 - **PADS**: sixteen pads in two rows from C1, or, when the project has a key, the keys of its
   scale up from its root (the root's pads `deck-pad[kind="root"]`). `< BAR` and `BAR >` move
   them by an octave.
-- **KEYS**: two octaves of keys from C3, the same way; with a project key, each key says whether
+- **KEYS**: two octaves of keys from C3 (key 60), the same way; with a project key, each key says whether
   it is in the scale (`deck-pad[scale="in"]`, `"out"`, `"root"`).
 - **CHORDS**: the chords of the project's key (C major when it has none): the bottom row the
   triads on each degree of its scale, I to vii and I an octave up, the top row their sevenths, as
@@ -149,11 +159,14 @@ do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
 
 ## Sheets
 
-- **Browser**: BROWSE opens the browser over four fifths of the page's width, the same browser
+- **Browser**: BROWSE opens the browser over four fifths of the page's width and its whole
+  height, down over the middle bar and the deck, the same browser
   with every function it has, zoomed so its words are as high on the screen as the theme's
   `tablet-browser { font-size }` says, in the screen's own pixels at any interface scale (EITR
   Dotted: 37 px, a 14 pt file dialog at double scale; 1.9 times its size where a theme sets
   none): its search, places, categories and rows are big enough for a finger. The lists and menus it opens come up at the same size.
+- The menu grid, its pages of Settings and the project sheet cover the page, the middle bar and
+  the deck down to the window's foot.
 - **Menu** (`menu-grid`): a page of big icons with a name under each (`menu-tile` with its
   `menu-icon`): one for each page of Settings, then SYSTEM where Options › System settings… is in
   the menu ([ui-settings](ui-settings.md) › System settings; it opens the system's own settings and

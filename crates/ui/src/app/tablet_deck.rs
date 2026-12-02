@@ -403,7 +403,8 @@ impl App {
     /// Two octaves of keys from C3 (the octave buttons move them); with a project key, the keys
     /// of its scale are marked (`deck-pad[kind][scale]`).
     fn deck_keys(&mut self, ui: &mut Ui, rect: Rect, grid: &TrackGrid, actions: &mut Vec<Action>) {
-        let base = 48 + 12 * self.tablet.octave;
+        // 60 is C3 (`key_name`), as the pads' 36 is C1.
+        let base = 60 + 12 * self.tablet.octave;
         let scale = self.project_key();
         const WHITE: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
         const BLACK: [(i32, f32); 5] = [(1, 1.0), (3, 2.0), (6, 4.0), (8, 5.0), (10, 6.0)];
@@ -605,7 +606,7 @@ impl App {
                 rect.left() + (index % 8) as f32 * (size.x + 6.0),
                 rect.top() + (index / 8) as f32 * (size.y + 6.0),
             );
-            let label = format!("{} {}", index + 1, column.name.to_uppercase());
+            let label = super::tablet::numbered(index + 1, &column.name).to_uppercase();
             let response = pad(
                 ui,
                 Rect::from_min_size(at, size),
