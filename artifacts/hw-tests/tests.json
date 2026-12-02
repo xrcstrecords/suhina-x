@@ -338,7 +338,7 @@
           "id": "S20",
           "item": "B5 (tablet UI crawl fixes)",
           "title": "B5 retest: lists on screen, middle bar, main out, MIDI To, X panel shortcuts",
-          "where": "eitr-x, Suhina d5f2694d in tablet mode, a new Untitled project.",
+          "where": "eitr-x, Suhina 55aae900 in tablet mode, a new Untitled project.",
           "steps": [
             "MENU > PROJECTS, tap Backup interval: the list hangs under the field and is whole on the screen. Try one drop-down on AUDIO and MIDI too.",
             "DEVICE page, + DEVICE: the quick add list is in the middle of the screen, above the keyboard, nothing cut at the right.",
