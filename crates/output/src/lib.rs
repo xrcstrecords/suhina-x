@@ -891,7 +891,7 @@ impl Output {
             Some((driver, hold)) => (Some(driver), hold),
             None => (None, None),
         };
-        let range = devices::buffer_range(supported.buffer_size());
+        let range = devices::hardware_floor(&host, &device, devices::buffer_range(supported.buffer_size()));
         let chosen = choice.buffer_frames.filter(|_| !driver_keeps_size);
         let fitted = match &driver {
             // Asked for no size, the driver plays the size it prefers: the engine renders in it
