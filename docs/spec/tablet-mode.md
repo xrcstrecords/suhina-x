@@ -153,8 +153,9 @@ controller's keys do; any other track plays them through its instrument as the p
 do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
 
 - **PADS**: sixteen pads in two rows from C1, or, when the project has a key, the keys of its
-  scale up from its root (the root's pads `deck-pad[kind="root"]`). `< BAR` and `BAR >` move
-  them by an octave.
+  scale up from its root (the root's pads `deck-pad[kind="root"]`). `< OCT` and `OCT >` move
+  them by an octave (KEYS and CHORDS too); KNOBS, MUTE and MIX keep the pair's room free on the
+  middle bar, so its buttons stay where they are whichever mode is picked.
 - **KEYS**: two octaves of keys from C3 (key 60), the same way; with a project key, each key says whether
   it is in the scale (`deck-pad[scale="in"]`, `"out"`, `"root"`).
 - **CHORDS**: the chords of the project's key (C major when it has none): the bottom row the
@@ -227,6 +228,11 @@ it a black box in a dotted frame and pill buttons, the one that answers filled w
 system's own file dialog is not part of it. In the New or open dialog's lists a row's name comes
 first, whole where it fits, and its note (tracks and returns, a folder) takes what is left beside
 it, cut to that or left out: the two never lie over each other.
+
+The drop-down lists, menus and tooltips that a zoomed part (a page of Settings, a dialog, the
+clip page's column) opens come up zoomed as well, hanging from what opened them and moved in so
+none of them is past an edge of the screen; quick add's list stays in the middle of the screen.
+While the keyboard on the screen is up, they and the dialogs sit above it.
 
 ## Keyboard
 

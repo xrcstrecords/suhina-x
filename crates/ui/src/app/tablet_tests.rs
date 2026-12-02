@@ -113,3 +113,28 @@ fn a_list_egui_places_by_a_zoomed_field_is_zoomed_round_where_it_hangs_from() {
     assert_eq!((t * low).bottom(), 1080.0);
     assert_eq!((t * low).left(), 800.0);
 }
+
+#[test]
+fn a_list_placed_on_the_window_stays_on_the_screen_and_above_the_keyboard_when_zoomed() {
+    let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1920.0, 1080.0));
+    let room = Rect::from_min_max(Pos2::ZERO, Pos2::new(1920.0, 750.0));
+    // Quick add's list in the window's middle (400 by 300 points), zoomed twice: still in the
+    // middle across, and above the keyboard's top.
+    let list = Rect::from_center_size(Pos2::new(960.0, 540.0), Vec2::new(400.0, 300.0));
+    let shown = fit_zoomed(list, 2.0, screen, room, true) * list;
+    assert!((shown.center().x - 960.0).abs() < 1.0);
+    assert!(shown.bottom() <= 750.0 + 0.01 && shown.top() >= 0.0);
+    assert!((shown.width() - 800.0).abs() < 0.01);
+    // A list near the right edge hanging from its corner comes back onto the screen.
+    let right = Rect::from_min_size(Pos2::new(1700.0, 100.0), Vec2::new(200.0, 100.0));
+    let shown = fit_zoomed(right, 2.0, screen, screen, false) * right;
+    assert_eq!(shown.right(), 1920.0);
+    assert_eq!(shown.top(), 100.0);
+    // A dialog under the keyboard's top moves up by as much, never past the screen's top.
+    let base = egui::emath::TSTransform::new(Vec2::ZERO, 2.0);
+    let dialog = Rect::from_min_size(Pos2::new(100.0, 150.0), Vec2::new(400.0, 300.0));
+    let moved = above_keyboard(base, dialog, room) * dialog;
+    assert_eq!(moved.bottom(), 750.0);
+    let tall = Rect::from_min_size(Pos2::new(100.0, 20.0), Vec2::new(400.0, 500.0));
+    assert_eq!((above_keyboard(base, tall, room) * tall).top(), 0.0);
+}

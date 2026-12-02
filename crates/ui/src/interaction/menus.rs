@@ -54,13 +54,25 @@ pub struct MidiTo<'a> {
 
 /// The tracks `track`'s MIDI To can name: every other track that plays notes, with whether it
 /// is refused because its own MIDI output leads back to `track`.
+/// Each is named as its lane is: its `#` read as its number (`# MIDI` is `2 MIDI`).
 pub fn midi_targets(project: &suhina_engine::model::Project, track: TrackId) -> Vec<(TrackId, String, bool)> {
-    project
-        .tracks
-        .iter()
-        .filter(|t| t.id != track && t.content.notes && !t.folder)
-        .map(|t| (t.id, t.name.clone(), project.midi_route_cycles(track, t.id)))
-        .collect()
+    use suhina_engine::model::ChannelRole;
+    let mut number = 0;
+    let mut targets = Vec::new();
+    for t in &project.tracks {
+        // Numbered as the lanes are: every track but the main one and the returns.
+        let role = t.channel.and_then(|id| project.channel(id)).map(|c| c.role);
+        match role {
+            Some(ChannelRole::Master) => continue,
+            Some(ChannelRole::Effect) => {}
+            _ => number += 1,
+        }
+        if t.id != track && t.content.notes && !t.folder {
+            let name = suhina_engine::model::names::shown_with_number(&t.name, number);
+            targets.push((t.id, name, project.midi_route_cycles(track, t.id)));
+        }
+    }
+    targets
 }
 
 /// How a track's MIDI To reads: "No output", the port, or the track's name, with the channel.

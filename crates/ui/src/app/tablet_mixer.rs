@@ -596,7 +596,10 @@ impl App {
         let row_h = (layout.top.height() - GAP * 2.0) / 3.0;
         let out = Rect::from_min_size(layout.top.min, Vec2::new(layout.top.width(), row_h));
         let device = if grid.output_device.is_empty() { "No device" } else { grid.output_device.as_str() };
-        pill(ui, out, "OUT", device, "Main out", true, Color32::WHITE, false);
+        // The main out is the audio device: a tap opens Settings › Audio, where it is chosen.
+        if pill(ui, out, "OUT", device, "Main out", true, Color32::WHITE, false).clicked() {
+            self.tablet.sheet = super::tablet::Sheet::Settings(crate::settings::settings_view::Page::Audio);
+        }
         let level = self.view.meters.main;
         self.peak_readout(ui, layout.peak, MAIN_PEAK, &level, None, actions);
         let area = layout.fader;

@@ -652,6 +652,42 @@ impl App {
         self.follow_popups(ctx);
     }
 
+    /// At the end of a frame: the menus, lists and dialogs zoomed with a part of tablet mode put
+    /// where they can be seen whole. A drop-down's list, a menu, a tooltip or a list of the app's
+    /// own (quick add) is placed by egui on the window's own points, next to what opened it or in
+    /// the window's middle: zoomed round the part's corner as well it would land far from there,
+    /// past the screen's right and bottom edges. Those are zoomed round their own place instead,
+    /// kept on the screen and, while the keyboard on the screen is up, above it. A dialog drawn in
+    /// the part's own points keeps the part's zoom, moved up above the keyboard while it is up.
+    pub(super) fn tablet_refit(&mut self, ctx: &egui::Context) {
+        if self.tablet.zoomed_layers.is_empty() {
+            return;
+        }
+        let declared = crate::kit::floating::declared(ctx);
+        let screen = ctx.content_rect();
+        let keys = &self.tablet.keyboard;
+        let keyboard_up = self.tablet_shows() && keys.target.is_some() && keys.hidden_for != keys.target;
+        let room = if keyboard_up {
+            Rect::from_min_max(screen.min, Pos2::new(screen.right(), screen.bottom() - super::tablet_keyboard::KEYBOARD))
+        } else {
+            screen
+        };
+        for (layer, base) in &self.tablet.zoomed_layers {
+            let Some(rect) = ctx.memory(|m| m.area_rect(layer.id)) else { continue };
+            let kind = declared.get(&layer.id).copied();
+            let transform = match kind {
+                Some(crate::kit::floating::Kind::Own) => above_keyboard(*base, rect, room),
+                Some(crate::kit::floating::Kind::Popup) => fit_zoomed(rect, base.scaling, screen, room, true),
+                // egui's own lists, menus and tooltips: zoomed round the point they hang from.
+                _ => match egui::AreaState::load(ctx, layer.id).and_then(|state| state.pivot_pos) {
+                    Some(pivot) => popup_transform(rect, pivot, base.scaling, room),
+                    None => fit_zoomed(rect, base.scaling, screen, room, false),
+                },
+            };
+            ctx.set_transform_layer(*layer, transform);
+        }
+    }
+
     /// Out of tablet mode, the menus and lists once zoomed with a part of it are drawn as they
     /// are again.
     pub(super) fn tablet_unzoom(&mut self, ctx: &egui::Context) {
@@ -1139,14 +1175,15 @@ impl App {
                 {
                     self.tablet.follow = !self.tablet.follow;
                 }
-                // The bar of the steps, or the octave of the pads and keys.
-                // < BAR and BAR > choose the bar in STEPS and the octave in PADS and KEYS.
+                // The bar of the steps (< BAR, BAR >), or the octave of the pads, keys and chords
+                // (< OCT, OCT >). The other modes keep the pair's room free, so the bar's buttons
+                // stay where they are, under the finger, whichever mode is picked.
                 if matches!(mode, DeckMode::Steps | DeckMode::Pads | DeckMode::Keys | DeckMode::Chords) {
-                    let shown = match mode {
-                        DeckMode::Steps => number(self.tablet.bar + 1),
-                        _ => self.tablet.octave.to_string(),
+                    let (word, shown) = match mode {
+                        DeckMode::Steps => ("BAR", number(self.tablet.bar + 1)),
+                        _ => ("OCT", self.tablet.octave.to_string()),
                     };
-                    match (stepper_right(ui, &mut row, "BAR", (&shown, self.track_tint(self.tablet_track())), ""), mode)
+                    match (stepper_right(ui, &mut row, word, (&shown, self.track_tint(self.tablet_track())), ""), mode)
                     {
                         (-1, DeckMode::Steps) => self.tablet.bar = self.tablet.bar.saturating_sub(1),
                         (1, DeckMode::Steps) => self.tablet.bar = (self.tablet.bar + 1).min(999),
@@ -1154,6 +1191,10 @@ impl App {
                         (1, _) => self.tablet.octave = (self.tablet.octave + 1).min(4),
                         _ => {}
                     }
+                } else {
+                    let _ = row.take_right(width_for(ui, "BAR >"));
+                    let _ = row.take_right(VALUE_BOX);
+                    let _ = row.take_right(width_for(ui, "< BAR"));
                 }
             }
         }
@@ -1171,9 +1212,9 @@ impl App {
         if page == Page::Arranger {
             width += width_for(ui, "FOLLOW") + GAP;
         }
-        if matches!(mode, DeckMode::Steps | DeckMode::Pads | DeckMode::Keys | DeckMode::Chords) {
-            width += pair("BAR");
-        }
+        // The pair < BAR / BAR > (or < OCT / OCT >), or its room kept free: every mode asks the same.
+        let _ = mode;
+        width += pair("BAR");
         width
     }
 
@@ -1417,6 +1458,36 @@ fn popup_transform(popup: Rect, pivot: Pos2, zoom: f32, window: Rect) -> egui::e
         shift(shown.top(), shown.bottom(), window.top(), window.bottom()),
     );
     egui::emath::TSTransform::new(zoomed.translation + delta, zoom)
+}
+
+/// The transform that draws `rect` (a list placed on the window's own points) `zoom` times its
+/// size inside `room` (the screen above the keyboard on the screen), on the `screen` when it is
+/// taller than `room`: zoomed round its top left corner, where it hangs from what opened it,
+/// or, `centered`, round the point that keeps it as far into the screen as it is (a list in the
+/// window's middle stays there); then moved in so none of it is past an edge.
+pub(super) fn fit_zoomed(rect: Rect, zoom: f32, screen: Rect, room: Rect, centered: bool) -> egui::emath::TSTransform {
+    let size = rect.size() * zoom;
+    let room = if size.y > room.height() { Rect::from_min_max(room.min, Pos2::new(room.right(), screen.bottom())) } else { room };
+    let place = |at: f32, len: f32, lo: f32, hi: f32, zoomed: f32| -> f32 {
+        let start = if centered && hi - lo > len {
+            let share = ((at - lo) / (hi - lo - len)).clamp(0.0, 1.0);
+            at - (zoomed - len) * share
+        } else {
+            at
+        };
+        start.min(hi - zoomed).max(lo)
+    };
+    let x = place(rect.left(), rect.width(), room.left(), room.right(), size.x);
+    let y = place(rect.top(), rect.height(), room.top(), room.bottom(), size.y);
+    egui::emath::TSTransform::new(Vec2::new(x, y) - rect.min.to_vec2() * zoom, zoom)
+}
+
+/// `base` (a dialog drawn in a zoomed part's own points) moved up so the dialog `rect` ends above
+/// the bottom of `room` (the keyboard on the screen's top), as far as the screen's top allows.
+pub(super) fn above_keyboard(base: egui::emath::TSTransform, rect: Rect, room: Rect) -> egui::emath::TSTransform {
+    let shown = base * rect;
+    let up = (shown.bottom() - room.bottom()).max(0.0).min((shown.top() - room.top()).max(0.0));
+    egui::emath::TSTransform { translation: base.translation - Vec2::new(0.0, up), ..base }
 }
 
 #[cfg(test)]
