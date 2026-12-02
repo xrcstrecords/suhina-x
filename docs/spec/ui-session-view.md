@@ -120,6 +120,15 @@ The wheel scrolls the view (Shift and the wheel, or a sideways swipe, along the 
 Holding the middle mouse button over the slots, the headers or the mixer moves the view with
 the pointer both ways, as in the Arrangement, with a grabbing cursor; nothing under it is
 clicked, launched or selected (#920).
+**One finger (or the left button)** dragged from where nothing takes a drag (an empty slot,
+the space right of the tracks, the scene column, a mixer strip's background) moves the view the
+same way: both ways over the slots, sideways over the mixer; let go, it glides on and slows to a
+stop. A drag on a clip still moves the clip, on a header still moves the track, on a control
+still sets it; a tap still selects or launches. While the tracks do not all fit, a **scroll
+bar** runs along the bottom of the slots (12 points): its
+thumb shows the part in view, and dragging it or tapping the bar moves the view sideways.
+Swiping never switches the view. An empty slot's
+stop button stops on the release, not the press, so a swipe that starts on it stops nothing.
 
 ### Track header
 

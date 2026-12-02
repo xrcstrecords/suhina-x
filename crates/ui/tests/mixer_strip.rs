@@ -983,3 +983,39 @@ fn ctrl_d_duplicates_a_device_picked_in_a_strips_list() {
         assert_eq!(devices(&harness).map(|d| d.len()), Some(2), "{preset:?}: one undo step");
     }
 }
+
+/// More tracks than fit: a drag that starts on an empty slot scrolls the Launcher sideways
+/// (a swipe), and the scroll bar under the tracks shows.
+#[test]
+fn a_swipe_on_empty_slots_scrolls_the_tracks() {
+    let mut harness = window_at(OUTPUT_AT);
+    for n in 0..12 {
+        harness
+            .state_mut()
+            .projects_mut()
+            .execute("track.add", &serde_json::json!({ "kind": "midi", "name": format!("Extra {n}") }))
+            .unwrap();
+    }
+    harness.run();
+    assert!(harness.query_by_label("Tracks scroll bar").is_some(), "the tracks do not fit: the bar shows");
+    // The column's header names it; the drag starts in its slots, under the header.
+    let header = |h: &Harness<'static, App>| h.get_by_label("Track Extra 1").rect();
+    let before = header(&harness);
+    assert!(harness.query_by_label("Track Extra 11").is_none(), "not in view yet");
+    let from = before.center_bottom() + vec2(0.0, 40.0);
+    harness.hover_at(from);
+    harness.step();
+    harness.drag_at(from);
+    harness.step();
+    for share in [0.1, 0.3, 0.6, 1.0] {
+        harness.hover_at(from - vec2(200.0 * share, 0.0));
+        harness.step();
+    }
+    harness.drop_at(from - vec2(200.0, 0.0));
+    harness.step();
+    // Let go, the view glides on a little and stops.
+    harness.run_steps(150);
+    // The tracks right of the view came into it, and the first ones went out of it.
+    assert!(harness.query_by_label("Track Extra 11").is_some(), "scrolled (and glided) to the last tracks");
+    assert!(harness.query_by_label("Track Drums").is_none(), "the first track left the view");
+}

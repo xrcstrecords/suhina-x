@@ -90,3 +90,31 @@ fn ctrl_and_shift_clicks_select_several_slots() {
     state.clear_slots();
     assert!(state.picked_slots().is_empty());
 }
+
+#[test]
+fn a_swipe_glides_to_a_stop() {
+    use super::glide;
+    let (moved, after) = glide(egui::vec2(1000.0, 0.0), 0.1);
+    assert!((moved.x - 100.0).abs() < 0.01);
+    assert!(after.x < 1000.0 && after.x > 0.0);
+    // Slow enough: it stops.
+    assert_eq!(glide(egui::vec2(5.0, 0.0), 0.1), (egui::Vec2::ZERO, egui::Vec2::ZERO));
+    // It comes to rest within a few seconds of frames.
+    let mut v = egui::vec2(3000.0, 0.0);
+    for _ in 0..300 {
+        v = glide(v, 1.0 / 60.0).1;
+    }
+    assert_eq!(v, egui::Vec2::ZERO);
+}
+
+#[test]
+fn the_scroll_bar_thumb_shows_the_part_in_view_and_moves_it() {
+    use super::{scroll_at, thumb};
+    // Half the content shows: the thumb is half the track; scrolled to the end it ends there.
+    assert_eq!(thumb(100.0, 500.0, 1000.0, 0.0, 10.0), (0.0, 50.0));
+    assert_eq!(thumb(100.0, 500.0, 1000.0, 500.0, 10.0), (50.0, 50.0));
+    // All of it fits: the thumb fills the track.
+    assert_eq!(thumb(100.0, 500.0, 400.0, 0.0, 10.0), (0.0, 100.0));
+    // The thumb put halfway along its room scrolls halfway.
+    assert!((scroll_at(25.0, 100.0, 500.0, 1000.0, 10.0) - 250.0).abs() < 0.01);
+}

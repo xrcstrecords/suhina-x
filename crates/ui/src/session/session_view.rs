@@ -110,6 +110,10 @@ pub struct SessionViewState {
     /// The middle button is held after being pressed over the view: the view follows the
     /// pointer both ways, as the Arrangement's does (#920).
     pub(crate) panning: bool,
+    /// The speed a one-finger swipe let go of keeps scrolling the view at, in points a second
+    /// (it slows to a stop), and the thumb of the scroll bar under the tracks being dragged.
+    pub(crate) swipe_velocity: Vec2,
+    pub(crate) scrollbar_drag: bool,
     /// A track to scroll into view on the next frame: one just added or selected from the
     /// keyboard (#918).
     pub reveal: Option<TrackId>,
@@ -298,6 +302,35 @@ impl SessionViewState {
     }
 }
 
+/// One frame `dt` long of a swipe's glide at `velocity` (points a second, as the finger left
+/// it): how far the view moves, and the velocity after, slowed by friction to zero.
+pub(crate) fn glide(velocity: Vec2, dt: f32) -> (Vec2, Vec2) {
+    /// How fast a glide slows: its speed falls to about a twentieth in a second.
+    const FRICTION: f32 = 3.0;
+    if velocity.length() < 20.0 {
+        return (Vec2::ZERO, Vec2::ZERO);
+    }
+    (velocity * dt, velocity * (-FRICTION * dt).exp())
+}
+
+/// The thumb of a scroll bar `track` long over content `content` long, of which a view `view`
+/// long shows from `scroll`: its start along the track and its length (at least `least`).
+pub(crate) fn thumb(track: f32, view: f32, content: f32, scroll: f32, least: f32) -> (f32, f32) {
+    if content <= view || content <= 0.0 {
+        return (0.0, track);
+    }
+    let length = (track * view / content).clamp(least.min(track), track);
+    let start = (track - length) * (scroll / (content - view)).clamp(0.0, 1.0);
+    (start, length)
+}
+
+/// The scroll that puts the thumb ([`thumb`]) at `start` along its track.
+pub(crate) fn scroll_at(start: f32, track: f32, view: f32, content: f32, least: f32) -> f32 {
+    let (_, length) = thumb(track, view, content, 0.0, least);
+    let room = track - length;
+    if room <= 0.0 { 0.0 } else { (start / room).clamp(0.0, 1.0) * (content - view).max(0.0) }
+}
+
 /// Where a key moves the selected slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
@@ -441,6 +474,33 @@ pub fn show(
         if !over_field {
             let delta = ui.input(|i| i.smooth_scroll_delta());
             state.scroll -= delta;
+        }
+    }
+    // A one-finger (or left-button) drag that starts where nothing takes a drag (an empty
+    // slot, the space beside the tracks, the scene column, a strip's background) scrolls the
+    // view: both ways over the slots, sideways over the mixer. A clip, a header and a control
+    // keep their own drags; a tap still selects or launches. Let go, it glides to a stop.
+    let dt = ui.input(|i| i.stable_dt).clamp(0.001, 0.1);
+    let grid_area = Rect::from_min_max(area.min, Pos2::new(area.right(), mixer.top() - 1.0));
+    let swipes = [
+        (ui.interact(grid_area, Id::unique("session-swipe"), Sense::drag()), Vec2::new(1.0, 1.0)),
+        (ui.interact(mixer, Id::unique("session-mixer-swipe"), Sense::drag()), Vec2::new(1.0, 0.0)),
+    ];
+    let mut swiping = false;
+    for (response, axes) in &swipes {
+        if response.dragged_by(egui::PointerButton::Primary) {
+            let moved = response.drag_delta() * *axes;
+            state.scroll -= moved;
+            state.swipe_velocity = moved / dt;
+            swiping = true;
+        }
+    }
+    if !swiping {
+        let (glide, velocity) = glide(state.swipe_velocity, dt);
+        state.scroll -= glide;
+        state.swipe_velocity = velocity;
+        if velocity != Vec2::ZERO {
+            ui.ctx().request_repaint();
         }
     }
     // Free movement with the middle button held over the view: it follows the pointer both
@@ -853,7 +913,40 @@ pub fn show(
     }
     let bounds = mixer_bounds(area.height(), grid.scenes.len(), rows_top + rows_bottom);
     mixer_edge(ui, &painter, (area, mixer), mixer_height, bounds, state);
+    // The scroll bar under the tracks, over the bottom of the slots, while they do not all fit:
+    // its thumb dragged, or the bar tapped, moves the view sideways.
+    let room = crate::interaction::empty_space::empty_space_width(ui);
+    let content = content_width + room;
+    let view = tracks_clip.width();
+    if content > view + 1.0 {
+        let bar = Rect::from_min_max(
+            Pos2::new(tracks_clip.left(), mixer.top() - 1.0 - SCROLLBAR),
+            Pos2::new(tracks_clip.right(), mixer.top() - 1.0),
+        );
+        let response = ui.interact(bar, Id::unique("session-scrollbar"), Sense::click_and_drag());
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ScrollBar, true, "Tracks scroll bar"));
+        let (start, length) = thumb(bar.width(), view, content, state.scroll.x, SCROLLBAR * 2.0);
+        let thumb_rect = Rect::from_min_size(Pos2::new(bar.left() + start, bar.top()), Vec2::new(length, bar.height()));
+        if response.drag_started() || response.clicked() {
+            state.scrollbar_drag = true;
+        }
+        if let Some(pointer) = response.interact_pointer_pos().filter(|_| state.scrollbar_drag) {
+            // The thumb's middle follows the finger.
+            let at = pointer.x - bar.left() - length / 2.0;
+            state.scroll.x = scroll_at(at, bar.width(), view, content, SCROLLBAR * 2.0);
+            state.swipe_velocity = Vec2::ZERO;
+        }
+        if !response.dragged() && !response.is_pointer_button_down_on() {
+            state.scrollbar_drag = false;
+        }
+        let ink = crate::kit::element::hint_ink();
+        painter.rect_filled(bar, 0.0, ink.gamma_multiply(0.15));
+        painter.rect_filled(thumb_rect.shrink(2.0), SCROLLBAR / 2.0, ink.gamma_multiply(0.7));
+    }
 }
+
+/// How tall the scroll bar under the tracks is, in points.
+const SCROLLBAR: f32 = 12.0;
 
 /// The main strip's metronome button: a click turns the click on or off; held, a slider shows
 /// over it and dragging up or down sets the click's level until the button is let go; the
@@ -1479,7 +1572,12 @@ fn column_body(
         let pulse = if slot.state == SlotState::Queued { motion::pulse(ui.ctx()) } else { 1.0 };
         // The launch button launches as the pointer goes down, and releases a gate or repeat
         // clip as it goes up. A playing trigger clip's press stops it instead.
-        if slot.state != SlotState::Empty
+        // An empty slot's stop button stops on the click (the release), not the press: a swipe
+        // that starts on it scrolls the view and stops nothing.
+        if slot.state == SlotState::EmptyStop && launch.as_ref().is_some_and(Response::clicked) {
+            actions.push(Action::new("clip.launch", json!({ "track": column.track.0, "scene": scene })));
+        }
+        if !matches!(slot.state, SlotState::Empty | SlotState::EmptyStop)
             && let Some(response) = &launch
             && crate::session::slot_launch::press_and_release(
                 ui,
