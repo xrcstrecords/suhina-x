@@ -701,7 +701,12 @@ impl App {
             let kind = declared.get(&layer.id).copied();
             let transform = match kind {
                 Some(crate::kit::floating::Kind::Own) => above_keyboard(*base, rect, room),
-                Some(crate::kit::floating::Kind::Popup) => fit_zoomed(rect, base.scaling, screen, room, true),
+                // A list of the app's own (quick add) zoomed only as far as it fits above the
+                // keyboard, whole: smaller words beat rows hidden under the keys.
+                Some(crate::kit::floating::Kind::Popup) => {
+                    let zoom = base.scaling.min(room.height() / rect.height().max(1.0)).max(1.0);
+                    fit_zoomed(rect, zoom, screen, room, true)
+                }
                 // egui's own lists, menus and tooltips: zoomed round the point they hang from.
                 _ => match egui::AreaState::load(ctx, layer.id).and_then(|state| state.pivot_pos) {
                     Some(pivot) => popup_transform(rect, pivot, base.scaling, room),
