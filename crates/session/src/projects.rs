@@ -121,6 +121,11 @@ struct Devices {
     /// When the audio system was last asked whether the chosen device is back, while the
     /// output plays in its place.
     output_watched: Option<std::time::Instant>,
+    /// How long to wait before the next look while the output plays in place of the chosen
+    /// device: [`OUTPUT_WATCH`], doubled after each look that found the device there but could
+    /// not open it, up to [`OUTPUT_WATCH_MOST`]. A device that is listed but will not open was
+    /// otherwise opened every 3 s, and each try held the window for over a second.
+    output_watch_wait: Option<std::time::Duration>,
     /// How many times an output was opened: each opening asked an ASIO driver for its sizes
     /// anew, so Settings › Audio lists the devices again when this changes.
     outputs_opened: u64,
@@ -160,6 +165,8 @@ pub struct Projects {
 const OUTPUT_RETRY: std::time::Duration = std::time::Duration::from_secs(2);
 /// How often an output playing in place of the chosen device looks whether it is back.
 const OUTPUT_WATCH: std::time::Duration = std::time::Duration::from_secs(3);
+/// The longest wait between looks for a chosen device that is listed but would not open.
+const OUTPUT_WATCH_MOST: std::time::Duration = std::time::Duration::from_secs(300);
 const PROJECT: Param = param("project", ParamType::Integer, "project id, from project.list");
 
 static PROJECT_COMMANDS: &[CommandSpec<Projects>] = &[
@@ -576,6 +583,7 @@ impl Projects {
         }
         self.devices.output_choice = choice;
         self.devices.output_watched = None;
+        self.devices.output_watch_wait = None;
         self.share_track_input();
     }
 
@@ -1333,7 +1341,8 @@ impl Projects {
     /// asking at most every [`OUTPUT_WATCH`].
     fn return_to_chosen(&mut self) -> Vec<String> {
         let Some(system) = self.devices.audio.clone() else { return Vec::new() };
-        if self.devices.output_watched.is_some_and(|t| t.elapsed() < OUTPUT_WATCH) {
+        let wait = self.devices.output_watch_wait.unwrap_or(OUTPUT_WATCH);
+        if self.devices.output_watched.is_some_and(|t| t.elapsed() < wait) {
             return Vec::new();
         }
         self.devices.output_watched = Some(std::time::Instant::now());
@@ -1346,8 +1355,15 @@ impl Projects {
         // Gone again meanwhile: it plays in place of it again, and the next look tries again.
         let now = self.session_mut(None).ok().and_then(|s| s.player()).and_then(crate::Player::output_info);
         match now {
-            Some(info) if !info.fallback => vec![format!("the audio device {} is back; it plays again", info.device)],
-            _ => Vec::new(),
+            Some(info) if !info.fallback => {
+                self.devices.output_watch_wait = None;
+                vec![format!("the audio device {} is back; it plays again", info.device)]
+            }
+            _ => {
+                // Listed, yet it did not open: look again later and later.
+                self.devices.output_watch_wait = Some((wait * 2).min(OUTPUT_WATCH_MOST));
+                Vec::new()
+            }
         }
     }
 

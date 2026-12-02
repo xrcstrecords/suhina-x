@@ -31,6 +31,8 @@ struct Stand {
     missing: Mutex<Option<String>>,
     /// Times the hosts were listed.
     listed: std::sync::atomic::AtomicUsize,
+    /// A device that is listed but does not open: choosing it plays the default output.
+    unopenable: Mutex<Option<String>>,
     /// Each opened output's error flag, to fail it as a driver would.
     failed: Mutex<Vec<Arc<std::sync::atomic::AtomicBool>>>,
 }
@@ -93,7 +95,8 @@ impl AudioSystem for Stand {
     ) -> Result<Opened, String> {
         let mut choice = choice.clone();
         let mut notice = None;
-        let fallback = choice.device.is_some() && choice.device == *self.missing.lock().unwrap();
+        let fallback = choice.device.is_some()
+            && (choice.device == *self.missing.lock().unwrap() || choice.device == *self.unopenable.lock().unwrap());
         if fallback {
             notice = Some("the audio device is not there; the default output plays".to_string());
             choice = OutputChoice::default();
@@ -334,6 +337,29 @@ fn the_output_goes_back_to_the_chosen_device_when_it_is_plugged_in_again() {
     // On the chosen device there is nothing to look for.
     assert!(projects.check_output().is_empty());
     assert_eq!(stand.opened.lock().unwrap().len(), 3);
+}
+
+#[test]
+fn a_chosen_device_that_is_listed_but_does_not_open_is_tried_less_and_less_often() {
+    // B4 on eitr-x: the output opened again every 3 s for good, each try holding the window.
+    let (mut projects, stand) = with_stand(None);
+    *stand.unopenable.lock().unwrap() = Some("USB".into());
+    projects.add(Session::new(project()), None).unwrap();
+    projects.open_output(None).unwrap();
+    let chose = run(&mut projects, "audio.setOutput", json!({ "device": "USB" })).unwrap();
+    assert_eq!(chose["fallback"], json!(true));
+    let opened = stand.opened.lock().unwrap().len();
+    // The first look finds it listed and tries it: it plays in its place again.
+    assert!(projects.check_output().is_empty());
+    assert_eq!(stand.opened.lock().unwrap().len(), opened + 1);
+    // Past the usual wait it is not tried again: the next wait is twice as long.
+    std::thread::sleep(std::time::Duration::from_millis(3_100));
+    assert!(projects.check_output().is_empty());
+    assert_eq!(stand.opened.lock().unwrap().len(), opened + 1);
+    // Choosing again looks at once.
+    projects.set_output_choice(projects.output_choice().clone());
+    assert!(projects.check_output().is_empty());
+    assert_eq!(stand.opened.lock().unwrap().len(), opened + 2);
 }
 
 #[test]
