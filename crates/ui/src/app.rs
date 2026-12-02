@@ -3639,6 +3639,8 @@ impl App {
         self.follow_plugin_windows(suhina_plugins::take_shortcuts_toggled());
         // A shortcut pressed in a plug-in's editor window runs as if pressed here.
         editor_shortcuts(ui.ctx(), suhina_plugins::take_shortcut_keys());
+        // Tablet mode's clip page takes the arrows before the keymap.
+        self.tablet_clip_keys(ui.ctx(), &mut actions);
         self.shortcuts(ui, &mut actions);
         self.apply_zoom(ui.ctx());
         self.frame_trace.mark("keys");

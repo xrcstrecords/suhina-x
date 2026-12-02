@@ -235,7 +235,13 @@ device that sends those keys does:
 
 - the arrows move what is selected: the strip on the mixer (Left and Right, the bank following;
   Up and Down move between the strip's items: its pills or device rows, then M, S and R), the
-  slot on the Launcher (as in the mouse interface), the device on the device page, an item of the
+  slot on the Launcher (as in the mouse interface), the note on the clip page (Left and Right the
+  note before or after in time, `pianoRoll.selectPreviousNote` and `selectNextNote`; Up and Down
+  the nearest higher or lower note, nearest in time first, then in key: `selectHigherNote` and
+  `selectLowerNote`, which have no key of their own in the keymap; with Shift held, or SHIFT on
+  the screen, the arrows move the selected notes instead, Up and Down a key, Left and Right in
+  time, as the mouse interface's arrows do; the clip page takes these arrows before the keymap),
+  the device on the device page, an item of the
   sheet over the page (the menu page's tiles and a menu's items, a pill's list) and a key of the
   keyboard on the screen;
 - Enter acts on it: opens a pill's list, picks a row, opens a tile, toggles M, S or R, opens a

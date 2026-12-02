@@ -140,8 +140,40 @@ fn every_action_names_its_step() {
         "pianoRoll.shrinkSelectionOnKey",
         "pianoRoll.growSelection",
         "pianoRoll.shrinkSelection",
+        "pianoRoll.selectHigherNote",
+        "pianoRoll.selectLowerNote",
     ] {
         assert!(Step::of(action).is_some(), "{action}");
     }
     assert!(Step::of("pianoRoll.later").is_none());
+}
+
+#[test]
+fn higher_and_lower_walk_a_chord_then_go_to_the_nearest_note_in_time_above_or_below() {
+    // A chord C E G at beat 0 (indices 0, 1, 2), D at beat 1 (3), a high C at beat 4 (4).
+    let notes = vec![note(0.0, 60), note(0.0, 64), note(0.0, 67), note(1.0, 62), note(4.0, 72)];
+    // Through the chord upwards, key by key, then to the high C, the only note above G.
+    assert_eq!(stepped(Step::Higher, &notes, &set(&[0]), &every), set(&[1]));
+    assert_eq!(stepped(Step::Higher, &notes, &set(&[1]), &every), set(&[2]));
+    assert_eq!(stepped(Step::Higher, &notes, &set(&[2]), &every), set(&[4]));
+    // At the top it stays.
+    assert_eq!(stepped(Step::Higher, &notes, &set(&[4]), &every), set(&[4]));
+    // Down from D goes to the C that starts nearest to it, not the higher-up chord notes.
+    assert_eq!(stepped(Step::Lower, &notes, &set(&[3]), &every), set(&[0]));
+    assert_eq!(stepped(Step::Lower, &notes, &set(&[0]), &every), set(&[0]));
+    // Up from D: E and G start as near (one beat before); E, the nearer key, wins.
+    assert_eq!(stepped(Step::Higher, &notes, &set(&[3]), &every), set(&[1]));
+    // From the whole chord Up goes on from its top note, Down from its bottom one.
+    assert_eq!(stepped(Step::Higher, &notes, &set(&[0, 1, 2]), &every), set(&[4]));
+    assert_eq!(stepped(Step::Lower, &notes, &set(&[0, 1, 2]), &every), set(&[0]));
+    // With nothing selected Up takes the clip's first note, Down its last.
+    assert_eq!(stepped(Step::Higher, &notes, &set(&[]), &every), set(&[0]));
+    assert_eq!(stepped(Step::Lower, &notes, &set(&[]), &every), set(&[4]));
+}
+
+#[test]
+fn higher_skips_keys_the_rows_do_not_show() {
+    let notes = vec![note(0.0, 60), note(0.0, 61), note(0.0, 62)];
+    let no_black = |key: u8| key != 61;
+    assert_eq!(stepped(Step::Higher, &notes, &set(&[0]), &no_black), set(&[2]));
 }

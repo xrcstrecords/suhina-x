@@ -8,7 +8,7 @@
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use suhina_engine::model::TrackId;
+use suhina_engine::model::{LaneData, Note, TrackId};
 use suhina_engine::{AudioPool, Renderer};
 use suhina_session::Session;
 use suhina_ui::demo::demo_project;
@@ -145,4 +145,68 @@ fn the_arrows_move_through_the_menu_page_and_enter_opens_a_page_of_settings() {
     key(&mut h, egui::Key::Escape);
     assert!(h.query_by_label("Back to the menu").is_none(), "Escape went back to the menu page");
     assert!(h.query_by_label("TABLET MODE OFF").is_some());
+}
+
+/// The notes of the Keys track's clip in its second slot ("Chords 1").
+fn chord_notes(h: &Harness<'static, App>) -> Vec<Note> {
+    let p = h.state().session().unwrap().project();
+    let keys = p.tracks.iter().find(|t| t.name == "Keys").unwrap().id;
+    let column = p.launcher.columns.iter().find(|c| c.track == keys).unwrap();
+    let clip = column.slots[1].clip.as_ref().unwrap();
+    match &p.content(clip.content).unwrap().lanes[0].data {
+        LaneData::Notes(notes) => notes.to_vec(),
+        LaneData::Audio(_) => Vec::new(),
+    }
+}
+
+fn selected_notes(h: &Harness<'static, App>) -> Vec<usize> {
+    h.state().piano_roll().selected.iter().copied().collect()
+}
+
+#[test]
+fn on_the_clip_page_the_arrows_step_through_the_notes_and_shift_moves_them() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    h.get_by_label("Track Keys").click();
+    h.run_steps(2);
+    h.get_by_label("CLIP").click();
+    h.run_steps(2);
+    // The clip page's CLIP stepper goes down the Keys track to its "Chords 1" slot.
+    for _ in 0..2 {
+        h.get_by_label("Clip page CLIP >").click();
+        h.run_steps(3);
+    }
+    let notes = chord_notes(&h);
+    assert!(notes.len() > 3, "{notes:?}");
+    // Right takes the first note (in time, then from the lowest key), then the next one.
+    key(&mut h, egui::Key::ArrowRight);
+    let first = selected_notes(&h);
+    assert_eq!(first.len(), 1, "one note selected: {first:?}");
+    let at = notes[first[0]];
+    // Up goes to a higher note, Down back to a lower one, Left back in time; no note moves.
+    key(&mut h, egui::Key::ArrowUp);
+    let up = selected_notes(&h);
+    assert_eq!(up.len(), 1);
+    assert!(notes[up[0]].key > at.key, "Up took a higher note: {:?} from {at:?}", notes[up[0]]);
+    key(&mut h, egui::Key::ArrowDown);
+    let down = selected_notes(&h);
+    assert!(notes[down[0]].key < notes[up[0]].key, "Down took a lower note");
+    assert_eq!(chord_notes(&h), notes, "stepping moves no note");
+    // Shift and Up moves the selected note a key up,
+    // SHIFT and Right moves it later.
+    let chosen = notes[down[0]];
+    h.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::ArrowUp);
+    h.run_steps(3);
+    let moved = chord_notes(&h);
+    assert!(
+        moved.iter().any(|n| n.key == chosen.key + 1 && n.time == chosen.time),
+        "Shift+Up moved {chosen:?} a key up: {moved:?}"
+    );
+    h.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::ArrowRight);
+    h.run_steps(3);
+    let later = chord_notes(&h);
+    assert!(
+        later.iter().any(|n| n.key == chosen.key + 1 && n.time > chosen.time),
+        "Shift+Right moved it later: {later:?}"
+    );
 }

@@ -70,3 +70,18 @@ fn a_name_that_starts_with_its_number_is_not_numbered_twice() {
     // 1 is not the start of 12.
     assert_eq!(super::numbered(1, "12 Bass"), "1 12 Bass");
 }
+
+#[test]
+fn on_the_clip_page_the_arrows_step_the_selection_and_with_shift_moves_the_notes() {
+    use super::super::tablet_nav::clip_page_action;
+    use egui::Key;
+    assert_eq!(clip_page_action(Key::ArrowLeft, false), Some("pianoRoll.selectPreviousNote"));
+    assert_eq!(clip_page_action(Key::ArrowRight, false), Some("pianoRoll.selectNextNote"));
+    assert_eq!(clip_page_action(Key::ArrowUp, false), Some("pianoRoll.selectHigherNote"));
+    assert_eq!(clip_page_action(Key::ArrowDown, false), Some("pianoRoll.selectLowerNote"));
+    assert_eq!(clip_page_action(Key::ArrowLeft, true), Some("pianoRoll.earlier"));
+    assert_eq!(clip_page_action(Key::ArrowRight, true), Some("pianoRoll.later"));
+    assert_eq!(clip_page_action(Key::ArrowUp, true), Some("pianoRoll.up"));
+    assert_eq!(clip_page_action(Key::ArrowDown, true), Some("pianoRoll.down"));
+    assert_eq!(clip_page_action(Key::Enter, false), None);
+}
