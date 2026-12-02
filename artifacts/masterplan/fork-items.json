@@ -1,5 +1,5 @@
 {
- "_about": "Fork-only work of suhina-x, kept by hand from the (untracked) HANDOFF.md. The generator reads it; branch state, upstream issue and PR state and overlaps are filled in live. status: built | in progress | upstream draft | upstream proposed | candidate | open. where: 'fork' = this repository, 'eitr' = EITR.main slot integration.",
+ "_about": "Fork-only work of suhina-x, kept by hand from the (untracked) HANDOFF.md. The generator reads it; branch state, upstream issue and PR state and overlaps are filled in live. status: built | in progress | upstream draft | upstream proposed | candidate | backlog | open. where: 'fork' = this repository, 'eitr' = EITR.main slot integration.",
  "updated": "2026-12-02",
  "items": [
   {
@@ -224,6 +224,38 @@
     "area: control"
    ],
    "note": "Next big MIDI item; upstream candidate (ADR 0016 item 11)."
+  },
+  {
+   "id": "atom-sq-native",
+   "title": "ATOM SQ surface program in the controller's native mode",
+   "status": "backlog",
+   "where": "fork",
+   "branches": [
+    "feature/surface-atom-sq"
+   ],
+   "upstream": [
+    1779
+   ],
+   "areas": [
+    "area: control"
+   ],
+   "note": "waiting on hardware for native-mode captures"
+  },
+  {
+   "id": "en16",
+   "title": "Intech EN16 surface program",
+   "status": "backlog",
+   "where": "fork",
+   "branches": [
+    "feature/surface-en16"
+   ],
+   "upstream": [
+    1778
+   ],
+   "areas": [
+    "area: control"
+   ],
+   "note": "owner undecided: factory config vs Grid profile, layout"
   }
  ]
 }
