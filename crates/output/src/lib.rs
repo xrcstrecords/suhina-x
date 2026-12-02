@@ -732,6 +732,10 @@ pub struct Output {
     /// Whether [`Output::driver_changed`] wrote an unchanged answer to the trace already: once
     /// per output, since Settings › Audio asks on every focus.
     driver_checked: AtomicBool,
+    /// The name the device was asked for by, when it was found by that name: a device that went
+    /// by it before (an older Suhina's ALSA name, [`devices::find_named`]) is the chosen one, not
+    /// one playing in its place, whatever it is called now.
+    found_as: Option<String>,
 }
 
 impl Output {
@@ -772,11 +776,11 @@ impl Output {
             if found.is_none() {
                 notices.push(format!("the audio device {name} is not there; the default output plays"));
             }
-            found
+            found.map(|device| (device, name.clone()))
         });
-        let device = match chosen {
-            Some(device) => device,
-            None => devices::default_output(&host).ok_or("no audio output device found")?,
+        let (device, found_as) = match chosen {
+            Some((device, name)) => (device, Some(name)),
+            None => (devices::default_output(&host).ok_or("no audio output device found")?, None),
         };
         let device_name = devices::name_of(&device).ok_or("the audio output was just disconnected")?;
         let default = device.default_output_config().map_err(|e| format!("audio output {device_name}: {e}"))?;
@@ -811,6 +815,7 @@ impl Output {
                 driver: None,
                 _driver_hold: None,
                 driver_checked: AtomicBool::new(false),
+                found_as,
             });
         }
 
@@ -940,6 +945,7 @@ impl Output {
             driver,
             _driver_hold: driver_hold,
             driver_checked: AtomicBool::new(false),
+            found_as,
         })
     }
 
@@ -1659,7 +1665,14 @@ pub fn open_chosen(
                     sample_rate: output.sample_rate,
                     block: output.block,
                     exclusive: output.exclusive,
-                    fallback: in_place_of(&choice, &output.host, &output.device_name),
+                    // Compared by the name it was found by: a saved name from before a device
+                    // was renamed opened that device, and is not a stand-in to move away from
+                    // every few seconds (B4: the output reopened every 3 s on eitr-x).
+                    fallback: in_place_of(
+                        &choice,
+                        &output.host,
+                        output.found_as.as_deref().unwrap_or(&output.device_name),
+                    ),
                     channels: output.channels,
                     cue_pair: output.cue_pair(),
                     input: input.as_ref().map(|i| (i.name.clone(), i.channels, Arc::clone(&i.underruns))),
