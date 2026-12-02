@@ -286,7 +286,8 @@ pub fn show(
         let el = crate::kit::element::PIANO_TOOL.enter();
         el.style().and_then(|c| c.height).map_or(0.0, |h| h.clamp(8.0, 96.0) + 6.0)
     };
-    let band = (TOOLBAR * scale).max(tool_height).min(area.height());
+    // Tablet mode's clip page has a strip of its own in place of the toolbar.
+    let band = if state.strip.on { 0.0 } else { (TOOLBAR * scale).max(tool_height).min(area.height()) };
     let toolbar_rect = Rect::from_min_max(area.min, Pos2::new(area.right(), area.top() + band));
     let whole = area;
     let area = Rect::from_min_max(Pos2::new(area.left(), toolbar_rect.bottom()), area.max);
@@ -308,7 +309,12 @@ pub fn show(
     let ruler = Rect::from_min_max(Pos2::new(keys.right(), area.top()), Pos2::new(area.right(), keys.top()));
     let grid_rect = Rect::from_min_max(Pos2::new(keys.right(), keys.top()), Pos2::new(area.right(), keys.bottom()));
     let lane = Rect::from_min_max(Pos2::new(keys.right(), keys.bottom()), area.max);
-    toolbar(ui, toolbar_rect, ToolbarCx { clip, keymap, copied, scale, size: options.toolbar_size }, state, actions);
+    let toolbar_cx = ToolbarCx { clip, keymap, copied, scale, size: options.toolbar_size };
+    if state.strip.on {
+        tablet_strip(ui, toolbar_cx, state, actions);
+    } else {
+        toolbar(ui, toolbar_rect, toolbar_cx, state, actions);
+    }
     if grid_rect.width() <= 1.0 || grid_rect.height() <= 1.0 {
         state.remember_selection(&clip.notes, selecting_new || sent_edit(&actions[sent_from..]));
         return;

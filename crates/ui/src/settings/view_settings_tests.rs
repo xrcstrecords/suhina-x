@@ -69,6 +69,11 @@ fn view_settings_survive_a_round_trip_through_the_settings_file() {
         take_crossfade: 40,
         take_crossfade_custom: 80,
         menu_bar: false,
+        tablet: crate::settings::tablet_settings::TabletSettings {
+            on: true,
+            decks: [crate::settings::tablet_settings::DeckMode::Knobs; 5],
+            folded: [false, false, true, false, false],
+        },
         app_name_centered: true,
         bar_project_name: false,
         bar_project_timing: true,

@@ -314,6 +314,15 @@ fn chain_row(
         // Keep a device an earlier iteration clicked: the later panels were not clicked.
         if clicked {
             picked.clicked = Some((chain.track, device.at.clone()));
+            // In tablet mode a double tap on a plug-in's panel opens its editor.
+            if tablet(ui.ctx())
+                && device.plugin.is_some()
+                && device.at.top()
+                && ui.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary))
+            {
+                actions
+                    .push(Action::new("device.openEditor", json!({ "track": chain.track.0, "device": device.index })));
+            }
         }
         if pressed_in(ui, rect.intersect(area)) {
             picked.pressed = Some((chain.track, device.at.clone()));
@@ -624,6 +633,176 @@ pub(super) fn list_fold_id(ui: &Ui, track: TrackId, at: &DeviceAt) -> Id {
     Id::unique(("list-fold", project, track.0, at))
 }
 
+fn column_folded_id() -> Id {
+    Id::unique("clip-column-folded")
+}
+
+/// Whether the clip's properties column is folded to the edge this frame (tablet mode's clip
+/// page), so its editor takes the whole area.
+pub fn set_clip_column_folded(ctx: &egui::Context, folded: bool) {
+    ctx.data_mut(|d| d.insert_temp(column_folded_id(), folded));
+}
+
+fn column_reserve_id() -> Id {
+    Id::unique("clip-column-reserve")
+}
+
+fn column_follow_rect_id() -> Id {
+    Id::unique("clip-column-follow-rect")
+}
+
+fn column_unfold_id() -> Id {
+    Id::unique("clip-column-unfold")
+}
+
+/// Tablet mode's clip page: the clip's column is one column at the left of the area, with
+/// `reserve` points at its top for the follow action, the clip's properties and its note tools
+/// stacked under it. `None` in the mouse interface.
+pub fn set_tablet_column(ctx: &egui::Context, reserve: Option<f32>) {
+    ctx.data_mut(|d| {
+        match reserve {
+            Some(reserve) => {
+                d.insert_temp(column_reserve_id(), reserve);
+            }
+            None => d.remove::<f32>(column_reserve_id()),
+        }
+        d.remove::<(Rect, Rect, Zoomed)>(column_follow_rect_id());
+    });
+}
+
+/// Draws `draw` in the room the tablet column left for the follow action this frame, when it
+/// did: zoomed with the column, `draw` given that room in the column's own points.
+pub fn show_tablet_follow<R>(ui: &Ui, draw: impl FnOnce(&mut Ui, Rect) -> R) -> Option<R> {
+    let (rect, column, zoomed) = ui.data(|d| d.get_temp::<(Rect, Rect, Zoomed)>(column_follow_rect_id()))?;
+    Some(zoomed.show(ui.ctx(), "follow", rect.intersect(column), |ui| draw(ui, rect)))
+}
+
+/// How much bigger tablet mode draws the clip column than the mouse interface: its words about
+/// as big as the page's buttons'.
+pub const TABLET_COLUMN_ZOOM: f32 = 1.5;
+
+/// The most of the clip page's width the zoomed column takes; the note editor has the rest.
+const TABLET_COLUMN_SHARE: f32 = 0.4;
+
+fn column_zoomed_layers_id() -> Id {
+    Id::unique("clip-column-zoomed-layers")
+}
+
+/// The menus and lists the zoomed tablet column opened since this was last asked, each with the
+/// zoom it was given, so they can be drawn as they are again out of tablet mode.
+pub fn take_tablet_column_layers(ctx: &egui::Context) -> Vec<(egui::LayerId, egui::emath::TSTransform)> {
+    ctx.data_mut(|d| d.remove_temp::<Vec<(egui::LayerId, egui::emath::TSTransform)>>(column_zoomed_layers_id()))
+        .unwrap_or_default()
+}
+
+/// A part of the tablet column drawn `zoom` times its size round `origin`, on a layer of its own.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Zoomed {
+    origin: Pos2,
+    zoom: f32,
+}
+
+impl Zoomed {
+    fn transform(self) -> egui::emath::TSTransform {
+        egui::emath::TSTransform::new(self.origin.to_vec2() * (1.0 - self.zoom), self.zoom)
+    }
+
+    /// Where `y` in the column's own points is on the screen.
+    fn screen_y(self, y: f32) -> f32 {
+        self.origin.y + (y - self.origin.y) * self.zoom
+    }
+
+    /// Draws `draw` over `rect` (in the column's own points, and cut to it) on the layer named
+    /// `name`, zoomed; the menus and lists it opens come up zoomed the same way, next to what
+    /// opened them.
+    fn show<R>(self, ctx: &egui::Context, name: &str, rect: Rect, draw: impl FnOnce(&mut Ui) -> R) -> R {
+        let id = Id::unique(("tablet-column", name));
+        let layer = egui::LayerId::new(egui::Order::Middle, id);
+        let transform = self.transform();
+        ctx.set_transform_layer(layer, transform);
+        let before = ctx.memory(|m| m.areas().visible_layer_ids());
+        let inner = crate::kit::floating::area(ctx, id, crate::kit::floating::Kind::Own)
+            .order(egui::Order::Middle)
+            .fixed_pos(rect.min)
+            .constrain(false)
+            .show(ctx, |ui| {
+                ui.set_clip_rect(rect);
+                ui.set_min_size(rect.size());
+                ui.set_max_size(rect.size());
+                draw(ui)
+            })
+            .inner;
+        let after = ctx.memory(|m| m.areas().visible_layer_ids());
+        let opened: Vec<_> = after
+            .difference(&before)
+            .filter(|opened| **opened != layer && opened.order != egui::Order::Background)
+            .copied()
+            .collect();
+        for opened in &opened {
+            ctx.set_transform_layer(*opened, transform);
+        }
+        if !opened.is_empty() {
+            ctx.data_mut(|d| {
+                d.get_temp_mut_or_default::<Vec<(egui::LayerId, egui::emath::TSTransform)>>(column_zoomed_layers_id())
+                    .extend(opened.into_iter().map(|opened| (opened, transform)));
+            });
+        }
+        inner
+    }
+}
+
+/// Whether the folded tablet column's strip was tapped this frame (it asks to unfold), cleared
+/// by reading it.
+pub fn take_column_unfold(ctx: &egui::Context) -> bool {
+    ctx.data_mut(|d| d.remove_temp::<bool>(column_unfold_id())).unwrap_or(false)
+}
+
+/// The width of tablet mode's clip column: the clip part and the note tools one under another.
+pub fn tablet_column_width() -> f32 {
+    (clip_panel::CLIP_PART + 16.0).max(crate::detail::midi_tools::tools_width() + 16.0).max(follow_view_width()) + 24.0
+}
+
+fn follow_view_width() -> f32 {
+    crate::detail::follow_view::WIDTH
+}
+
+/// The width of the folded tablet column's strip.
+pub const FOLDED_COLUMN: f32 = 32.0;
+
+/// The folded tablet column: a strip at the left of `area` with the clip's name up its length; a
+/// tap asks to unfold it. Returns the rest of the area.
+fn folded_column(ui: &Ui, painter: &egui::Painter, area: Rect, info: &ClipInfo) -> Rect {
+    let strip = Rect::from_min_max(area.min, Pos2::new(area.left() + FOLDED_COLUMN, area.bottom()));
+    let response = ui.interact(strip, column_unfold_id().with("strip"), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Unfold the clip column"));
+    let el = crate::kit::element::CLIP_INFO.attribute("kind", "folded").response(&response).enter();
+    let content = el.paint(painter, strip).content;
+    let galley = painter.layout_no_wrap(info.name.clone(), theme::ui_font(theme::TEXT), el.color());
+    let at = Pos2::new(
+        content.center().x - galley.size().y / 2.0,
+        (content.top() + 8.0 + galley.size().x).min(content.bottom()),
+    );
+    painter.add(egui::epaint::TextShape::new(at, galley, el.color()).with_angle(-std::f32::consts::FRAC_PI_2));
+    if response.clicked() {
+        ui.ctx().data_mut(|d| d.insert_temp(column_unfold_id(), true));
+    }
+    Rect::from_min_max(Pos2::new(strip.right() + 1.0, area.top()), area.max)
+}
+
+fn tablet_id() -> Id {
+    Id::unique("detail-tablet")
+}
+
+/// Whether the panels are drawn for tablet mode this frame: a double tap on a plug-in's panel
+/// opens its editor.
+pub fn set_tablet(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(tablet_id(), on));
+}
+
+fn tablet(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(tablet_id())).unwrap_or(false)
+}
+
 fn list_project_id() -> Id {
     Id::unique("device-list-project")
 }
@@ -810,6 +989,48 @@ pub fn show_clip_column(
     // The area's own background, over the window's (#1233); the column and the editor go in its
     // content box, inside its border and padding (#1336).
     let area = el.paint(&painter, area).content;
+    // Tablet mode's FOLD folds the column to the edge: the editor takes the whole area.
+    let tablet_column = ui.data(|d| d.get_temp::<f32>(column_reserve_id()));
+    if ui.data(|d| d.get_temp::<bool>(column_folded_id())).unwrap_or(false) {
+        if tablet_column.is_some() {
+            return (folded_column(ui, &painter, area, info), Picked::default());
+        }
+        return (area, Picked::default());
+    }
+    // Tablet mode's clip page: the follow action, the clip's properties and its note tools in one
+    // column at the left, one under another, and the editor in the rest.
+    // The column is drawn [`TABLET_COLUMN_ZOOM`] times its size, so its words are as big as the
+    // page's buttons; `logical` is the column in its own points.
+    if let Some(reserve) = tablet_column {
+        let zoom = TABLET_COLUMN_ZOOM;
+        let width = (tablet_column_width() * zoom).min(area.width() * TABLET_COLUMN_SHARE);
+        let column = Rect::from_min_max(area.min, Pos2::new(area.left() + width, area.bottom()));
+        let zoomed = Zoomed { origin: column.min, zoom };
+        let logical = Rect::from_min_size(column.min, column.size() / zoom);
+        if reserve > 0.0 {
+            let follow = Rect::from_min_size(logical.min, Vec2::new(logical.width(), reserve));
+            ui.data_mut(|d| d.insert_temp(column_follow_rect_id(), (follow, logical, zoomed)));
+        }
+        let below =
+            Rect::from_min_max(Pos2::new(logical.left(), (logical.top() + reserve).min(logical.bottom())), logical.max);
+        let (used, picked) = zoomed.show(ui.ctx(), "clip", logical, |ui| {
+            let painter = ui.painter_at(logical);
+            let (used, picked) = clip_properties(ui, &painter, below, info, true, midi, actions);
+            clip_for_readers(ui, used, info);
+            (used, picked)
+        });
+        // The column's ground under what it does not fill.
+        let foot = Rect::from_min_max(Pos2::new(column.left(), zoomed.screen_y(used.bottom())), column.max);
+        if foot.height() > 0.0 {
+            crate::kit::element::CLIP_INFO.enter().paint_with(
+                &painter,
+                foot,
+                crate::kit::element::Native { radius: 0.0, fill: crate::detail::detail_fill("panel") },
+            );
+        }
+        let rest = Rect::from_min_max(Pos2::new(column.right() + 1.0, area.top()), area.max);
+        return (rest, Picked { showing: picked, ..Picked::default() });
+    }
     let (column, picked) = clip_properties(ui, &painter, area, info, stacked, midi, actions);
     clip_for_readers(ui, column, info);
     let rest = if stacked {

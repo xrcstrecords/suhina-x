@@ -143,6 +143,7 @@ impl App {
                 _ => self.status = Status::Hint("Select an audio clip in the Arrangement first".into()),
             },
             "view.plugin" => self.toggle_plugin_editor(),
+            "device.fold" => self.toggle_device_fold(),
             "view.mappingMode" => self.toggle_mapping_mode(),
             "view.quickAdd" if self.quick_add_open() => {}
             "view.quickAdd" => self.open_quick_add(),
@@ -1047,6 +1048,9 @@ impl App {
                 let beat = if beat.is_finite() { (beat.max(0.0) * 1000.0).round() / 1000.0 } else { 0.0 };
                 actions.push(Action::new("marker.add", json!({ "beat": beat })));
             }
+            // Tablet mode's sheets, mixer page and device page take the arrows and Enter first.
+            "selection.launch" | "selection.up" | "selection.down" | "selection.left" | "selection.right"
+                if self.tablet_key(action, actions) => {}
             "selection.launch" => {
                 if let (View::Session, Some((track, scene))) = (self.shown, self.view.selected_slot) {
                     actions.push(Action::new("clip.launch", json!({ "track": track.0, "scene": scene })));

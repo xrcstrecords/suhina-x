@@ -360,7 +360,7 @@ fn overlap(a: &str, b: &str) -> bool {
 }
 
 /// The detail area's own actions, listed with the window's, and their default keys.
-const DETAIL_ACTIONS: [(&str, &str, &str); 3] = [
+const DETAIL_ACTIONS: [(&str, &str, &str); 4] = [
     ("view.devices", "Show the selected clip's track devices, or the clip again", "View"),
     (
         "view.araEditor",
@@ -368,6 +368,7 @@ const DETAIL_ACTIONS: [(&str, &str, &str); 3] = [
         "View",
     ),
     ("view.plugin", "Open or close the selected track's plug-in editor", "View"),
+    ("device.fold", "Fold the selected device in the chain to a narrow bar, or unfold it", "View"),
 ];
 const DETAIL_DEFAULTS: [(&str, &[&str]); 3] =
     [("view.devices", &["Ctrl+Shift+D"]), ("view.araEditor", &["Alt+M"]), ("view.plugin", &["P"])];

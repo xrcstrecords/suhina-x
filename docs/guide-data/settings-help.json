@@ -2187,6 +2187,27 @@
       "docs/spec/ui-settings.md"
     ]
   },
+  "Appearance/Window/tablet_mode": {
+    "sourceFingerprint": "858742b7306f9d1b730d9523c879cc97c1807322b73066845b77dfa220f616f6",
+    "description": "Turns the window into a frame made for a touch screen of about 1920 by 1080 points. With a project open, the menu bar, project tabs, toolbar and status bar give way to a top bar with the transport, pages chosen on buttons, a middle bar and a deck of pads and knobs, around Suhina's own views. Every button runs a command or menu item that exists; with no project open the window is as usual.",
+    "whenToChange": "Turn it on for a touch screen played with fingers, or a small screen worked from the arrow keys, Enter and Escape; leave it off for a mouse and keyboard.",
+    "options": [
+      {
+        "name": "Off",
+        "description": "The mouse interface: menus, toolbar and status bar."
+      },
+      {
+        "name": "On",
+        "description": "The touch frame of pages, bars and a deck."
+      }
+    ],
+    "references": [
+      "crates/ui/src/settings/settings_rows.rs",
+      "crates/ui/src/settings/tablet_settings.rs",
+      "crates/ui/src/app/tablet.rs",
+      "docs/spec/tablet-mode.md"
+    ]
+  },
   "Appearance/Waveforms/waveform_scale": {
     "sourceFingerprint": "a71903cd82a5e3e93583145832836758038280ecabf9daa2c7e4588eac516d19",
     "summary": "Draw waveform levels linearly or emphasize quiet details with a decibel scale.",

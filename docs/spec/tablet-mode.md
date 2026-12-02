@@ -1,0 +1,275 @@
+---
+description: Tablet mode, a touch frame of pages, a top bar, a middle bar and a deck around Suhina's own views, and the EITR Dotted theme
+read_when: tablet mode, touch screen, deck, pads, chords, project key, tablet mixer, multitouch, arrow keys, menu grid, project sheet, EITR Dotted
+type: spec
+status: draft
+last_verified: 2026-12-02
+covers:
+  - crates/ui/src/app/tablet.rs
+  - crates/ui/src/app/tablet_deck.rs
+  - crates/ui/src/app/tablet_mixer.rs
+  - crates/ui/src/app/tablet_nav.rs
+  - crates/ui/src/app/tablet_touch.rs
+  - crates/ui/src/app/tablet_sheets.rs
+  - crates/ui/src/app/tablet_keyboard.rs
+  - crates/ui/src/app/tablet_icons.rs
+  - crates/ui/src/settings/tablet_settings.rs
+  - crates/ui/themes/eitr-dotted/theme.css
+---
+
+# Tablet mode
+
+Tablet mode is a setting (**Settings › Appearance › Window › Tablet mode**, `tablet_mode` in the
+settings file). Off, the window is the mouse interface as it is. On, with a project open, the menu
+bar, the project tabs, the toolbar and the status bar give way to a frame made for a touch screen
+of about 1920 by 1080 points, around the views Suhina already has. It is GUI only: every button
+runs a command or a menu item that exists, through `App::do_action` and `App::run_menu_item`.
+
+## The frame
+
+- **Top bar** (`tablet-bar[kind="top"]`), always there: stop, play and record
+  (`transport.stop`, `transport.play`, with SHIFT `transport.toggle`, `transport.toggleRecord`),
+  BROWSE (`view.browser`), UNDO and REDO (`edit.undo`, `edit.redo`), the project display (`lcd`:
+  the project's name, the CPU, the tempo, the project's key (such as `A MIN`, or `NO KEY`), the
+  position and the time, each whole, packed from the right with the name in what is left; a
+  narrow display keeps the tempo, the key and the position, and where those leave no room for the
+  name, the name goes on a row of its own above them; a tap opens the project sheet, where the key
+  is set), the page buttons LAUNCH, ARRANGE, MIXER, CLIP and DEVICE, `< ARR`
+  (`launcher.backToArrangement`, lit while launched clips override the arrangement) and MENU.
+- **Middle bar** (`tablet-bar[kind="middle"]`): SHIFT (latched by a tap, or held by a finger
+  while another one plays: finer drags on the deck and the mixer, and play goes on from where it
+  stopped), `< TRACK` and `TRACK >`
+  (`track.selectPrevious`, `track.selectNext`) and `< DEVICE` and `DEVICE >`
+  (`device.selectPrevious`, `device.selectNext`), each pair with the current number in a small box
+  between (`label[kind="value"]`, with the selected track's color as its `color` attribute), the
+  deck's modes PADS, KEYS, CHORDS, KNOBS, MUTE, MIX and STEPS, the page's own buttons, and FOLD or OPEN for
+  the deck. Where the seven modes would make the bar scroll, and always on the mixer page, they
+  are one button with the current mode's word and a chevron (`button[kind="menu"]`, "Deck mode"):
+  a tap opens the seven as big buttons, four to a row, over the deck (above the bar when the deck
+  is folded); a tap on one picks it, a tap elsewhere or Escape closes the list. The mixer page's
+  middle bar has no `< DEVICE` and `DEVICE >`.
+- **The page** in the middle, and the **deck** (`deck[kind]`) along the bottom: open on every page
+  by default; each page keeps its own deck mode and whether its deck is folded
+  (`tablet_decks`, `tablet_deck_folded`).
+- Previous and next are two buttons of words, `< TRACK` and `TRACK >`, never arrow glyphs.
+- A bar's buttons never lie over each other, at any screen size or interface scale. A bar is laid
+  out as one row: its left group, the room between and its right group. When they do not fit, the
+  buttons, their words and the gaps narrow, down to seven tenths of their width; when that is
+  still too wide, the right group follows the left one and the row scrolls sideways under a
+  finger.
+
+## Pages
+
+- **Launcher**: the Launcher view without its mixer: tracks across, scenes down. A double tap on
+  a clip opens it on the CLIP page.
+- **Arranger**: the Arrangement view as it is. FOLLOW keeps the play position in view while the
+  transport runs.
+- **Mixer** (`tablet-mixer`): a mixer of its own, made for fingers, over the whole page. Eight
+  strips (`tablet-strip`) and the main one, always the same width: more tracks are reached with
+  `< BANK` and `BANK >` on the middle bar (the box between shows the bank, such as `1-8`) or a
+  swipe across the strips, never with narrower strips. Each strip is tinted with its track's color
+  under a solid name block (`strip-name`: the track's number and name); the selected track's strip
+  has a solid outline, the others a dotted one; a tap on the name selects the track. A name that
+  already starts with the track's number (`# MIDI` is shown as `1 MIDI`, `10-JD-800`) is not
+  numbered twice, here and on the MUTE pads; a return track's strip shows its name alone (`A
+  RETURN`). Top to
+  bottom:
+  - the part the middle bar's MIX, I/O and DEVICES choose (`button[kind="page-mode"]`), the only
+    part that changes, as tall in every mode:
+    - MIX: pan and the sends to the first two return tracks (A and B), each a big knob on a row of
+      its own with its word and value beside it (`knob[kind="strip"]`, lit in the track's color);
+      a drag on the row moves it by how far it went, a double tap resets it (pan to the center, a
+      send off) (`track.setPan`, `track.setSend`);
+    - I/O: two big pills IN and OUT (`button[kind="pill"]`, outlined in the track's
+      color while it routes something; a pill too narrow for its word and its route side by side
+      shows the word over the route). A pill opens one big list over the mixer
+      (`tablet-sheet`, its rows `list-row[kind="sheet"]` as big as the browser's): IN lists the
+      MIDI inputs (All ins, the ports, No input) of a MIDI track or the audio inputs of an audio
+      track, with the channel as `< CHANNEL` [n] `CHANNEL >` and Monitor (IN, AUTO, OFF) along
+      its bottom (`track.setMidiInput`, `track.setAudioInput`); OUT lists Main and the group
+      tracks (`track.setOutput`).
+      CLOSE, a tap beside the list or Escape closes it. There are no drop-downs;
+    - DEVICES: the chain as rows, a dot in the track's color (dim for a device that is off), up
+      to three, then `+ DEVICE` (with how many more there are); a tap on a row opens the device
+      on the DEVICE page, `+ DEVICE` opens the browser;
+  - M, S and R, big (`button[kind="strip-mute"]`, `"strip-solo"`, `"strip-arm"`;
+    `track.setMute`, `track.setSolo`, `track.setArm`);
+  - the peak readout (`peak`): the highest peak since it was last reset, in dBFS, numbers only:
+    `peak[kind="ok"]` (green in EITR Dotted), `[kind="hot"]` above -6 dBFS (yellow) and
+    `[kind="clip"]` at 0 dBFS or over, or once the meter clipped (red); a tap resets it and the
+    meter's clip light (`mixer.resetClip`);
+  - the fader (`fader[kind="tablet"]`) with its meter beside it: a long throw with a wide cap; a
+    drag anywhere on the fader's area moves it by how far the drag went (relative, so a short
+    drag is a fine change; ten times finer with SHIFT), a double tap sets 0 dB
+    (`track.setVolume`); the meter is a column of dots (EITR Dotted: 30, `meter-segments`);
+  - the volume in dB (`label[kind="db"]`).
+
+  The main strip has the audio output's name in a pill, its peak, fader (`mixer.setMainVolume`),
+  meter and dB. The name, M S R, the fader and the dB never move when the mode changes, and
+  nothing else in a strip grows, so the fader keeps the height that is left with the deck open
+  or folded.
+- **Clip**: the detail area over the whole page, showing the clip. One column at the left holds,
+  top to bottom, the slot clip's follow action, the clip's properties and its note tools (Notes
+  and Transform), drawn one and a half times its size so its words are about as big as the page's
+  buttons' (at most two fifths of the page's width); the note editor takes the rest of the width. The piano roll's own toolbar is
+  left out: the page's strip (`tablet-bar[kind="page"]`, two rows of bar-sized buttons) stands
+  in for it, each tool a button with its icon and its word (`button[kind="tool"]`). The first
+  row: FOLD folds the whole column to a thin strip (a tap on the strip unfolds it), `< CLIP` and
+  `CLIP >` move to the clip above or below on the same track (`selection.up`, `selection.down`),
+  `< TRACK` and `TRACK >` to the same scene on the track beside (`selection.left`,
+  `selection.right`), the tools SELECT, DRAW, PAINT, ERASE, SLICE and MUTE, HALF and DOUBLE
+  (`clip.setLength` at half or twice the length), and BACK to the page it was opened from
+  (Escape too). The second row: CUT, COPY, PASTE and DUPLICATE (the note clipboard), QUANTIZE
+  (`pianoRoll.quantize`), FOLD ROWS, SCALE and HIGHLIGHT (the rows' Fold, Scale and Highlight
+  scale), GHOSTS and the workflow mode (its name, such as SELECT-FIRST) opening their lists under
+  them (`button[kind="menu"]`), and `< GRID`, the grid value (opening the grid list) and
+  `GRID >` (`pianoRoll.gridNarrow`, `gridWiden`). The wheel and a pinch zoom and scroll the note editor as in the
+  mouse interface.
+- **Device**: the detail area over the whole page, showing the track's chain left to right and
+  nothing else (no follow action). FOLD
+  DEVICE folds the selected device to a strip in its chain, or opens it again, as a double click
+  on its header does in the mouse interface (`device.setCollapsed`, saved with the project; the
+  window action `device.fold` runs it for the selected device). EDITOR opens the plug-in's own window
+  (`view.plugin`), which fills the screen scaled to fit; a double tap on a plug-in's panel does the
+  same (`device.openEditor`). + DEVICE opens Quick add.
+
+## Deck
+
+The pads, keys and chords always play the selected track, and follow a change of selection at
+once (the notes held on the track before end). A track that is armed and hears every MIDI port
+plays them through the live input the computer keyboard plays, so they monitor and record as a
+controller's keys do; any other track plays them through its instrument as the piano roll's keys
+do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
+
+- **PADS**: sixteen pads in two rows from C1, or, when the project has a key, the keys of its
+  scale up from its root (the root's pads `deck-pad[kind="root"]`). `< BAR` and `BAR >` move
+  them by an octave.
+- **KEYS**: two octaves of keys from C3 (key 60), the same way; with a project key, each key says whether
+  it is in the scale (`deck-pad[scale="in"]`, `"out"`, `"root"`).
+- **CHORDS**: the chords of the project's key (C major when it has none): the bottom row the
+  triads on each degree of its scale, I to vii and I an octave up, the top row their sevenths, as
+  a phone groovebox's chord pads do (`deck-pad[kind="chord"]`). A pad says its degree (upper case
+  major, lower case minor, ° diminished, ø half-diminished, + augmented, 7 or maj7) and its root,
+  such as `ii D` or `V7 G`, and holds its chord while it is held.
+- **KNOBS**: eight knobs: the macros of the track's first device group, or else the first eight
+  continuous parameters of the selected device of Suhina's own (`device.setParam` with
+  `normalized`).
+- **MUTE**: a pad for each track, lit while the track sounds (`track.setMute`).
+- **MIX**: a fader and a meter for each track (`track.setVolume`; a double tap sets 0 dB).
+- **STEPS**: sixteen steps of the shown MIDI clip's bar, chosen with `< BAR` and `BAR >`; a tap
+  adds a sixteenth note of the clip's commonest key (`note.add`) or deletes the notes that start
+  there (`note.delete`).
+
+## Sheets
+
+- **Browser**: BROWSE opens the browser over four fifths of the page's width and its whole
+  height, down over the middle bar and the deck, the same browser
+  with every function it has, zoomed so its words are as high on the screen as the theme's
+  `tablet-browser { font-size }` says, in the screen's own pixels at any interface scale (EITR
+  Dotted: 37 px, a 14 pt file dialog at double scale; 1.9 times its size where a theme sets
+  none): its search, places, categories and rows are big enough for a finger. The lists and menus it opens come up at the same size.
+- The menu grid, its pages of Settings and the project sheet cover everything under the top bar
+  (the clip and device pages' own rows, the page, the middle bar and the deck).
+- **Menu** (`menu-grid`): a page of big icons with a name under each (`menu-tile` with its
+  `menu-icon`): one for each page of Settings, then one for each menu of the menu bar but Options
+  (its pages are the Settings tiles). A menu's
+  tile shows its items as rows under the tiles, run as the menu bar runs them; while they show,
+  the pages' tiles give way to them, and a tap on the lit tile brings the pages back. The tiles
+  are as tall as lets them all fit the screen, and a long name gets smaller rather than cut. The
+  project sheet keeps CLOSE at the right of its bottom row; the File menu's items take what is
+  left. A page's tile opens
+  that page of Settings on the same sheet (`menu-grid[kind="settings"]`): `< BACK` to the icons,
+  its icon and name, CLOSE, and its settings under them as Settings draws them, 2.2 times their
+  size. TABLET MODE OFF and CLOSE sit at the top of the icons; Escape goes back from a page to
+  the icons.
+- **Project sheet** (`project-sheet`): the open projects (a tap switches with `project.switch`),
+  the File menu's lists (the recent projects), the project's tempo and measure, its key
+  (`< ROOT` [root] `ROOT >`, `< SCALE` [scale] `SCALE >` and NO KEY, `project.setDefaultScale`:
+  one undo step each), and the File menu's items as buttons along the bottom.
+
+## The project key
+
+The project has a key: a root and a scale, saved with it (`default_scale`, ADR 0001 ›
+Amendment: clip scales) and set with `project.setDefaultScale`. A new MIDI clip follows it
+(`clip.setScale` with `follow: true`); a clip given a scale of its own, or none, keeps that. The
+piano roll marks and highlights the scale of a clip that follows the key as it does a clip's
+own; the pads, keys and chords use it.
+
+## Dialogs
+
+Every dialog the window shows (saving, opening, the questions before closing, the plug-in
+dialogs, the audio editor's Reset warp question, the track and clip color window and the others
+drawn over the window) is drawn 2.2 times its size in tablet mode, over
+a dark veil, its box in the middle. Its buttons are `button[kind="dialog"]`, the one that
+answers (the last) lit (`[checked]`). The look is the theme's `dialog` rules: EITR Dotted gives
+it a black box in a dotted frame and pill buttons, the one that answers filled white. The
+system's own file dialog is not part of it. In the New or open dialog's lists a row's name comes
+first, whole where it fits, and its note (tracks and returns, a folder) takes what is left beside
+it, cut to that or left out: the two never lie over each other.
+
+## Keyboard
+
+While a text field has the keys (a name to save, the browser's search, a field of Settings), a
+keyboard (`keyboard`, its keys `keyboard-key[kind]`) comes up over the deck: the digits and
+DELETE, the letters, OK (Enter: it answers the field as Enter does), SHIFT for the next capital,
+`-`, `.` and `_`, HIDE, SPACE and the arrows that move the cursor. A key types into the field the
+frame after its press, as the system's keys do; HIDE lets go of the field and the keyboard stays
+away until another field takes the keys. A touch screen under X11 gets no keyboard from the
+system, so tablet mode brings its own.
+
+## Touch
+
+Every finger acts on its own. The deck's pads and keys sound a note for each finger and end it
+when that finger lifts (a chord of pads at once, a pad held while another plays); several mute
+pads toggle together; two faders or knobs of the mixer move together, each by its own finger;
+a finger held on SHIFT holds it while another taps. A touch belongs to what it went down on until
+it lifts (a finger that slides off a fader still moves it), except on the keys, where a finger
+slides from key to key. egui hands every touch point over (`Event::Touch`); while no finger is
+down these parts read the mouse as before. Two fingers on the clip page's notes or the
+Arrangement still pinch to zoom.
+
+## Keys
+
+Tablet mode can be worked from the arrow keys, Enter and Escape alone, as a remote keyboard or any
+device that sends those keys does:
+
+- the arrows move what is selected: the strip on the mixer (Left and Right, the bank following;
+  Up and Down move between the strip's items: its pills or device rows, then M, S and R), the
+  slot on the Launcher (as in the mouse interface), the device on the device page, an item of the
+  sheet over the page (the menu page's tiles and a menu's items, a pill's list) and a key of the
+  keyboard on the screen;
+- Enter acts on it: opens a pill's list, picks a row, opens a tile, toggles M, S or R, opens a
+  device's editor on the device page, presses a key of the keyboard, answers a dialog;
+- Escape closes the keyboard, a pill's list or the sheet over the page (a page of Settings goes
+  back to the icons), and leaves the clip page for the page it was opened from.
+
+The item the keys are on shows an outline (`tablet-focus`, EITR Dotted: a thick white one) while
+the keys are in use; a touch or a click hides it.
+
+## The look
+
+Every part is an element of the style sheets (`tablet`, `tablet-bar`, `lcd`, `deck`, `deck-pad`,
+`menu-grid`, `menu-tile`, `menu-icon`, `project-sheet`, `keyboard`, `keyboard-key`, with
+`button[kind="page"]`, `"deck-mode"`, `"step"`, `"transport"`, `"tool"`, `"menu"`, `"dialog"` and
+`"tablet"`), so a theme changes the look without code. The base sheet gives them
+the palette's colors. The built-in theme **EITR Dotted** (after the panels of the EITR grooveboxes) uses them: a black ground,
+dotted outlines (`border-style: dotted`) in each track's color (`attr(color type(<color>))`),
+solid on what is selected, a white fill on what is on, Chakra Petch (`font-family`), knobs as a ring
+of dots with a needle (`knob-ring { border-style: dotted; }`) and meters as columns of dots
+(`meter-style: dots`, 30 of them). Every dotted line is drawn of small upright squares, also
+round a rounded corner; a knob's dots and a meter's are squares
+too, their corners rounded by a point at most. With the scale highlighted, the scale's rows are a clear blue on the black
+(`piano-row[kind="scale"]`, the root's brighter `piano-row[kind="root"]`).
+
+## Not yet
+
+- A MIDI TO pill on the mixer page's I/O part waits for MIDI output (#1774).
+- Edge strips, pinch zoom of the clip size, swiping on a lane header for a volume fader, and
+  long-press menus are not part of tablet mode yet.
+- `< PRESET` and `PRESET >` on the plug-in page wait for a command that steps a plug-in's
+  presets; there is none.
+- Holding a step and turning a knob to lock a parameter on it (parameter locks) needs an engine
+  feature that does not exist.
+- The browser, the settings and the dialogs are drawn zoomed, so their words are a little soft.
+- The project sheet's controls and the clip page's strip are reached by touch only, not by the
+  arrow keys.

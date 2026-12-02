@@ -1216,6 +1216,24 @@ names! {
     THEME_SWATCH = "theme-swatch";
     APP_FILL = "app-fill";
     WIDGET = "widget";
+    TABLET = "tablet";
+    TABLET_BAR = "tablet-bar";
+    LCD = "lcd";
+    DECK = "deck";
+    DECK_PAD = "deck-pad";
+    MENU_GRID = "menu-grid";
+    MENU_TILE = "menu-tile";
+    MENU_ICON = "menu-icon";
+    TABLET_BROWSER = "tablet-browser";
+    KEYBOARD = "keyboard";
+    KEYBOARD_KEY = "keyboard-key";
+    PROJECT_SHEET = "project-sheet";
+    TABLET_MIXER = "tablet-mixer";
+    TABLET_STRIP = "tablet-strip";
+    STRIP_NAME = "strip-name";
+    PEAK = "peak";
+    TABLET_SHEET = "tablet-sheet";
+    TABLET_FOCUS = "tablet-focus";
 }
 
 #[cfg(test)]

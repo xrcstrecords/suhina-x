@@ -2283,58 +2283,62 @@ fn reset_dialog(ctx: &egui::Context, markers: usize) -> Option<Reset> {
     use crate::kit::dialog;
     use crate::kit::widgets;
     const WIDTH: f32 = 404.0;
-    let area = ctx.content_rect();
+    // In tablet mode laid out in a part of the window and drawn zoomed over all of it.
+    let area = dialog::room(ctx);
     let question = format!(
         "This clip has {markers} warp markers. Keep them, or reset the warp so the audio runs evenly \
          again, with one marker at each end? The clip's start, length and loop stay where they are."
     );
     let style_class = dialog::enter("reset-warp");
-    crate::kit::floating::area(ctx, egui::Id::unique("audio-editor-reset"), crate::kit::floating::Kind::Own)
-        .order(egui::Order::Foreground)
-        .fixed_pos(area.min)
-        .show(ctx, |ui| {
-            let mut styled = style_class.ui(ui);
-            let ui = &mut *styled;
-            ui.set_min_size(area.size());
-            let galley = ui.painter().layout(question.clone(), theme::ui_font(theme::TEXT_SMALL), caption_ink(), WIDTH);
-            let text_height = galley.size().y;
-            let mut closed = None;
-            let content = crate::app::project_dialog::panel(
-                ui,
-                &style_class,
-                area,
-                Vec2::new(WIDTH, text_height + theme::PAD * 2.0 + dialog::BUTTON_HEIGHT),
-                "Reset warp markers",
-                &mut closed,
-            );
-            let painter = ui.painter_at(area);
-            let text = Rect::from_min_size(content.min, Vec2::new(content.width(), text_height));
-            ui.interact(text, egui::Id::unique("audio-editor-reset-question"), Sense::hover())
-                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &question));
-            widgets::paint_text(&painter, text.min, galley, caption_ink());
-            // Each choice as wide as its words, named as it reads.
-            let choices = [
-                ("Keep warp markers", Reset::Keep),
-                ("Reset to clip tempo", Reset::Even),
-                ("Find tempo again", Reset::Detect),
-            ];
-            let buttons: Vec<dialog::Action<'_>> = choices
-                .iter()
-                .map(|(text, _)| {
-                    let width = widgets::text_width(ui, text, theme::ui_font(theme::TEXT)) + 20.0;
-                    dialog::Action::new(text, text).wide(width.max(dialog::BUTTON_WIDTH))
-                })
-                .collect();
-            let clicked = dialog::actions(ui, &painter, content, &buttons);
-            if let Some(&(_, choice)) = clicked.and_then(|index| choices.get(index)) {
-                return Some(choice);
-            }
-            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                return Some(Reset::Keep);
-            }
-            closed
-        })
-        .inner
+    let shown =
+        crate::kit::floating::area(ctx, egui::Id::unique("audio-editor-reset"), crate::kit::floating::Kind::Own)
+            .order(egui::Order::Foreground)
+            .fixed_pos(area.min)
+            .show(ctx, |ui| {
+                let mut styled = style_class.ui(ui);
+                let ui = &mut *styled;
+                ui.set_min_size(area.size());
+                let galley =
+                    ui.painter().layout(question.clone(), theme::ui_font(theme::TEXT_SMALL), caption_ink(), WIDTH);
+                let text_height = galley.size().y;
+                let mut closed = None;
+                let content = crate::app::project_dialog::panel(
+                    ui,
+                    &style_class,
+                    area,
+                    Vec2::new(WIDTH, text_height + theme::PAD * 2.0 + dialog::BUTTON_HEIGHT),
+                    "Reset warp markers",
+                    &mut closed,
+                );
+                let painter = ui.painter_at(area);
+                let text = Rect::from_min_size(content.min, Vec2::new(content.width(), text_height));
+                ui.interact(text, egui::Id::unique("audio-editor-reset-question"), Sense::hover())
+                    .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &question));
+                widgets::paint_text(&painter, text.min, galley, caption_ink());
+                // Each choice as wide as its words, named as it reads.
+                let choices = [
+                    ("Keep warp markers", Reset::Keep),
+                    ("Reset to clip tempo", Reset::Even),
+                    ("Find tempo again", Reset::Detect),
+                ];
+                let buttons: Vec<dialog::Action<'_>> = choices
+                    .iter()
+                    .map(|(text, _)| {
+                        let width = widgets::text_width(ui, text, theme::ui_font(theme::TEXT)) + 20.0;
+                        dialog::Action::new(text, text).wide(width.max(dialog::BUTTON_WIDTH))
+                    })
+                    .collect();
+                let clicked = dialog::actions(ui, &painter, content, &buttons);
+                if let Some(&(_, choice)) = clicked.and_then(|index| choices.get(index)) {
+                    return Some(choice);
+                }
+                if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    return Some(Reset::Keep);
+                }
+                closed
+            });
+    dialog::zoom_layer(ctx, shown.response.layer_id);
+    shown.inner
 }
 
 /// The lines of the grid down the waveform, under it: a bar's, a beat's and, closer in, the

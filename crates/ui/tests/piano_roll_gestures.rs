@@ -529,3 +529,31 @@ fn ctrl_alone_at_the_press_copies_the_dragged_note() {
     let copy = after.iter().find(|n| !before.contains(n)).expect("the copy");
     assert!((copy.time - (before[2].time + 1.0)).abs() < 0.05, "one beat on: {copy:?}");
 }
+
+/// In tablet mode the clip page shows the piano roll over the whole page, and a pinch over its
+/// grid still zooms time, as it does in the mouse interface (`docs/spec/tablet-mode.md` › Clip).
+#[test]
+fn a_pinch_zooms_the_piano_roll_on_tablet_modes_clip_page() {
+    let mut renderer = engine();
+    let mut h = piano_app(&mut renderer);
+    let ctx = h.ctx.clone();
+    let mut settings = h.state().settings().clone();
+    settings.view.tablet.on = true;
+    h.state_mut().set_settings(&ctx, settings);
+    h.run();
+    // The Arrangement page, and a double tap on the clip opens it on the clip page.
+    h.get_by_label("ARRANGE").click();
+    h.run();
+    crate::window::open_clip(&mut h, CLIP);
+    h.run();
+    assert!(h.query_by_label("FOLD ROWS").is_some(), "the clip page's strip shows");
+    let before = h.state().piano_roll().beat_width;
+    let grid = h.get_by_label_contains("Piano roll,").rect();
+    h.hover_at(grid.center());
+    h.step();
+    h.input_mut().events.push(egui::Event::Zoom(1.5));
+    h.step();
+    h.run();
+    let after = h.state().piano_roll().beat_width;
+    assert!(after > before * 1.2, "a pinch zooms time: {before} to {after}");
+}

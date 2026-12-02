@@ -25,6 +25,8 @@ const HEIGHT: f32 = 344.0;
 pub(crate) const SAVE_WIDTH: f32 = 404.0;
 pub(crate) const LINE: f32 = 20.0;
 pub(crate) const BUTTON: Vec2 = Vec2::new(96.0, 18.0);
+/// The least room a row's note is drawn in, beside its name.
+const NOTE_ROOM: f32 = 48.0;
 /// The logo's width at the top of Help › About Suhina, the splash's own.
 const ABOUT_LOGO_WIDTH: f32 = 200.0;
 
@@ -892,11 +894,17 @@ pub(crate) fn row(
     painter.rect_filled(rect, 0.0, el.hover_fade(widgets::hover(ui, &response), Look::background));
     let inner = rect.shrink2(Vec2::new(PAD, 0.0));
     let font = theme::ui_font(theme::TEXT);
-    let name_width = widgets::text_width(ui, name, font.clone()).min(inner.width() * 0.6);
-    widgets::text_in(painter, inner, Align2::LEFT_CENTER, name, font, el.color());
+    // The name first, whole where it fits; the note in what is left beside it, cut to that, and
+    // left out where hardly any room is left: the two never lie over each other (tablet mode's
+    // zoomed dialogs leave a row less room).
+    let name_width = widgets::text_width(ui, name, font.clone()).min(inner.width());
+    let name_rect = Rect::from_min_size(inner.min, Vec2::new(name_width, inner.height()));
+    widgets::text_in(painter, name_rect, Align2::LEFT_CENTER, name, font, el.color());
     let rest = Rect::from_min_max(Pos2::new(inner.left() + name_width + 8.0, inner.top()), inner.max);
-    let small = theme::ui_font(theme::TEXT_SMALL);
-    widgets::text_in(painter, rest, Align2::RIGHT_CENTER, note, small, note_ink);
+    if rest.width() >= NOTE_ROOM {
+        let small = theme::ui_font(theme::TEXT_SMALL);
+        widgets::text_in(painter, rest, Align2::RIGHT_CENTER, note, small, note_ink);
+    }
     response
 }
 

@@ -570,32 +570,7 @@ pub(crate) fn menu(ui: &mut Ui, rect: Rect, ghosts: &Ghosts, source: &mut GhostS
         crate::detail::piano_roll::menu_face(ui, rect, id, (None, if word { "Ghosts" } else { "" }), dim, &label);
     let shown = response.rect;
     egui::Popup::menu(&response).show(|ui| {
-        let mut entry = |ui: &mut Ui, choice: GhostSource, shown: &str, label: &str| {
-            let on = *source == choice;
-            if menu::Entry::new(shown).chosen(on).named(label).compact().show(ui).clicked() {
-                picked = Some(choice);
-                ui.close();
-            }
-        };
-        for choice in [GhostSource::None, GhostSource::Together, GhostSource::Track] {
-            let name = choice.name(ghosts);
-            entry(ui, choice, &name, &format!("Ghost notes: {name}"));
-        }
-        menu::separator(ui);
-        let chosen = matches!(source, GhostSource::Clip(_));
-        // Marked with a dot while a clip's notes are the ghosts.
-        let clips = menu::Entry::new("Clip\u{2026}").marked(chosen).named("Ghost notes: Clip\u{2026}");
-        clips.compact().submenu(ui, |ui| {
-            if ghosts.choices.is_empty() {
-                menu::hint(ui, "No other MIDI clip");
-            }
-            egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                for choice in &ghosts.choices {
-                    let label = format!("Ghost notes from {}", choice.name);
-                    entry(ui, GhostSource::Clip(choice.clip), &choice.name, &label);
-                }
-            });
-        });
+        picked = entries(ui, ghosts, source);
     });
     response.on_hover_text(format!(
         "Ghost notes: {}. Notes of other clips drawn faintly behind this clip's notes",
@@ -605,6 +580,39 @@ pub(crate) fn menu(ui: &mut Ui, rect: Rect, ghosts: &Ghosts, source: &mut GhostS
         *source = picked;
     }
     shown
+}
+
+/// The ghost menu's entries: None, Playing together, This track and, in a submenu, every other
+/// MIDI clip. Returns the one picked; the toolbar's menu and tablet mode's GHOSTS button show them.
+pub(crate) fn entries(ui: &mut Ui, ghosts: &Ghosts, source: &GhostSource) -> Option<GhostSource> {
+    let mut picked = None;
+    let mut entry = |ui: &mut Ui, choice: GhostSource, shown: &str, label: &str| {
+        let on = *source == choice;
+        if menu::Entry::new(shown).chosen(on).named(label).compact().show(ui).clicked() {
+            picked = Some(choice);
+            ui.close();
+        }
+    };
+    for choice in [GhostSource::None, GhostSource::Together, GhostSource::Track] {
+        let name = choice.name(ghosts);
+        entry(ui, choice, &name, &format!("Ghost notes: {name}"));
+    }
+    menu::separator(ui);
+    let chosen = matches!(source, GhostSource::Clip(_));
+    // Marked with a dot while a clip's notes are the ghosts.
+    let clips = menu::Entry::new("Clip\u{2026}").marked(chosen).named("Ghost notes: Clip\u{2026}");
+    clips.compact().submenu(ui, |ui| {
+        if ghosts.choices.is_empty() {
+            menu::hint(ui, "No other MIDI clip");
+        }
+        egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+            for choice in &ghosts.choices {
+                let label = format!("Ghost notes from {}", choice.name);
+                entry(ui, GhostSource::Clip(choice.clip), &choice.name, &label);
+            }
+        });
+    });
+    picked
 }
 
 #[cfg(test)]

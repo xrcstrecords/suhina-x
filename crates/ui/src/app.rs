@@ -34,6 +34,14 @@ mod quick_add;
 mod running_copies;
 pub mod splash;
 pub mod start_panel;
+mod tablet;
+mod tablet_deck;
+mod tablet_icons;
+mod tablet_keyboard;
+mod tablet_mixer;
+mod tablet_nav;
+mod tablet_sheets;
+mod tablet_touch;
 mod tabs;
 mod themed_toolbar;
 mod typing_keys;
@@ -549,6 +557,8 @@ pub struct App {
     /// The device selected in the detail area (its panel's click): the track and the device's
     /// index, for the Delete key to take off the track. Window state.
     selected_device: Option<(TrackId, detail_view::DeviceAt)>,
+    /// Tablet mode's page, sheets, deck and SHIFT (`docs/spec/tablet-mode.md`).
+    tablet: tablet::TabletUi,
     /// A device panel was the last thing clicked (a click in the view clears it): Delete and the
     /// mute key act on the selected device then, even while a clip is selected too.
     device_focus: bool,
@@ -888,6 +898,7 @@ impl App {
             ara_armed: None,
             clip_opened: false,
             selected_device: None,
+            tablet: tablet::TabletUi::default(),
             device_focus: false,
             device_picks: Vec::new(),
             after_removal: None,
@@ -3657,6 +3668,8 @@ impl App {
             grid
         });
         let progress = grid.as_ref().map(|g| self.progress(g)).unwrap_or_default();
+        // Tablet mode's pages lay the views out, and a double click opens the clip page.
+        self.tablet_before(ui.ctx(), &mut actions);
         // The CPU load the control bar shows, from the engine's monitor, in per mille.
         let cpu =
             self.held_cpu.or_else(|| self.session().and_then(|s| s.player()).map(|p| p.cpu_monitor().load_milli()));
@@ -3756,6 +3769,12 @@ impl App {
                 )
             })
             .unwrap_or_default();
+        // Tablet mode's top bar, middle bar and deck, around the page the grid lays out below.
+        if self.tablet_shows()
+            && let Some(grid) = grid.as_ref()
+        {
+            self.tablet_frame(ui, grid, cpu, &mut actions);
+        }
         // The application bar is the window's title bar where Suhina draws its own (Windows); where
         // the system draws one, it would be a second.
         if crate::kit::platform::current().draws_own_title_bar() {
@@ -3934,6 +3953,15 @@ impl App {
             // detail area says so again as it draws it.
             self.audio_reset_shown = false;
             let inner = match detail_rect.filter(|_| grid.is_some()) {
+                // Tablet mode's clip and device pages: the detail area over the whole page, and
+                // no view.
+                _ if self.tablet_detail_page() && grid.is_some() => {
+                    let none = Rect::from_min_size(main.min, Vec2::new(main.width(), 0.0));
+                    // On the window's own layer, not an overlay: the views under the pointer
+                    // test it against their layer, so the wheel and a pinch reach them.
+                    self.detail_area(ui, &mut actions, (none, main, false));
+                    none
+                }
                 Some(detail) if self.detail_open => {
                     let geometry = (main, detail, layout.detail_follows);
                     over_view(ui, "panel-detail", detail, main, |ui| self.detail_area(ui, &mut actions, geometry))
@@ -4084,7 +4112,13 @@ impl App {
                             self.view.selected = Some(first);
                         }
                         self.frame_trace.mark("view setup");
-                        session_view::show(ui, grid, &progress, &mut self.view, &mut actions);
+                        if self.tablet_page() == Some(crate::settings::tablet_settings::Page::Mixer) {
+                            // Tablet mode's mixer page: its own strips over the whole page.
+                            let rect = ui.available_rect_before_wrap();
+                            self.tablet_mixer(ui, rect, grid, &mut actions);
+                        } else {
+                            session_view::show(ui, grid, &progress, &mut self.view, &mut actions);
+                        }
                         self.arrangement.selected_tracks.clone_from(&self.view.selected_tracks);
                         self.frame_trace.mark("launcher view");
                         self.frame_trace.note(|| format!("launcher view, {} tracks", grid.columns.len()));
@@ -4352,6 +4386,7 @@ impl App {
         if let Some((items, dropped)) = system {
             self.system_drag(ui, items, dropped);
         }
+        self.tablet_sheets(ui, &mut actions);
         self.frame_trace.mark("views");
         self.carry_clip(ui);
         suhina_plugins::trace::timed("drop poll", || self.poll_drop(ui.ctx()));
@@ -4361,8 +4396,12 @@ impl App {
         // Actions collected above wait for a dialog that asks something, as the keys and the menu
         // bar's queue do: they are dropped while one is open, and once an action opens one.
         let actions_held = self.dialog_holds_actions();
-        self.plugin_dialog(ui, window);
-        self.project_dialogs(ui, window);
+        // In tablet mode the dialogs are zoomed for fingers.
+        let ctx = ui.ctx().clone();
+        self.tablet_dialogs(&ctx, window, |app, window| {
+            app.plugin_dialog(ui, window);
+            app.project_dialogs(ui, window);
+        });
         self.follow_audio_page(ui.ctx());
         if self.settings_open {
             // Embedded plug-in editors are windows of their own and would cover the dialog.
@@ -4374,6 +4413,8 @@ impl App {
         } else {
             self.page.audio_pending = None;
         }
+        // Tablet mode's keyboard over the deck while a text field has the keys.
+        self.tablet_keyboard(ui.ctx());
         self.update_title(ui.ctx());
         self.frame_trace.mark("dialogs");
         // An EQ band heard alone whose panel was not drawn this frame is let go.

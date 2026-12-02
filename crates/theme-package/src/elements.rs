@@ -94,6 +94,7 @@ pub const ATTRIBUTES: &[(&str, &str)] = &[
     ("detail", "where the window has its detail area: below, full-width or beside"),
     ("browser", "the side the window shows its browser on, left or right, while it shows"),
     ("menu-bar", "a window with its own menu bar"),
+    ("scale", "a key of tablet mode's deck by the project's key: in it, out of it, or its root"),
     (
         "size",
         "the piano roll's toolbar at its Toolbar size: normal, large or larger; a track header by its height: tiny, small, normal or spacious",
@@ -459,7 +460,7 @@ pub const ELEMENTS: &[Element] = &[
         .attributes(&["size"]),
     element("piano-grid", Drawn, "The piano roll's grid: its `border-color` the lines between rows and beats, `piano-grid[kind=\"strong\"]`'s those on an octave and a bar.")
         .attributes(&["kind"]),
-    element("piano-row", Drawn, "A row of the piano roll; the row under the pointer is `piano-row[kind=\"hover\"]`.")
+    element("piano-row", Drawn, "A row of the piano roll; the row under the pointer is `piano-row[kind=\"hover\"]`, and with the scale highlighted a row in the clip's scale `piano-row[kind=\"scale\"]` and its root's `piano-row[kind=\"root\"]`, their `background-color` in place of a tint of the clip's color.")
         .attributes(&["kind"]),
     element("piano-row-black", Drawn, "A row of a black key."),
     element("piano-key", Drawn, "A white key; its `accent-color` lights a playing or selected key, and `piano-key[playing]`'s `color` is a playing key's name.").attributes(&["selected", "playing"]),
@@ -511,7 +512,7 @@ pub const ELEMENTS: &[Element] = &[
         .attributes(&["kind", "selected"]),
     // Devices.
     element("device-panel", Container, "The device chain's panel.").parts(&["device"]),
-    element("device", Container, "A device's panel in the device chain, its `accent-color` the outline of a selected one; a device group's panel is `device[kind=\"group\"]`.")
+    element("device", Container, "A device's panel in the device chain, its `accent-color` the outline of a selected one; a device group's panel is `device[kind=\"group\"]`, and a device folded to a bar in tablet mode's chain `device[kind=\"folded\"]`.")
         .parts(&["device-header", "device-control", "device-section"])
         .ids(Ids::Prefixed("device-"))
         .attributes(&["selected", "muted", "kind"])
@@ -604,7 +605,7 @@ pub const ELEMENTS: &[Element] = &[
         ]),
     element("knob-body", Part, "A knob's body; its artwork takes its `color`."),
     element("knob-pointer", Part, "A knob's pointer, turned to its value; its artwork takes its `color`."),
-    element("knob-ring", Part, "The disc between a dial's rim and its inner disc: its `background-color`, where the region the dial is in gives none."),
+    element("knob-ring", Part, "The disc between a dial's rim and its inner disc: its `background-color`, where the region the dial is in gives none. With `border-style: dotted` and no body artwork, a knob is drawn as 13 dots round its travel, lit up to its value in the knob's `accent-color` and unlit in the ring's `border-color`, with a needle in `knob-pointer`'s `color`."),
     element("icon", Part, "The symbol on a button or a track header, by its `kind` attribute (`play`, `midi`); the piano roll's tool pointer (`pointer`, its ring the `background-color`) and its magnifier (`magnifier`), a clip's color swatch (`swatch`), a device's folder (`folder`).")
         .attributes(&["kind"]),
     element("meter", Control, "A level meter; the control bar's CPU meter is `meter[kind=\"cpu\"]`, its `background-color` the track under its level.")
@@ -629,7 +630,7 @@ pub const ELEMENTS: &[Element] = &[
     element("scroll-bar", Drawn, "The mark of how far a row is scrolled, such as a mixer strip's sends or the device chain (`scroll-bar[kind=\"chain\"]`): its `background-color` the track, its `color` the thumb.")
         .attributes(&["kind"]),
     element("label", Drawn, "A label, its `color` inherited; a scene's number is `label[kind=\"scene-number\"]`. The browser's and the detail panels' words by how much they stand out: dim words `hint`, a control's or a figure's name `caption` (these two take only a color a rule gives them, not one around them), a panel's title `title`, a value shown as words `value`, a fault `error`, a plug-in's state `plugin-state`, a device's parameter's name `parameter`, a check box's words `check`, words or a mark in the accent (a file found, a key being set, the toolbar editor's grid) `accent`, the light and the dark ink for text on a color (a clip's, a track's), whichever reads, `on-light` and `on-dark`, a plug-in that is ready `ok`, a file that needs attention `warning`, words on a lit fill `inverse`, and the head of the MIDI tools' figures `head` (`[selected]` while a selection is what they act on, in its `accent-color`). Inside the browser, `hint`, `caption` and `value` take the browser's own colors.")
-        .attributes(&["kind", "selected"]),
+        .attributes(&["kind", "selected", "color"]),
     element("separator", Drawn, "A rule between parts, by its `kind`: the window's lines over and under the views; a divider between a bar's items (`bar`); the Launcher's lines between its bands (`band`), its columns (`column`) and its slots (`slot`); the Arrangement's and the piano roll's under their rows (`row`), between their bands (`band`) and under each lane (`lane`); a line in a clip panel's list or in any menu (`menu`); the lines over a device inside a device group (`group`); an expanded panel's lines between its columns (`column`); the browser's lines between its parts (`row`); the line under the place of a number a drag steps (`step`, `[selected]` while it is held).")
         .ids(Ids::Listed { prefix: "", names: &["views-top", "views-bottom"] })
         .attributes(&["kind", "selected"]),
@@ -662,6 +663,43 @@ pub const ELEMENTS: &[Element] = &[
         .attributes(&["kind"]),
     element("widget", Drawn, "egui's own widgets (the fields, drop-downs, check boxes and entries of Settings, menus and dialogs, egui's windows) where no rule for `button`, `text-input`, `menu` or `scroll-bar` gives them a color: its `background-color` and `color` at rest, `:hover` and `:active`, `widget[kind=\"static\"]` what egui draws that takes no input (its separators and frames in its `border-color`, its labels in its `color`; no `button` rule reaches it), `widget[checked]` the selection's fill and its `accent-color` the selection's outline, `widget[kind=\"window\"]` the fill and edge of egui's windows and menus and of the panels, `widget[kind=\"field\"]` the fill behind a text field. Its words at rest are `--text-value`, where a `button`'s are `--text-primary`.")
         .attributes(&["checked", "kind"]),
+    // Tablet mode (`docs/spec/tablet-mode.md`).
+    element("tablet", Region, "The window in tablet mode: the top bar, the middle bar, the page and the deck. Its `font-family` and colors reach every part of it; `tablet[kind]` names the page shown: `launcher`, `arranger`, `mixer`, `clip`, `device`.")
+        .parts(&["tablet-bar", "deck", "menu-grid", "project-sheet", "keyboard"])
+        .attributes(&["kind"]),
+    element("tablet-bar", Region, "A bar of tablet mode: `tablet-bar[kind=\"top\"]` the top bar (transport, browse, undo, the project display, the pages, back to arrangement and the menu), `[kind=\"middle\"]` the bar over the deck (shift, track and device, the deck's modes and its own buttons), `[kind=\"page\"]` a page's own row of buttons (the clip editor's and the device page's). Its buttons are `button[kind=\"transport\"]`, `[kind=\"page\"]` (`[checked]` on the page shown), `[kind=\"deck-mode\"]` (`[checked]` on the deck's mode), `[kind=\"step\"]` the pairs that step back and on (`< TRACK`, `TRACK >`, `< DEVICE`, `< CLIP`, `< BAR`, `< GRID`), `[kind=\"tool\"]` the clip page's buttons with an icon (its tools, the clipboard, quantize and the rows' Fold, Scale and Highlight), `[kind=\"menu\"]` those that open a list under them (ghosts, the workflow, the grid value), `[kind=\"tablet\"]` the others, lit with `[checked]` where they switch something on.")
+        .parts(&["button", "lcd", "label"])
+        .attributes(&["kind"]),
+    element("lcd", Container, "The project display in tablet mode's top bar: the project's name, the position, the time, the tempo and the CPU; a tap opens the project sheet. Its words are `label`s, the name `label[kind=\"title\"]`.")
+        .parts(&["label"]),
+    element("deck", Region, "Tablet mode's deck along the bottom, `deck[kind]` by its mode: `pads`, `keys`, `chords`, `knobs`, `mute`, `mix` or `steps`. Its knobs are `knob`s, its faders `fader`s and its meters `meter`s.")
+        .parts(&["deck-pad", "knob", "fader", "meter", "button", "label"])
+        .attributes(&["kind"]),
+    element("deck-pad", Control, "A pad of the deck: a note pad (`deck-pad[kind=\"note\"]`), a step (`[kind=\"step\"]`, `[checked]` on a step with a note, `[playing]` on the step that plays), a track's mute pad (`[kind=\"mute\"]`, `[checked]` while the track sounds, `[muted]` while it is muted), a key (`[kind=\"white\"]`, `[kind=\"black\"]`, with a project key `[scale]` `in`, `out` or `root`), the pad of the project key's root (`[kind=\"root\"]`) and a chord pad (`[kind=\"chord\"]`). `color` is the track's color; `[selected]` marks the selected track's pad; `:active` while it is held.")
+        .attributes(&["kind", "checked", "playing", "muted", "selected", "color", "scale"]),
+    element("menu-grid", Region, "Tablet mode's menu page: a `menu-tile` with its icon for each page of Settings and each menu of the menu bar, then the open menu's items as `list-row`s; `menu-grid[kind=\"settings\"]` a page of Settings opened from its icon, its settings drawn zoomed under its title.")
+        .parts(&["menu-tile", "list-row", "button", "label"]),
+    element("menu-tile", Control, "A tile of tablet mode's menu page: a page of Settings or a menu of the menu bar, its `menu-icon` over its name, `[checked]` on the menu that is open.")
+        .parts(&["menu-icon"])
+        .attributes(&["checked"]),
+    element("menu-icon", Drawn, "The icon on a `menu-tile`, drawn in strokes: its `color` (the tile's words where none is set) and its `border-width` the strokes' width; `[checked]` on a lit tile.").attributes(&["checked"]),
+    element("tablet-browser", Drawn, "Tablet mode's browser, drawn zoomed over the page: its `font-size` is how high its words are in the screen's own pixels, whatever the interface scale (the browser is zoomed to it); none keeps 1.9 times its size."),
+    element("keyboard", Region, "Tablet mode's keyboard on the screen, over the deck while a text field has the keys: its rows of `keyboard-key`s.")
+        .parts(&["keyboard-key"]),
+    element("keyboard-key", Control, "A key of tablet mode's keyboard, `keyboard-key[kind]` by what it does: `char` (a letter, a digit or a sign), `backspace`, `enter` (OK), `shift` (`[checked]` while on), `space`, `arrow` and `hide`; `:active` while held.")
+        .attributes(&["kind", "checked"]),
+    element("project-sheet", Region, "Tablet mode's project sheet, opened from the project display: the projects, the project's settings and the buttons that open, save and export.")
+        .parts(&["list-row", "button", "label"]),
+    element("tablet-mixer", Region, "Tablet mode's mixer page: eight `tablet-strip`s and the main one, each as wide as the others.")
+        .parts(&["tablet-strip", "tablet-sheet", "tablet-focus"]),
+    element("tablet-strip", Container, "A strip of tablet mode's mixer: `tablet-strip[kind]` `track`, `return` or `main`, `color` the track's color, `[selected]` on the selected track's. Its `accent-color` is laid over its background at a sixth, tinting the strip. Its parts: the `strip-name` block, the knobs (`knob[kind=\"strip\"]`), the pills (`button[kind=\"pill\"]`, `[checked]` while it routes something), the device rows (`button[kind=\"device-row\"][state]`, `on` or `off`, its `accent-color` the dot of a device that is off), `button[kind=\"add-device\"]`, M S R (`button[kind=\"strip-mute\"]`, `[kind=\"strip-solo\"]`, `[kind=\"strip-arm\"]`, `[checked]` while on), the `peak` readout, the fader (`fader[kind=\"tablet\"]`), the meter and the dB (`label[kind=\"db\"]`).")
+        .parts(&["strip-name", "knob", "button", "peak", "fader", "meter", "label"])
+        .attributes(&["kind", "selected", "color"]),
+    element("strip-name", Part, "The name block on top of a `tablet-strip`: the track's number and name; `color` the track's color, `strip-name[kind=\"main\"]` the main strip's.").attributes(&["kind", "color"]),
+    element("peak", Part, "The held peak in dBFS over a meter of tablet mode's mixer, numbers only: `peak[kind=\"ok\"]`, `[kind=\"hot\"]` above -6 dBFS and `[kind=\"clip\"]` at 0 dBFS or over; a tap resets it.").attributes(&["kind"]),
+    element("tablet-sheet", Region, "A big list over tablet mode's mixer, opened from a pill: its title `label[kind=\"title\"]`, its rows `list-row[kind=\"sheet\"]` (`[selected]` on the one set), the channel's `< n >` and Monitor's buttons.")
+        .parts(&["list-row", "button", "label"]),
+    element("tablet-focus", Part, "Where the arrow keys are in tablet mode: an outline round the item Enter acts on."),
 ];
 
 /// The element named `name`.

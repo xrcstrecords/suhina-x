@@ -229,6 +229,9 @@ pub struct ViewSettings {
     /// The window shows its own menu bar. The macOS app turns it off when the settings file does not
     /// say (`main.rs`), since the bar at the top of the screen has the same menus there.
     pub menu_bar: bool,
+    /// Tablet mode: the touch frame of pages and a deck in place of the menus, the toolbar and
+    /// the status bar (`docs/spec/tablet-mode.md`).
+    pub tablet: super::tablet_settings::TabletSettings,
     /// Center the always-visible application name in the application bar.
     pub app_name_centered: bool,
     /// Show the active project's name in the application bar.
@@ -348,6 +351,7 @@ impl Default for ViewSettings {
             take_crossfade: 10,
             take_crossfade_custom: 10,
             menu_bar: true,
+            tablet: super::tablet_settings::TabletSettings::default(),
             app_name_centered: false,
             bar_project_name: true,
             bar_project_timing: false,
@@ -466,6 +470,7 @@ selection_custom_color = {}
                 self.take_crossfade_custom
             )
             + &format!("menu_bar = {}\n", if self.menu_bar { "on" } else { "off" })
+            + &self.tablet.to_text()
             + &format!(
                 "app_name_centered = {}\nbar_project_name = {}\nbar_project_timing = {}\nbar_project_centered = {}\n",
                 self.app_name_centered, self.bar_project_name, self.bar_project_timing, self.bar_project_centered
@@ -486,7 +491,7 @@ selection_custom_color = {}
     /// Reads one line of the settings file; `false` when the key and value are not one of these
     /// settings, so the caller goes on with its own.
     pub fn parse(&mut self, key: &str, value: &str) -> bool {
-        if self.track_sizes.parse(key, value) {
+        if self.track_sizes.parse(key, value) || self.tablet.parse(key, value) {
             return true;
         }
         match (key, value) {

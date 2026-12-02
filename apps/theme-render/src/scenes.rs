@@ -33,6 +33,8 @@ type Open = Arc<dyn Fn() -> Result<App, String> + Send + Sync>;
 pub struct Scene {
     pub name: String,
     pub width: f32,
+    /// The window's height in points: [`crate::SIZE`]'s, or a tablet's screen.
+    pub height: f32,
     pub app: Open,
     pub drive: Drive,
 }
@@ -146,6 +148,7 @@ pub fn scenes() -> Vec<Scene> {
         .map(|&(name, drive)| Scene {
             name: name.to_owned(),
             width: crate::SIZE.0,
+            height: crate::SIZE.1,
             app: Arc::new(|| Ok(crate::demo_app())),
             drive: Arc::new(drive),
         })
@@ -153,12 +156,14 @@ pub fn scenes() -> Vec<Scene> {
     scenes.extend(OWN.iter().map(|&(name, app, drive)| Scene {
         name: name.to_owned(),
         width: crate::SIZE.0,
+        height: crate::SIZE.1,
         app: Arc::new(app),
         drive: Arc::new(drive),
     }));
     scenes.extend(SCROLLED.iter().map(|&(name, drive)| Scene {
         name: name.to_owned(),
         width: crate::SIZE.0,
+        height: crate::SIZE.1,
         app: Arc::new(crowded),
         drive: Arc::new(drive),
     }));
@@ -166,6 +171,7 @@ pub fn scenes() -> Vec<Scene> {
     scenes.push(Scene {
         name: "devices".into(),
         width: DEVICE_ROW,
+        height: crate::SIZE.1,
         app: Arc::new(move || on_keys(&row)),
         drive: Arc::new(|h| click(h, "Track Keys")),
     });
@@ -179,6 +185,7 @@ pub fn scenes() -> Vec<Scene> {
         scenes.push(Scene {
             name: format!("{}-{id}", if expands { "expanded" } else { "instrument" }),
             width: crate::SIZE.0,
+            height: crate::SIZE.1,
             app: Arc::new(move || on_keys(&[id])),
             drive: Arc::new(move |h| {
                 click(h, "Track Keys")?;
@@ -191,6 +198,7 @@ pub fn scenes() -> Vec<Scene> {
     scenes.push(Scene {
         name: "instrument-instrument".into(),
         width: crate::SIZE.0,
+        height: crate::SIZE.1,
         app: Arc::new(|| on_keys(&["instrument"])),
         drive: Arc::new(|h| click(h, "Track Keys")),
     });
@@ -198,6 +206,7 @@ pub fn scenes() -> Vec<Scene> {
         scenes.push(Scene {
             name: format!("expanded-instrument-{suffix}"),
             width: crate::SIZE.0,
+            height: crate::SIZE.1,
             app: Arc::new(|| on_keys(&["instrument"])),
             drive: Arc::new(move |h| {
                 click(h, "Track Keys")?;
@@ -212,9 +221,14 @@ pub fn scenes() -> Vec<Scene> {
 /// The scenes to draw: all of them, or only the one called `only`, each with `pointer` done after
 /// it is driven.
 pub fn select(only: Option<&str>, pointer: Option<&Pointer>) -> Vec<Scene> {
-    scenes()
-        .into_iter()
-        .filter(|s| only.is_none_or(|name| s.name == name))
+    // The tablet scenes are drawn only when asked for by name, or all of them as `tablet`: the
+    // recorded lists of every scene stay as they are.
+    let all = match only {
+        Some(name) if name == "tablet" || name.starts_with("tablet-") => tablet_scenes(),
+        _ => scenes(),
+    };
+    all.into_iter()
+        .filter(|s| only.is_none_or(|name| name == "tablet" || s.name == name))
         .map(|s| match pointer {
             Some(pointer) => with_pointer(s, pointer.clone()),
             None => s,
@@ -224,7 +238,163 @@ pub fn select(only: Option<&str>, pointer: Option<&Pointer>) -> Vec<Scene> {
 
 /// The scene called `name`.
 pub fn find(name: &str) -> Option<Scene> {
-    scenes().into_iter().find(|s| s.name == name)
+    scenes().into_iter().chain(tablet_scenes()).find(|s| s.name == name)
+}
+
+/// A tablet's screen, landscape: 1920 by 1080.
+pub const TABLET: (f32, f32) = (1920.0, 1080.0);
+
+/// Tablet mode's pages and sheets on the demo project (`docs/spec/tablet-mode.md`): `(name, what
+/// is done)`, each at [`TABLET`]'s size.
+pub const TABLET_SCENES: &[(&str, Step)] = &[
+    ("tablet-launcher", |h| tablet(h, None, "PADS")),
+    ("tablet-arranger", |h| tablet(h, Some("ARRANGE"), "MUTE")),
+    ("tablet-mixer", |h| tablet(h, Some("MIXER"), "MIX")),
+    ("tablet-mixer-folded", |h| {
+        tablet(h, Some("MIXER"), "PADS")?;
+        click(h, "Strip Keys")?;
+        click(h, "FOLD")
+    }),
+    ("tablet-mixer-io", tablet_mixer_io),
+    ("tablet-mixer-devices", |h| {
+        tablet(h, Some("MIXER"), "MIX")?;
+        click(h, "Mixer DEVICES")
+    }),
+    ("tablet-mixer-sheet", |h| {
+        tablet_mixer_io(h)?;
+        click(h, "IN Keys")
+    }),
+    ("tablet-pads", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "Project")?;
+        click(h, "key ROOT >")?;
+        click(h, "key ROOT >")?;
+        click(h, "Project")
+    }),
+    ("tablet-chords", |h| {
+        tablet(h, None, "CHORDS")?;
+        click(h, "Project")?;
+        click(h, "key ROOT >")?;
+        click(h, "key SCALE >")?;
+        click(h, "Project")
+    }),
+    ("tablet-project-key", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "Project")?;
+        click(h, "key ROOT >")?;
+        click(h, "key < ROOT")
+    }),
+    ("tablet-clip", |h| {
+        tablet(h, None, "PADS")?;
+        double_click(h, "Select Walk on Bass (scene 2)")?;
+        click(h, "STEPS")?;
+        // The clip's scale on, its rows folded to it and highlighted.
+        click(h, "SCALE")
+    }),
+    ("tablet-device", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "Track Keys")?;
+        click(h, "DEVICE")?;
+        click(h, "KNOBS")
+    }),
+    ("tablet-keys", |h| tablet(h, None, "KEYS")),
+    ("tablet-menu", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "MENU")?;
+        click(h, "Menu Edit")
+    }),
+    ("tablet-project", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "Project")
+    }),
+    ("tablet-browser", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "BROWSE")
+    }),
+    ("tablet-settings", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "MENU")?;
+        click(h, "Settings AUDIO")
+    }),
+    ("tablet-dialog", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "MENU")?;
+        click(h, "Menu File")?;
+        click(h, "New or open…")
+    }),
+    // The clip page and the mixer at the interface scales a tablet runs at: 1920 by 1080 pixels
+    // at 1, 1.25 and 1.5 (drawn at the points those leave, `--scale` for the pixels), and 1280 by
+    // 720 at 1. No bar's buttons lie over each other, and the mixer keeps its faders.
+    ("tablet-scale-100-clip", tablet_clip),
+    ("tablet-scale-125-clip", tablet_clip),
+    ("tablet-scale-150-clip", tablet_clip),
+    ("tablet-scale-720-clip", tablet_clip),
+    ("tablet-scale-125-mixer", tablet_mixer_io),
+    ("tablet-scale-150-mixer", tablet_mixer_io),
+    ("tablet-scale-150-mixer-mix", |h| tablet(h, Some("MIXER"), "MIX")),
+    ("tablet-keyboard", |h| {
+        tablet(h, None, "PADS")?;
+        click(h, "MENU")?;
+        click(h, "Menu File")?;
+        click(h, "Save as…")
+    }),
+];
+
+/// The clip page on a MIDI clip, its steps on the deck.
+fn tablet_clip(h: &mut Window) -> Result<(), String> {
+    tablet(h, None, "PADS")?;
+    double_click(h, "Select Walk on Bass (scene 2)")?;
+    click(h, "STEPS")
+}
+
+/// The mixer page with the strips' I/O sections shown.
+fn tablet_mixer_io(h: &mut Window) -> Result<(), String> {
+    tablet(h, Some("MIXER"), "MIX")?;
+    click(h, "Mixer I/O")
+}
+
+/// The size in points a tablet scene is drawn at: a scale scene's screen at its interface scale.
+fn tablet_size(name: &str) -> (f32, f32) {
+    if name.starts_with("tablet-scale-125") {
+        (1536.0, 864.0)
+    } else if name.starts_with("tablet-scale-150") || name.starts_with("tablet-scale-720") {
+        (1280.0, 720.0)
+    } else {
+        TABLET
+    }
+}
+
+/// Every tablet scene.
+pub fn tablet_scenes() -> Vec<Scene> {
+    TABLET_SCENES
+        .iter()
+        .map(|&(name, drive)| Scene {
+            name: name.to_owned(),
+            width: tablet_size(name).0,
+            height: tablet_size(name).1,
+            // The device page on a track with devices of Suhina's own, their knobs on the deck.
+            app: if name == "tablet-device" {
+                Arc::new(|| on_keys(&["compressor", "utility"]))
+            } else {
+                Arc::new(|| Ok(crate::demo_app()))
+            },
+            drive: Arc::new(drive),
+        })
+        .collect()
+}
+
+/// Tablet mode on, then the page `page` (the Launcher when `None`) with the deck on `deck`.
+fn tablet(h: &mut Window, page: Option<&str>, deck: &str) -> Result<(), String> {
+    settle(h)?;
+    let ctx = h.ctx.clone();
+    let mut settings = h.state().settings().clone();
+    settings.view.tablet.on = true;
+    h.state_mut().set_settings(&ctx, settings);
+    settle(h)?;
+    if let Some(page) = page {
+        click(h, page)?;
+    }
+    click(h, deck)
 }
 
 /// What the pointer does in a scene once it is driven, on the first control with a label: `--hover`

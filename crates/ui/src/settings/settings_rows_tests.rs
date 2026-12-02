@@ -6,7 +6,10 @@ use crate::settings::Settings;
 
 /// Kept in `settings.json` but changed outside the Settings window: the browser, the map window
 /// and the plug-in manager's table as they were left.
-const NOT_IN_THE_WINDOW: [&str; 14] = [
+const NOT_IN_THE_WINDOW: [&str; 16] = [
+    // Tablet mode's middle bar chooses each page's deck and folds it.
+    "tablet_decks",
+    "tablet_deck_folded",
     "saved_colors",
     "color_window_rect",
     // The piano roll toolbar's Highlight switches it.

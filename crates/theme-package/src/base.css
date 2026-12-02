@@ -574,3 +574,61 @@ button[kind="preset"] { color: var(--text-secondary); }
 button[kind="preset"][checked] { background-color: var(--control-activeBackground); color: inherit; }
 button[kind="preset"][checked]:hover { background-color: var(--control-hoverBackground); }
 button[kind="switch"][checked] { background-color: var(--text-value); color: var(--text-inverse); }
+
+/* Tablet mode (`docs/spec/tablet-mode.md`): its bars, the project display, the deck and the sheets
+   over the page, in the palette's colors. A theme styles them by these names. */
+tablet-bar { background-color: var(--panel-background); color: var(--text-primary); }
+tablet-bar[kind="top"] { border-width: 0 0 1px; border-color: var(--border); }
+tablet-bar[kind="middle"] { border-width: 1px 0 0; border-color: var(--border); }
+tablet-bar[kind="page"] { border-width: 0 0 1px; border-color: var(--border); }
+button[kind="page"][checked],
+button[kind="deck-mode"][checked],
+button[kind="tablet"][checked],
+button[kind="transport"][checked] { background-color: var(--control-selectedBackground); color: var(--text-inverse); }
+button[kind="transport"][recording] { background-color: var(--recording); color: var(--text-inverse); }
+lcd { background-color: var(--control-background); color: var(--text-value); radius: 4px; }
+lcd label[kind="title"] { color: var(--text-primary); }
+deck { background-color: var(--panel-background); }
+deck-pad { background-color: var(--control-background); color: var(--text-primary); radius: 6px; }
+deck-pad:active,
+deck-pad[checked] { background-color: var(--control-selectedBackground); color: var(--text-inverse); }
+deck-pad[kind="mute"][muted] { color: var(--text-hint); }
+deck-pad[kind="white"] { background-color: var(--text-primary); color: var(--panel-background); radius: 3px; }
+deck-pad[kind="black"] { background-color: var(--panel-background); color: var(--text-primary); radius: 3px; }
+deck-pad[kind="white"][checked],
+deck-pad[kind="black"][checked] { background-color: var(--accent); }
+deck-pad[kind="strip"] { background-color: transparent; color: var(--text-primary); }
+menu-grid,
+project-sheet { background-color: var(--panel-background); color: var(--text-primary); }
+menu-tile { background-color: var(--control-background); color: var(--text-primary); radius: 8px; }
+menu-tile[checked] { background-color: var(--control-selectedBackground); color: var(--text-inverse); }
+menu-icon { color: inherit; }
+button[kind="tool"][checked],
+button[kind="menu"][checked],
+button[kind="dialog"][checked] { background-color: var(--control-selectedBackground); color: var(--text-inverse); }
+keyboard { background-color: var(--panel-background); color: var(--text-primary); border-width: 1px 0 0; border-color: var(--border); }
+keyboard-key { background-color: var(--control-background); color: var(--text-primary); radius: 6px; }
+keyboard-key:active { background-color: var(--control-activeBackground); }
+keyboard-key[checked] { background-color: var(--control-selectedBackground); color: var(--text-inverse); }
+keyboard-key[kind="enter"] { background-color: var(--accent); color: var(--text-inverse); }
+
+/* Tablet mode's mixer page: strips tinted with their track's color under a solid name block, the
+   peak readouts, the list over the mixer and the keyboard's focus. */
+tablet-mixer { background-color: var(--panel-background); }
+tablet-strip { background-color: var(--panel-background); accent-color: var(--panel-background); border: 1px solid var(--border); radius: 8px; }
+tablet-strip[selected] { border-color: var(--selection); }
+tablet-strip[kind="main"] { border-color: var(--border-strong); }
+strip-name { background-color: var(--control-background); color: var(--text-primary); radius: 6px; }
+strip-name[kind="main"] { background-color: var(--text-primary); color: var(--panel-background); }
+peak { color: var(--meter-normal); }
+peak[kind="hot"] { color: var(--meter-hot); }
+peak[kind="clip"] { color: var(--recording); }
+tablet-sheet { background-color: var(--panel-background); color: var(--text-primary); border: 2px solid var(--text-primary); radius: 12px; padding: 14px; }
+button[kind="pill"] { radius: 22px; }
+button[kind="pill"][checked] { background-color: transparent; color: var(--text-primary); border-color: var(--accent); border-style: solid; }
+button[kind="device-row"] { accent-color: var(--text-hint); }
+button[kind="device-row"][state="off"] { color: var(--text-hint); }
+button[kind="strip-mute"][checked],
+button[kind="strip-solo"][checked] { background-color: var(--accent); color: var(--text-inverse); }
+button[kind="strip-arm"][checked] { background-color: var(--recording); color: var(--text-inverse); }
+tablet-focus { border: 3px solid var(--selection); radius: 8px; }

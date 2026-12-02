@@ -1089,6 +1089,14 @@ pub(crate) static ROWS: &[Entry] = &[
     ),
     row(
         Page::Appearance,
+        "Window",
+        "Tablet mode",
+        "A touch screen's frame: pages, a top bar with the transport and a deck of pads and knobs, in place of the menus, toolbar and status bar",
+        &["tablet_mode"],
+        |cx, r| cx.on_off(r, |s| &mut s.view.tablet.on),
+    ),
+    row(
+        Page::Appearance,
         "Waveforms",
         "Waveform scale",
         "Whether waveforms are drawn to show quiet parts larger or as they are",

@@ -124,6 +124,7 @@ macro_rules! theme_tests {
 // flagged one change twenty times. Kept: a dark and a second palette on the plain sheet, a variant
 // (light), the glass material, and the three themes drawn from their own artwork.
 theme_tests! {
+    eitr_dotted => "eitr-dotted",
     nord => "nord",
     suhina_blocks => "suhina-blocks",
     suhina_glass => "suhina-glass",

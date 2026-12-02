@@ -283,9 +283,23 @@ pub(super) fn draw(
     // can be kept readable where the clip's color comes close to them.
     let grid_background = grid_style.background.unwrap_or_else(|| crate::detail::detail_fill("window"));
     let grid_background = composite_note_color(el.background_or(Color32::TRANSPARENT), grid_background);
-    let row_fill = |key| {
+    // A theme may give the highlighted scale's rows a fill of their own, so they read on its
+    // ground: `piano-row[kind="scale"]` and, for the root, `piano-row[kind="root"]`.
+    let scale_row =
+        crate::kit::element::PIANO_ROW.attribute("kind", "scale").look().themed(crate::kit::element::Paint::Background);
+    let root_row =
+        crate::kit::element::PIANO_ROW.attribute("kind", "root").look().themed(crate::kit::element::Paint::Background);
+    let row_fill = |key: u8| {
         let own = if is_black(key) { black_row_style.background } else { row_style.background };
         let highlighted = clip.scale.filter(|_| state.highlight_scale);
+        if let Some(scale) = highlighted
+            && scale.contains(key)
+        {
+            let root = key % 12 == scale.root();
+            if let Some(fill) = if root { root_row.or(scale_row) } else { scale_row } {
+                return fill;
+            }
+        }
         match (highlighted, own) {
             (None, Some(own)) => own,
             _ => scale_view::row_fill(highlighted, key, is_black(key), clip.color, rows),

@@ -1,0 +1,148 @@
+// Copyright (C) 2026 The Suhina contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Tablet mode (`docs/spec/tablet-mode.md`) on the demo project at the tablet's 1920 by 1080: the
+//! deck's pads play the selected track, several fingers act at once, and the arrows, Enter and
+//! Escape move through the mixer and the sheets.
+#![allow(clippy::unwrap_used)] // test helpers outside #[test] functions
+
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use suhina_engine::model::TrackId;
+use suhina_engine::{AudioPool, Renderer};
+use suhina_session::Session;
+use suhina_ui::demo::demo_project;
+use suhina_ui::{App, kit::theme};
+
+fn engine() -> Renderer {
+    Renderer::stopped(&demo_project(), &AudioPool::new(), 48_000, suhina_session::devices()).unwrap()
+}
+
+fn tablet(renderer: &mut Renderer) -> Harness<'static, App> {
+    let mut session = Session::new(demo_project());
+    session.attach_player(suhina_session::Player::new(renderer.controller(), None));
+    let mut app = App::new();
+    app.set_browser_open(false);
+    app.set_session(session, &[]);
+    let mut harness = Harness::builder()
+        .allow_missing_glyphs()
+        .with_size((1920.0, 1080.0))
+        .with_step_dt(0.25)
+        .with_max_steps(4)
+        .build_ui_state(|ui, app: &mut App| app.ui(ui), app);
+    theme::install(&harness.ctx);
+    let ctx = harness.ctx.clone();
+    let mut settings = harness.state().settings().clone();
+    settings.view.tablet.on = true;
+    harness.state_mut().set_settings(&ctx, settings);
+    harness.run();
+    harness
+}
+
+fn touch(h: &mut Harness<'static, App>, id: u64, phase: egui::TouchPhase, pos: egui::Pos2) {
+    h.input_mut().events.push(egui::Event::Touch {
+        device_id: egui::TouchDeviceId(1),
+        id: egui::TouchId(id),
+        phase,
+        pos,
+        force: None,
+    });
+}
+
+fn key(h: &mut Harness<'static, App>, key: egui::Key) {
+    h.key_press(key);
+    h.run_steps(2);
+}
+
+fn volume(h: &Harness<'static, App>, track: TrackId) -> f64 {
+    let p = h.state().session().unwrap().project();
+    let channel = p.channel_of_track(track).unwrap();
+    channel.volume
+}
+
+#[test]
+fn two_fingers_on_two_pads_hold_two_notes_on_the_selected_track_until_each_lifts() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    h.get_by_label("Track Keys").click();
+    h.run_steps(3);
+    let keys = h.state().session().unwrap().project().tracks.iter().find(|t| t.name == "Keys").unwrap().id;
+    let a = h.get_by_label("Pad C1").rect().center();
+    let b = h.get_by_label("Pad E1").rect().center();
+    touch(&mut h, 1, egui::TouchPhase::Start, a);
+    touch(&mut h, 2, egui::TouchPhase::Start, b);
+    h.run_steps(2);
+    let held = h.state().tablet_deck_held();
+    assert_eq!(held.len(), 2, "{held:?}");
+    assert!(held.iter().all(|(_, track)| *track == Some(u64::from(keys.0))), "the selected track plays: {held:?}");
+    touch(&mut h, 1, egui::TouchPhase::End, a);
+    h.run_steps(2);
+    assert_eq!(h.state().tablet_deck_held().len(), 1, "the other finger still holds its pad");
+    touch(&mut h, 2, egui::TouchPhase::End, b);
+    h.run_steps(2);
+    assert!(h.state().tablet_deck_held().is_empty());
+}
+
+#[test]
+fn two_fingers_move_two_faders_of_the_mixer_at_once() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    h.get_by_label("MIXER").click();
+    h.run_steps(3);
+    let tracks: Vec<(TrackId, String)> =
+        h.state().session().unwrap().project().tracks.iter().take(2).map(|t| (t.id, t.name.clone())).collect();
+    let before: Vec<f64> = tracks.iter().map(|(t, _)| volume(&h, *t)).collect();
+    let a = h.get_by_label(&format!("Volume {}", tracks[0].1)).rect().center();
+    let b = h.get_by_label(&format!("Volume {}", tracks[1].1)).rect().center();
+    touch(&mut h, 5, egui::TouchPhase::Start, a);
+    touch(&mut h, 6, egui::TouchPhase::Start, b);
+    h.run_steps(1);
+    touch(&mut h, 5, egui::TouchPhase::Move, a + egui::vec2(0.0, -60.0));
+    touch(&mut h, 6, egui::TouchPhase::Move, b + egui::vec2(0.0, 60.0));
+    h.run_steps(2);
+    touch(&mut h, 5, egui::TouchPhase::End, a + egui::vec2(0.0, -60.0));
+    touch(&mut h, 6, egui::TouchPhase::End, b + egui::vec2(0.0, 60.0));
+    h.run_steps(2);
+    let after: Vec<f64> = tracks.iter().map(|(t, _)| volume(&h, *t)).collect();
+    assert!(after[0] > before[0], "the first fader went up: {before:?} to {after:?}");
+    assert!(after[1] < before[1], "the second went down: {before:?} to {after:?}");
+}
+
+#[test]
+fn the_arrows_move_through_the_mixer_and_enter_and_escape_open_and_close_a_pill() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    h.get_by_label("MIXER").click();
+    h.run_steps(2);
+    h.get_by_label("Mixer I/O").click();
+    h.run_steps(2);
+    // Right selects the first strip, then the next one.
+    key(&mut h, egui::Key::ArrowRight);
+    key(&mut h, egui::Key::ArrowRight);
+    let second = h.state().session().unwrap().project().tracks.iter().filter(|t| !t.folder).nth(1).unwrap().id;
+    assert_eq!(h.state().session().unwrap().selected_track(), Some(second));
+    // The keys are on IN: Down goes to OUT, Up back; Enter opens IN's list, Escape closes it.
+    key(&mut h, egui::Key::ArrowDown);
+    key(&mut h, egui::Key::ArrowUp);
+    key(&mut h, egui::Key::Enter);
+    assert!(h.state().tablet_io_sheet_open(), "Enter opened the pill's list");
+    assert!(h.query_by_label("Close I/O").is_some());
+    key(&mut h, egui::Key::ArrowDown);
+    key(&mut h, egui::Key::Escape);
+    assert!(!h.state().tablet_io_sheet_open(), "Escape closed it");
+}
+
+#[test]
+fn the_arrows_move_through_the_menu_page_and_enter_opens_a_page_of_settings() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    h.get_by_label("MENU").click();
+    h.run_steps(2);
+    assert!(h.query_by_label("Back to the menu").is_none());
+    key(&mut h, egui::Key::ArrowRight);
+    key(&mut h, egui::Key::Enter);
+    assert!(h.query_by_label("Back to the menu").is_some(), "Enter opened the second page of Settings");
+    key(&mut h, egui::Key::Escape);
+    assert!(h.query_by_label("Back to the menu").is_none(), "Escape went back to the menu page");
+    assert!(h.query_by_label("TABLET MODE OFF").is_some());
+}

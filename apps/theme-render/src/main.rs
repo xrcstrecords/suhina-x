@@ -86,8 +86,9 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             }
             "--scene" => {
                 let name = value("--scene")?;
-                let all = scenes::scenes();
-                if !all.iter().any(|s| s.name == name) {
+                // `tablet` draws every tablet scene.
+                let all: Vec<_> = scenes::scenes().into_iter().chain(scenes::tablet_scenes()).collect();
+                if name != "tablet" && !all.iter().any(|s| s.name == name) {
                     let names: Vec<_> = all.into_iter().map(|s| s.name).collect();
                     return Err(format!("no scene {name:?}; the scenes are {}", names.join(", ")));
                 }
