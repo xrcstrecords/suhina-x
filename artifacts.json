@@ -17,5 +17,18 @@
    "at": "2026-12-02T13:55:13+0100",
    "host": "XMBP14"
   }
+ },
+ "hw-tests": {
+  "url": "https://claude.ai/artifact/GeYaHQhUn8btyVW251U285",
+  "type": "page",
+  "source": "artifacts/hw-tests/build/index.html",
+  "inputs": [
+   "artifacts/hw-tests/build.py",
+   "artifacts/hw-tests/template.html",
+   "artifacts/hw-tests/tests.json"
+  ],
+  "build": "python3 artifacts/hw-tests/build.py",
+  "sync": "Edit tests.json (new ids S16+, never reuse), build, publish to the URL with capabilities omitted, artifacts stamp hw-tests. Owner results: ArtifactData list collection results (doc per test id: status, note, at).",
+  "nudge": true
  }
 }
