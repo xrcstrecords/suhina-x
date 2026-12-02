@@ -15,6 +15,8 @@ use std::process::Command;
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    // A release build that sets SUHINA_BUILD itself gets it even when nothing else changed.
+    println!("cargo:rerun-if-env-changed=SUHINA_BUILD");
     if let Some(git_dir) = one(&["rev-parse", "--git-dir"]) {
         let git_dir = PathBuf::from(git_dir);
         for watched in ["HEAD", "packed-refs"] {
