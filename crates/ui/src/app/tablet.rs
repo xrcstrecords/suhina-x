@@ -89,7 +89,7 @@ pub(super) struct TabletUi {
     pub io_sheet: Option<(TrackId, super::tablet_mixer::IoKind)>,
     /// The peaks the mixer's readouts hold, by track id (the main one by `u64::MAX`), linear.
     pub peaks: std::collections::HashMap<u64, f32>,
-    /// The arrow keys (a game pad's D-pad) are in use: the item they are on shows its outline.
+    /// The arrow keys are in use: the item they are on shows its outline.
     pub nav_shown: bool,
     /// The item of the selected strip the arrow keys are on.
     pub mixer_focus: usize,
@@ -527,6 +527,13 @@ impl App {
         self.settings.view.tablet.on && !self.projects.is_empty() && !self.start_panel_open()
     }
 
+    /// Whether the window is drawn at tablet mode's size: while it shows, and at the start
+    /// screen (no project open) while it is on, so the start panel and the dialogs over it are
+    /// big enough for fingers.
+    pub(super) fn tablet_zooms(&self) -> bool {
+        self.tablet_shows() || (self.settings.view.tablet.on && self.start_panel_open())
+    }
+
     /// The page tablet mode shows, when it shows.
     pub(super) fn tablet_page(&self) -> Option<Page> {
         self.tablet_shows().then_some(self.tablet.page)
@@ -547,7 +554,7 @@ impl App {
         rect: Rect,
         zoom: f32,
         draw: impl FnOnce(&mut App, &mut Ui, Rect),
-    ) {
+    ) -> egui::LayerId {
         let origin = rect.min;
         let logical = Rect::from_min_size(origin, rect.size() / zoom);
         let layer = egui::LayerId::new(egui::Order::Middle, Id::unique(("tablet-zoomed", name)));
@@ -557,8 +564,13 @@ impl App {
         crate::kit::floating::area(ctx, layer.id, crate::kit::floating::Kind::Own)
             .order(egui::Order::Middle)
             .fixed_pos(origin)
+            .default_size(logical.size())
             .constrain(false)
             .show(ctx, |ui| {
+                // As big as the room, whatever size the area had before (an area is egui's
+                // default size the first time it shows).
+                ui.set_min_size(logical.size());
+                ui.set_max_size(logical.size());
                 ui.set_clip_rect(logical);
                 draw(self, ui, logical);
             });
@@ -571,13 +583,14 @@ impl App {
                 self.tablet.zoomed_layers.insert(*opened, transform);
             }
         }
+        layer
     }
 
     /// The dialogs over the window, `draw` drawing them over the room it is given: in tablet
     /// mode that room is the window's [`DIALOG_ZOOM`] times smaller, and what they draw is zoomed
     /// back to the window, so a dialog's words, fields and buttons are big enough for fingers.
     pub(super) fn tablet_dialogs(&mut self, ctx: &egui::Context, window: Rect, draw: impl FnOnce(&mut App, Rect)) {
-        if !self.tablet_shows() {
+        if !self.tablet_zooms() {
             draw(self, window);
             return;
         }
@@ -683,14 +696,14 @@ impl App {
         }
         let shows = self.tablet_shows();
         self.tablet.touches.update(ctx);
-        // The dialogs take tablet mode's looks and size while it shows.
-        crate::kit::dialog::set_tablet(ctx, shows);
+        // The dialogs take tablet mode's looks and size while it shows, and at its start screen.
+        crate::kit::dialog::set_tablet(ctx, self.tablet_zooms());
         detail_view::set_tablet(ctx, shows);
         self.piano_roll.strip.on = shows && self.tablet.page == Page::Clip;
         detail_view::set_clip_column_folded(ctx, shows && self.tablet.clip_folded);
         if !shows {
             self.view.tablet = None;
-            if !self.tablet.zoomed_layers.is_empty() {
+            if !self.tablet_zooms() && !self.tablet.zoomed_layers.is_empty() {
                 self.tablet_unzoom(ctx);
             }
             return;
@@ -699,13 +712,18 @@ impl App {
         if (self.view.clip_opened || self.arrangement.clip_opened) && self.tablet.page != Page::Clip {
             self.tablet_go(Page::Clip, actions);
         }
-        // Escape leaves a sheet, then the clip page for the page it was opened from.
-        if !ctx.egui_wants_keyboard_input() && ctx.input(|i| i.key_pressed(Key::Escape)) {
+        // Escape leaves a sheet, then the clip page for the page it was opened from. A page of
+        // Settings and a menu's items go back to the menu page's icons, one level at a time; a
+        // list open over a page of Settings closes first, by itself.
+        if !ctx.egui_wants_keyboard_input()
+            && !egui::Popup::is_any_open(ctx)
+            && ctx.input(|i| i.key_pressed(Key::Escape))
+        {
             if self.tablet.deck_menu {
                 self.tablet.deck_menu = false;
             } else if self.tablet.io_sheet.is_some() {
                 self.tablet.io_sheet = None;
-            } else if let Sheet::Settings(_) = self.tablet.sheet {
+            } else if matches!(self.tablet.sheet, Sheet::Settings(_) | Sheet::Menu(Some(_))) {
                 self.tablet.sheet = Sheet::Menu(None);
             } else if self.tablet.sheet != Sheet::None {
                 self.tablet.sheet = Sheet::None;
@@ -952,7 +970,8 @@ impl App {
         let mut right = fields_rect.right();
         for text in fields.iter().rev() {
             let width = widgets::text_width(ui, text, font.clone());
-            let cell = Rect::from_min_max(Pos2::new(right - width, fields_rect.top()), Pos2::new(right, fields_rect.bottom()));
+            let cell =
+                Rect::from_min_max(Pos2::new(right - width, fields_rect.top()), Pos2::new(right, fields_rect.bottom()));
             widgets::text_in(painter, cell, Align2::RIGHT_CENTER, text, font.clone(), label.color());
             right -= width + gap;
         }
@@ -1089,7 +1108,9 @@ impl App {
     /// The width the middle bar asks for on `page` with the deck in `mode` and all seven
     /// deck-mode buttons: what decides whether it shows them or the one deck-mode button.
     fn middle_bar_width(&self, ui: &Ui, page: Page, mode: DeckMode) -> f32 {
-        let pair = |word: &str| width_for(ui, &format!("< {word}")) + VALUE_BOX + width_for(ui, &format!("{word} >")) + 3.0 * GAP;
+        let pair = |word: &str| {
+            width_for(ui, &format!("< {word}")) + VALUE_BOX + width_for(ui, &format!("{word} >")) + 3.0 * GAP
+        };
         let mut width = width_for(ui, "SHIFT") + GAP * 4.0 + pair("TRACK") + pair("DEVICE");
         width += DeckMode::ALL.iter().map(|m| width_for(ui, m.label()).clamp(72.0, 84.0) + GAP).sum::<f32>();
         width += width_for(ui, "FOLD").max(width_for(ui, "OPEN")) + GAP;

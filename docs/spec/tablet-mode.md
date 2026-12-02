@@ -1,6 +1,6 @@
 ---
 description: Tablet mode, a touch frame of pages, a top bar, a middle bar and a deck around Suhina's own views, and the EITR Dotted theme
-read_when: tablet mode, touch screen, deck, pads, chords, project key, tablet mixer, multitouch, game pad, menu grid, project sheet, EITR Dotted, device fold
+read_when: tablet mode, touch screen, deck, pads, chords, project key, tablet mixer, multitouch, keys, menu grid, project sheet, EITR Dotted, device fold
 type: spec
 status: draft
 last_verified: 2026-12-01
@@ -22,6 +22,8 @@ settings file). Off, the window is the mouse interface as it is. On, with a proj
 bar, the project tabs, the toolbar and the status bar give way to a frame made for a touch screen
 of about 1920 by 1080 points, around the views Suhina already has. It is GUI only: every button
 runs a command or a menu item that exists, through `App::do_action` and `App::run_menu_item`.
+With no project open (the start panel), tablet mode on draws the start panel and the dialogs over
+it 2.2 times their size, as it draws its dialogs.
 
 ## The frame
 
@@ -186,8 +188,9 @@ do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
   left. A page's tile opens
   that page of Settings on the same sheet (`menu-grid[kind="settings"]`): `< BACK` to the icons,
   its icon and name, CLOSE, and its settings under them as Settings draws them, 2.2 times their
-  size. TABLET MODE OFF and CLOSE sit at the top of the icons; Escape goes back from a page to
-  the icons.
+  size, over the whole sheet, one setting to a row as wide as the sheet; the page scrolls. TABLET
+  MODE OFF and CLOSE sit at the top of the icons; Escape goes back from a page, or from a menu's
+  items, to the icons, and from the icons closes the sheet.
 - **Project sheet** (`project-sheet`): the open projects (a tap switches with `project.switch`),
   the File menu's lists (the recent projects), the project's tempo and measure, its key
   (`< ROOT` [root] `ROOT >`, `< SCALE` [scale] `SCALE >` and NO KEY, `project.setDefaultScale`:
@@ -234,27 +237,26 @@ slides from key to key. egui hands every touch point over (`Event::Touch`); whil
 down these parts read the mouse as before. Two fingers on the clip page's notes or the
 Arrangement still pinch to zoom.
 
-## Keys and game pad
+## Keys
 
-On the box a game pad's buttons arrive as keys (`suhina-padkeys`): the D-pad as the arrows, A as
-Enter, X as Escape, B as a right click, the lower-left button as Shift (held while down). In
-tablet mode:
+Tablet mode works from the arrows, Enter, Escape and Shift (held while down) as well as by touch.
+In tablet mode:
 
 - the arrows move what is selected: the strip on the mixer (Left and Right, the bank following;
   Up and Down move between the strip's items: its pills or device rows, then M, S and R), the
   slot on the Launcher (as in the mouse interface), the note on the clip page (Left and Right the
   note before or after in time, `pianoRoll.selectPreviousNote` and `selectNextNote`; Up and Down
   the nearest higher or lower note, nearest in time first, then in key: `selectHigherNote` and
-  `selectLowerNote`, which have no key of their own in the keymap; with SHIFT held, the game pad's
-  Shift or SHIFT on the screen, the arrows move the selected notes instead, Up and Down a key,
+  `selectLowerNote`, which have no key of their own in the keymap; with SHIFT held, Shift or SHIFT
+  on the screen, the arrows move the selected notes instead, Up and Down a key,
   Left and Right in time, as the mouse interface's arrows do; the clip page takes these arrows
   before the keymap), the device on the device page, an item of the sheet over the page
   (the menu page's tiles and a menu's items, a pill's list) and a key of the keyboard on the
   screen;
 - Enter acts on it: opens a pill's list, picks a row, opens a tile, toggles M, S or R, opens a
   device's editor on the device page, presses a key of the keyboard, answers a dialog;
-- Escape closes the keyboard, a pill's list or the sheet over the page (a page of Settings goes
-  back to the icons), and leaves the clip page for the page it was opened from;
+- Escape closes the keyboard, a pill's list or the sheet over the page (a page of Settings or a
+  menu's items go back to the icons), and leaves the clip page for the page it was opened from;
 - a right click opens the item's menu as in the mouse interface.
 
 The item the keys are on shows an outline (`tablet-focus`, EITR Dotted: a thick white one) while

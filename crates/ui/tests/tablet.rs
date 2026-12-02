@@ -3,7 +3,7 @@
 
 //! Tablet mode (`docs/spec/tablet-mode.md`) on the demo project at the tablet's 1920 by 1080: the
 //! deck's pads play the selected track, several fingers act at once, and the arrows, Enter and
-//! Escape (a game pad's D-pad, A and X) move through the mixer and the sheets.
+//! Escape move through the mixer and the sheets.
 #![allow(clippy::unwrap_used)] // test helpers outside #[test] functions
 
 use egui_kittest::Harness;
@@ -196,7 +196,7 @@ fn on_the_clip_page_the_d_pad_steps_through_the_notes_and_shift_moves_them() {
     let down = selected_notes(&h);
     assert!(notes[down[0]].key < notes[up[0]].key, "Down took a lower note");
     assert_eq!(chord_notes(&h), notes, "stepping moves no note");
-    // SHIFT (the game pad's lower-left button, as Shift) and Up moves the selected note a key up,
+    // SHIFT (or Shift held) and Up moves the selected note a key up,
     // SHIFT and Right moves it later.
     let chosen = notes[down[0]];
     h.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::ArrowUp);
@@ -318,4 +318,130 @@ fn the_clip_page_s_column_scrolls_with_a_swipe_and_the_wheel() {
     h.run_steps(3);
     let tapped = column_offset(&h);
     assert!(tapped > 0.0 && tapped < end, "the bar tapped in its middle: {tapped} (end {end})");
+}
+
+/// Renders tablet mode's menu page, a page of Settings on it and the start screen to
+/// `target/ui-snapshots/tablet-*.png`, for looking at:
+/// `cargo test -p suhina-ui --test tablet -- --ignored`.
+#[test]
+#[ignore = "needs a GPU adapter; run with --ignored"]
+fn render_the_menu_page_a_settings_page_and_the_start_screen() {
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap();
+    let shot = |h: &mut Harness<'static, App>, name: &str| {
+        h.remove_cursor();
+        h.run_steps(4);
+        let image = h.render().unwrap_or_else(|e| panic!("render failed: {e}"));
+        image.save(out.join(format!("tablet-{name}.png"))).unwrap();
+    };
+    let mut renderer = engine();
+    let mut h = rendered(&mut renderer, true);
+    h.get_by_label("MENU").click();
+    h.run_steps(2);
+    shot(&mut h, "menu");
+    // One page after another, as a finger goes through them.
+    for word in ["APPEARANCE", "AUDIO", "PROJECTS", "PLUG-INS", "KEYS", "THEMES", "LAUNCHER"] {
+        h.get_by_label(&format!("Settings {word}")).click();
+        h.run_steps(2);
+        shot(&mut h, &format!("settings-{}", word.to_lowercase()));
+        key(&mut h, egui::Key::Escape);
+    }
+    h.get_by_label("Menu Edit").click();
+    h.run_steps(2);
+    shot(&mut h, "menu-edit");
+    let mut h = rendered(&mut renderer, false);
+    shot(&mut h, "start");
+}
+
+/// The window at the tablet's size drawn by the GPU, tablet mode on; with a project open or at
+/// the start, with none.
+fn rendered(renderer: &mut Renderer, project: bool) -> Harness<'static, App> {
+    let mut app = App::new();
+    app.set_browser_open(false);
+    if project {
+        let mut session = Session::new(demo_project());
+        session.attach_player(suhina_session::Player::new(renderer.controller(), None));
+        app.set_session(session, &[]);
+    }
+    let mut harness = Harness::builder()
+        .allow_missing_glyphs()
+        .with_size((1920.0, 1080.0))
+        .with_step_dt(0.25)
+        .with_max_steps(4)
+        .wgpu()
+        .build_ui_state(|ui, app: &mut App| app.ui(ui), app);
+    theme::install(&harness.ctx);
+    let ctx = harness.ctx.clone();
+    let mut settings = harness.state().settings().clone();
+    settings.view.tablet.on = true;
+    settings.theme = "eitr-dotted".into();
+    harness.state_mut().set_settings(&ctx, settings);
+    harness.run();
+    harness
+}
+
+/// B1: a page of Settings opened after another (the icons between them) shows its settings over
+/// the sheet, not under it, and Escape on it goes back to the menu page, not to the page under it.
+#[test]
+fn a_second_page_of_settings_shows_over_the_sheet_and_escape_goes_back_to_the_menu_page() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    h.get_by_label("MENU").click();
+    h.run_steps(2);
+    for (tile, setting) in [("Settings APPEARANCE", "Animations"), ("Settings AUDIO", "List the audio devices again")] {
+        h.get_by_label(tile).click();
+        h.run_steps(3);
+        let sheet = egui::LayerId::new(egui::Order::Middle, egui::Id::unique("tablet-sheet"));
+        let shown = h.get_by_label_contains(setting).rect();
+        let on_top = h.ctx.layer_id_at(shown.center());
+        assert_ne!(on_top, Some(sheet), "{tile}: {setting} is under the sheet");
+        assert!(h.query_by_label("Back to the menu").is_some(), "{tile} opened");
+        h.get_by_label("Back to the menu").click();
+        h.run_steps(2);
+        assert!(h.query_by_label("TABLET MODE OFF").is_some(), "BACK went to the menu page");
+    }
+    // Escape, with a setting's control last touched, goes back to the icons.
+    h.get_by_label("Settings AUDIO").click();
+    h.run_steps(3);
+    h.get_by_label("List the audio devices again").click();
+    h.run_steps(2);
+    key(&mut h, egui::Key::Escape);
+    assert!(h.query_by_label("Back to the menu").is_none(), "Escape left the page of Settings");
+    assert!(h.query_by_label("TABLET MODE OFF").is_some(), "Escape went back to the menu page");
+    // A menu's items are a level under the icons too.
+    h.get_by_label("Menu Edit").click();
+    h.run_steps(2);
+    assert!(h.query_by_label("Settings AUDIO").is_none(), "the Edit menu's items took the pages' place");
+    key(&mut h, egui::Key::Escape);
+    assert!(h.query_by_label("TABLET MODE OFF").is_some(), "Escape stayed on the menu page");
+    assert!(h.query_by_label("Settings AUDIO").is_some(), "Escape went back to the icons");
+    key(&mut h, egui::Key::Escape);
+    assert!(h.query_by_label("TABLET MODE OFF").is_none(), "Escape on the icons closes the menu page");
+}
+
+/// B1: with tablet mode on and no project open, the start screen is drawn at tablet mode's size,
+/// as its dialogs are; off, at the mouse interface's.
+#[test]
+fn the_start_screen_takes_tablet_mode_s_size() {
+    let width = |tablet: bool| {
+        let mut h = Harness::builder()
+            .allow_missing_glyphs()
+            .with_size((1920.0, 1080.0))
+            .with_step_dt(0.25)
+            .with_max_steps(4)
+            .build_ui_state(|ui, app: &mut App| app.ui(ui), App::new());
+        theme::install(&h.ctx);
+        let ctx = h.ctx.clone();
+        let mut settings = h.state().settings().clone();
+        settings.view.tablet.on = tablet;
+        h.state_mut().set_settings(&ctx, settings);
+        h.run_steps(4);
+        assert!(h.state().start_panel_open());
+        // The start panel's own layer, zoomed as tablet mode's sheets are.
+        let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::unique(("tablet-zoomed", "start-panel")));
+        let scale = h.ctx.layer_transform_to_global(layer).map_or(1.0, |t| t.scaling);
+        h.get_by_label("New project").rect().width() * scale
+    };
+    let (mouse, tablet) = (width(false), width(true));
+    assert!(tablet > mouse * 2.0, "New project is {tablet} wide in tablet mode, {mouse} without");
 }

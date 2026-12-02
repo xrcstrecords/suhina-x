@@ -2104,6 +2104,18 @@ impl App {
     /// The start panel, in the view's place while no project is open; its lists are read again
     /// each time it appears.
     fn start_panel(&mut self, ui: &mut Ui) {
+        // In tablet mode, at its size for fingers, as the dialogs are.
+        if self.settings.view.tablet.on {
+            let ctx = ui.ctx().clone();
+            let area = ui.max_rect();
+            self.tablet_zoomed(&ctx, "start-panel", area, tablet::DIALOG_ZOOM, |app, ui, _| app.start_panel_in(ui));
+            return;
+        }
+        self.start_panel_in(ui);
+    }
+
+    /// The start panel over all of `ui`'s room.
+    fn start_panel_in(&mut self, ui: &mut Ui) {
         if !std::mem::replace(&mut self.start_lists, true) {
             self.lists_wanted = true;
         }
@@ -3698,7 +3710,7 @@ impl App {
         self.follow_plugin_windows(suhina_plugins::take_shortcuts_toggled());
         // A shortcut pressed in a plug-in's editor window runs as if pressed here.
         editor_shortcuts(ui.ctx(), suhina_plugins::take_shortcut_keys());
-        // Tablet mode's clip page takes the arrows (the game pad's D-pad) before the keymap.
+        // Tablet mode's clip page takes the arrows before the keymap.
         self.tablet_clip_keys(ui.ctx(), &mut actions);
         self.shortcuts(ui, &mut actions);
         self.apply_zoom(ui.ctx());

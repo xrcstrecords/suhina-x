@@ -274,9 +274,13 @@ impl App {
         self.page.page = page;
         self.page.window = false;
         self.page.tablet = true;
-        self.tablet_zoomed(ctx, "tablet-settings", body, SETTINGS_ZOOM, |app, ui, _| {
+        let layer = self.tablet_zoomed(ctx, "tablet-settings", body, SETTINGS_ZOOM, |app, ui, _| {
             app.settings_page(ui);
         });
+        // Always right over the sheet: both ask to be on top each frame, which keeps the order
+        // they had, and after the sheet alone was on top (the icons) the settings would be under
+        // it, hidden by its background.
+        ctx.set_sublayer(egui::LayerId::new(egui::Order::Middle, Id::unique("tablet-sheet")), layer);
         self.page.tablet = false;
     }
 

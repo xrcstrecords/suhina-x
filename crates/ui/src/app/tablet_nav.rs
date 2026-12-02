@@ -1,8 +1,8 @@
 // Copyright (C) 2026 The Suhina contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Tablet mode's keys (`docs/spec/tablet-mode.md` › Keys and game pad): the arrows, Enter and
-//! Escape, as a game pad's D-pad and its A and X buttons send them. The arrows move what is
+//! Tablet mode's keys (`docs/spec/tablet-mode.md` › Keys): the arrows, Enter and Escape. The
+//! arrows move what is
 //! selected (a strip on the mixer, the slot on the Launcher, the note on the clip page, the
 //! device on the device page, an item of a sheet, a key of the keyboard on the screen), Enter
 //! acts on it and Escape closes the top sheet or the keyboard, or goes back a level. The item
@@ -138,9 +138,8 @@ impl App {
     }
 
     /// Before the keymap's shortcuts in tablet mode: the clip page's arrows
-    /// (`clip_page_action`). The D-pad steps the note selection, and with SHIFT held (the game
-    /// pad's lower-left button arrives as Shift; or SHIFT on the screen, latched or held) it moves
-    /// the selected notes. The arrows taken here run no shortcut.
+    /// (`clip_page_action`). The arrows step the note selection, and with SHIFT held (Shift, or
+    /// SHIFT on the screen, latched or held) they move the selected notes. The arrows taken here run no shortcut.
     pub(super) fn tablet_clip_keys(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
         if self.tablet_shows()
             && self.tablet.page == Page::Clip
