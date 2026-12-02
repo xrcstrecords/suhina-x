@@ -1,0 +1,216 @@
+<title>Suhina hand tests</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a test sheet for one person, scanned on a laptop or phone at the bench
+   IDEA a printed lab test sheet: hanging test ids, ruled sections, pass/fail boxes to tick
+   PICTURE the tally strip at the top (one cell per test, coloured by result) and the sheet itself
+   COLOUR white ground, ink #121212, red #e3120b for fail and the tab, slate #2e6f8e lead, green for pass
+   TYPE Source Serif 4 600 display + Inter text
+   LAYOUT title and tally across the top, then one ruled column of tests; phone: same order, sticky slim bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e9eef1);--mute:light-dark(#5b6468,#9fb0b8);--rule:light-dark(#d6dde0,#2a3a42);--panel:light-dark(#eef3f5,#16242b);--red:light-dark(#e3120b,#ff5a4e);--slate:light-dark(#2e6f8e,#7cc0de);--ok:light-dark(#1d7a46,#5fd08d);--skip:light-dark(#8a8f92,#7d8a90)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--slate)}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1000px;margin:0 auto}
+.tab{display:inline-block;width:44px;height:8px;background:var(--red);margin-bottom:18px}
+h1{font:600 clamp(32px,5vw,46px)/1.05 "Source Serif 4",Georgia,serif;letter-spacing:-.02em;margin:0 0 12px}
+.intro{max-width:66ch;margin:0 0 22px;color:var(--ink)}
+.store{font-size:13px;color:var(--mute);margin:8px 0 0}
+.tally{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:18px;border-top:2px solid var(--ink);padding-top:14px}
+.tg h3{font:600 14px/1.3 Inter,sans-serif;margin:0 0 8px}
+.cells{display:flex;flex-wrap:wrap;gap:4px}
+.cell{display:grid;place-items:center;width:40px;height:34px;border:1px solid var(--rule);font:600 13px Inter,sans-serif;color:var(--mute);text-decoration:none;background:var(--bg)}
+.cell.pass{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.cell.fail{background:var(--red);border-color:var(--red);color:var(--bg)}
+.cell.skip{background:var(--panel);color:var(--skip);text-decoration:line-through}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--rule);padding:8px max(5vw,16px,env(safe-area-inset-right,0px)) 8px max(5vw,16px,env(safe-area-inset-left,0px))}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+.barin{max-width:1000px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.counts{font-size:14px;font-variant-numeric:tabular-nums;flex:1 1 auto}
+.counts b{font-weight:600}
+.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.btn:focus-visible,.seg button:focus-visible,textarea:focus-visible{outline:2px solid var(--slate);outline-offset:2px}
+.copied{font-size:13px;color:var(--ok)}
+#reportBox{width:100%;margin-top:10px;font:13px/1.45 ui-monospace,Menlo,monospace;min-height:160px}
+.group{border-top:2px solid var(--ink);margin-top:34px;padding-top:12px}
+.group h2{font:600 clamp(24px,3.4vw,32px)/1.1 "Source Serif 4",Georgia,serif;letter-spacing:-.02em;margin:0 0 6px}
+.group .lead{color:var(--mute);margin:0 0 6px;max-width:70ch}
+.test{display:grid;grid-template-columns:72px minmax(0,1fr);gap:0 18px;border-top:1px solid var(--rule);padding:22px 0}
+.tid{font:600 30px/1 "Source Serif 4",Georgia,serif;color:var(--slate)}
+.test.fail .tid{color:var(--red)}.test.pass .tid{color:var(--ok)}.test.skip .tid{color:var(--skip)}
+.item{font-size:14px;color:var(--mute);margin:0}
+.test h4{font:600 20px/1.3 Inter,sans-serif;margin:2px 0 8px}
+.where{margin:0 0 10px;font-size:15px}
+.where b,.passd b,.rep b{font-weight:600}
+ol{margin:0 0 12px;padding-left:1.4em}
+ol li{padding-left:4px;margin:3px 0}
+.passd{background:var(--panel);padding:10px 14px;margin:0 0 8px;border-left:3px solid var(--ok)}
+.rep{font-size:14px;color:var(--mute);margin:0 0 12px}
+.act{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+.seg{display:flex;border:1px solid var(--ink)}
+.seg button{font:600 15px Inter,sans-serif;min-height:44px;min-width:72px;padding:0 14px;border:0;border-right:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true][data-s=pass]{background:var(--ok);color:var(--bg)}
+.seg button[aria-pressed=true][data-s=fail]{background:var(--red);color:var(--bg)}
+.seg button[aria-pressed=true][data-s=skip]{background:var(--skip);color:var(--bg)}
+textarea{flex:1 1 260px;font:16px/1.4 Inter,sans-serif;min-height:44px;padding:9px 10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);resize:vertical}
+.saved{font-size:13px;color:var(--mute);flex-basis:100%}
+footer{color:var(--mute);font-size:13px;border-top:1px solid var(--rule);margin-top:30px;padding-top:12px}
+@media(max-width:600px){.test{grid-template-columns:1fr}.tid{font-size:24px;margin-bottom:4px}.seg{width:100%}.seg button{flex:1;min-width:0}}
+</style>
+
+<div class="band" style="padding-bottom:16px">
+ <div class="wrap">
+  <div class="tab"></div>
+  <h1 id="title">Suhina hand tests</h1>
+  <p class="intro" id="intro"></p>
+  <div class="tally" id="tally"></div>
+  <p class="store" id="store">Connecting to the results store…</p>
+ </div>
+</div>
+<div class="bar">
+ <div class="barin">
+  <div class="counts" id="counts"></div>
+  <span class="copied" id="copied" hidden>Copied</span>
+  <button class="btn" id="copy" type="button">Copy report</button>
+ </div>
+ <div class="barin"><textarea id="reportBox" hidden readonly aria-label="Report text"></textarea></div>
+</div>
+<div class="band" style="padding-top:0">
+ <div class="wrap" id="sheet"></div>
+ <div class="wrap"><footer id="foot"></footer></div>
+</div>
+
+<script>
+{
+const DATA = /*TESTS*/null;
+const ST = {pass:"Pass", fail:"Fail", skip:"Skip"};
+const res = {};
+let col = null;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const all = DATA.groups.flatMap(g => g.tests.map(t => ({...t, group: g.name})));
+
+document.getElementById("title").textContent = DATA.title;
+document.getElementById("intro").textContent = DATA.intro;
+document.getElementById("foot").textContent = "Test ids are never reused. List of " + DATA.updated + ".";
+
+document.getElementById("tally").innerHTML = DATA.groups.map(g =>
+ `<div class="tg"><h3>${esc(g.name)}</h3><div class="cells">${g.tests.map(t => `<a class="cell" id="c-${esc(t.id)}" href="#${esc(t.id)}" title="${esc(t.title)}">${esc(t.id)}</a>`).join("")}</div></div>`).join("");
+
+document.getElementById("sheet").innerHTML = DATA.groups.map(g => `
+ <section class="group"><h2>${esc(g.name)}</h2><p class="lead">${esc(g.lead)}</p>
+ ${g.tests.map(t => `
+  <article class="test" id="${esc(t.id)}">
+   <div class="tid">${esc(t.id)}</div>
+   <div>
+    <p class="item">${t.url ? `<a href="${esc(t.url)}">${esc(t.item)}</a>` : esc(t.item)}</p>
+    <h4>${esc(t.title)}</h4>
+    <p class="where"><b>Where:</b> ${esc(t.where)}</p>
+    <ol>${t.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+    <p class="passd"><b>Passing looks like:</b> ${esc(t.pass)}</p>
+    <p class="rep"><b>Report:</b> ${esc(t.report)}</p>
+    <div class="act">
+     <div class="seg" role="group" aria-label="Result for ${esc(t.id)}">${Object.keys(ST).map(s => `<button type="button" data-t="${esc(t.id)}" data-s="${s}" aria-pressed="false">${ST[s]}</button>`).join("")}</div>
+     <textarea id="n-${esc(t.id)}" data-t="${esc(t.id)}" rows="1" placeholder="Note"></textarea>
+     <span class="saved" id="s-${esc(t.id)}"></span>
+    </div>
+   </div>
+  </article>`).join("")}
+ </section>`).join("");
+
+function paint(id){
+ const r = res[id] || {};
+ const art = document.getElementById(id), cell = document.getElementById("c-" + id);
+ for (const k of Object.keys(ST)) { art.classList.toggle(k, r.status === k); cell.classList.toggle(k, r.status === k); }
+ art.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === r.status)));
+ const ta = document.getElementById("n-" + id);
+ if (document.activeElement !== ta) ta.value = r.note || "";
+ document.getElementById("s-" + id).textContent = r.at ? "Saved " + new Date(r.at).toLocaleString() : "";
+}
+function counts(){
+ const n = {pass:0, fail:0, skip:0};
+ all.forEach(t => { const s = res[t.id]?.status; if (n[s] !== undefined) n[s]++; });
+ const open = all.length - n.pass - n.fail - n.skip;
+ document.getElementById("counts").innerHTML = `<b>${n.pass}</b> pass · <b>${n.fail}</b> fail · <b>${n.skip}</b> skip · <b>${open}</b> open of ${all.length}`;
+}
+function paintAll(){ all.forEach(t => paint(t.id)); counts(); }
+
+const LS = "suhina-hw-tests";
+function local(save){
+ try { if (save) localStorage.setItem(LS, JSON.stringify(res)); else Object.assign(res, JSON.parse(localStorage.getItem(LS) || "{}")); } catch (e) {}
+}
+const chain = {};
+function persist(id){
+ res[id] = {...res[id], at: new Date().toISOString()};
+ local(true); paint(id); counts();
+ if (!col) return;
+ const body = {status: res[id].status || "", note: res[id].note || "", at: res[id].at};
+ chain[id] = (chain[id] || Promise.resolve()).then(() => col.doc(id).set(body)).catch(e => {
+  document.getElementById("s-" + id).textContent = "Not saved to the store (" + (e && e.code || "error") + "). Use Copy report.";
+ });
+}
+
+document.getElementById("sheet").addEventListener("click", e => {
+ const b = e.target.closest(".seg button"); if (!b) return;
+ const id = b.dataset.t, s = b.dataset.s;
+ res[id] = {...res[id], status: res[id]?.status === s ? "" : s};
+ persist(id);
+});
+const timers = {};
+document.getElementById("sheet").addEventListener("input", e => {
+ const ta = e.target.closest("textarea"); if (!ta) return;
+ const id = ta.dataset.t;
+ res[id] = {...res[id], note: ta.value};
+ clearTimeout(timers[id]); timers[id] = setTimeout(() => persist(id), 800);
+});
+
+function report(){
+ const lines = ["Suhina hand tests report " + new Date().toISOString().slice(0,10)];
+ for (const g of DATA.groups) {
+  lines.push("", g.name + ":");
+  for (const t of g.tests) {
+   const r = res[t.id] || {};
+   const s = r.status ? ST[r.status].toUpperCase() : "open";
+   lines.push(`${t.id} ${s} (${t.item})${r.note ? ": " + r.note.trim().replace(/\s+/g, " ") : ""}`);
+  }
+ }
+ return lines.join("\n");
+}
+document.getElementById("copy").addEventListener("click", async () => {
+ const text = report(), box = document.getElementById("reportBox"), ok = document.getElementById("copied");
+ box.value = text;
+ try { await navigator.clipboard.writeText(text); ok.hidden = false; box.hidden = true; setTimeout(() => ok.hidden = true, 2000); }
+ catch (e) { box.hidden = false; box.focus(); box.select(); }
+});
+
+local(false); paintAll();
+
+(async () => {
+ const store = document.getElementById("store");
+ const db = await (window.claude?.use?.("db") ?? Promise.resolve(null)).catch(() => null);
+ if (!db) { store.textContent = "Results stay in this browser only here. Use Copy report and paste it to Claude."; return; }
+ col = db.collection("results");
+ let first = true;
+ const t = setTimeout(() => { if (first) store.textContent = "The results store is slow to answer. Your ticks are kept here; use Copy report if it stays this way."; }, 10000);
+ col.onSnapshot(snap => {
+  clearTimeout(t);
+  store.textContent = "Results are saved to this page's store, where Claude can read them.";
+  for (const d of snap.docs) {
+   const v = d.data() || {};
+   if (!all.some(x => x.id === d.id)) continue;
+   if (first && res[d.id]?.at && v.at && res[d.id].at > v.at) continue;
+   res[d.id] = {status: v.status || "", note: v.note || "", at: v.at || ""};
+  }
+  if (first) {
+   first = false;
+   all.forEach(x => { const r = res[x.id]; if (r?.at && !snap.docs.some(d => d.id === x.id && (d.data()?.at || "") >= r.at)) persist(x.id); });
+  }
+  local(true); paintAll();
+ }, e => { clearTimeout(t); store.textContent = "The results store is not reachable (" + (e && e.code || "error") + "). Use Copy report."; col = null; });
+})();
+}
+</script>

@@ -1,0 +1,276 @@
+{
+  "title": "Suhina hand tests",
+  "updated": "2026-12-02",
+  "intro": "Hand tests that only the owner can do. The upstream ones decide when our draft pull requests can be marked ready; the eitr-x ones check the fork on the box. Tick pass, fail or skip, add a note, then press Copy report and paste it to Claude.",
+  "groups": [
+    {
+      "id": "upstream",
+      "name": "Upstream PRs (to leave draft)",
+      "lead": "Each of these stays a draft until its hand test passes. A pass lets Claude tick the PR's hand-test boxes and mark it ready for review.",
+      "tests": [
+        {
+          "id": "S1",
+          "item": "PR #1775 MIDI output",
+          "url": "https://github.com/suhina-daw/suhina-daw/pull/1775",
+          "title": "MIDI To a track and a port, on the rebased build",
+          "where": "Mac, a build of branch feature/midi-output-routing (the rebased one). Ask Claude for a fresh macOS build if there is none in Downloads.",
+          "steps": [
+            "In Audio MIDI Setup, choose Window > Show MIDI Studio, double-click IAC Driver and tick Device is online.",
+            "Open MIDI Monitor so it shows what arrives on the IAC port.",
+            "Open the Suhina build. An empty project opens.",
+            "Press Cmd+Shift+T twice to make two MIDI tracks. Rename them Lead and Synth.",
+            "Drag a built-in instrument from the browser onto Synth.",
+            "On Lead, double-click an empty slot and click a few notes into the piano roll.",
+            "Right-click Lead's name and open MIDI To. Check the list: No output, Synth, then the ports; Lead is grayed out. Choose Synth.",
+            "Launch Lead's clip. Synth's instrument plays Lead's notes.",
+            "Open Synth's MIDI To menu. Lead is grayed out (loop guard).",
+            "Press Space. The notes stop at once.",
+            "In Lead's MIDI To, choose the IAC port and Ch 3. Launch the clip.",
+            "Press Space to stop.",
+            "In the Launcher, click I/O at the right end of Main's strip. Check Lead's strip: MIDI From All ins, All channels, Monitor Auto, MIDI To the port and Ch 3.",
+            "Click Lead's MIDI To field and choose Synth. Then press Cmd+Z.",
+            "Click I/O again to hide the section.",
+            "Save the project, close it and open it again.",
+            "Untick Device is online for the IAC Driver and open Lead's MIDI To."
+          ],
+          "pass": "Each check in the steps holds. MIDI Monitor shows note-on and note-off on channel 3 in time with the clip, and on stop note-offs plus Control Change 123 on channel 3. Cmd+Z puts MIDI To back to the port. After reopening, route and channel are still set. The unplugged port shows as (not connected) and nothing is sent.",
+          "report": "Here: pass or fail, with the step number that failed."
+        },
+        {
+          "id": "S2",
+          "item": "PR #1775 MIDI output",
+          "url": "https://github.com/suhina-daw/suhina-daw/pull/1775",
+          "title": "Five screenshots for the PR",
+          "where": "Mac, same build and project as S1, IAC port online.",
+          "steps": [
+            "Open a track's menu with the MIDI To submenu open (No output, a track, a grayed track, the ports, the channel list). Press Cmd+Shift+4 and take the shot.",
+            "Switch to the Arrangement. Take the header's I/O row with the To field beside the MIDI input.",
+            "Add a return track if there is none. In the Launcher, turn I/O on. Take the mixer showing a MIDI track, an audio track, a return and Main (Out).",
+            "Open a MIDI To drop-down in a mixer strip. Take the shot.",
+            "Make the window very low with I/O on, scroll the section with the wheel. Take the shot with the shortened fader.",
+            "Put the five shots in ~/Downloads/suhina-pr-shots/, named 1775-1.png to 1775-5.png."
+          ],
+          "pass": "Five sharp shots in the folder, each showing what its step names.",
+          "report": "Here: pass when the folder has all five. Claude attaches them to the PR."
+        },
+        {
+          "id": "S3",
+          "item": "PR #1782 device-group macros",
+          "url": "https://github.com/suhina-daw/suhina-daw/pull/1782",
+          "title": "Map, move, undo and unmap a macro",
+          "where": "Mac, a build of branch feature/device-group-macros. Ask Claude for one if there is none in Downloads.",
+          "steps": [
+            "Open the build. An empty project opens.",
+            "Press Cmd+T, Insert audio track.",
+            "Drag Overdrive, then Compressor, from the browser onto the track.",
+            "Click the Overdrive panel, Cmd+click the Compressor panel, press Cmd+G.",
+            "Right-click Overdrive's Drive knob, choose Map to macro > Macro 1.",
+            "Drag the Macro 1 knob up.",
+            "Try to drag the Drive knob itself.",
+            "Right-click Compressor's Threshold knob, choose Map to macro > Macro 1. Drag Macro 1 again.",
+            "Press Cmd+Z, then Cmd+Z again.",
+            "Right-click Drive and choose Unmap from Macro 1.",
+            "In Terminal, in the build's folder, run: ./suhina-cli commands | grep macro."
+          ],
+          "pass": "The group panel shows Mix, Gain and one branch row. Mapping adds the row of eight macro knobs and a dot on Drive. Macro 1 turns Drive; Drive alone does not move. With Threshold mapped both move. The first Cmd+Z undoes the whole drag, the second removes the Threshold mapping. Unmap removes the dot and the macro row, Drive keeps its value and drags again. The CLI lists macro.list, macro.map, macro.rename, macro.unmap.",
+          "report": "Here: pass or fail, with the step number and what differed from the PR text."
+        },
+        {
+          "id": "S4",
+          "item": "PR #1783 Launch Control 3 pack",
+          "url": "https://github.com/suhina-daw/suhina-daw/pull/1783",
+          "title": "Launch Control 3 works when plugged in",
+          "where": "Mac, a build of branch feature/surface-lc3, a Novation Launch Control 3 on USB. Ask Claude for a build if there is none in Downloads.",
+          "steps": [
+            "Open the build. An empty project opens.",
+            "Press Cmd+Shift+T three times to make three tracks.",
+            "Plug in the Launch Control 3.",
+            "Turn the first encoder of the lower row.",
+            "Turn the second encoder of the upper row left, then right of centre.",
+            "Hold Shift and press Page down. Release, then hold Shift and press Page up.",
+            "Press the first button, then press it again.",
+            "Press Function three times, then press the third button.",
+            "Press Track >, then Track <.",
+            "Drag a built-in effect onto the selected track. Press Mode, then Function until DAW Control shows, then Mode again. Turn the encoders.",
+            "Turn an encoder, then press Cmd+Z.",
+            "Turn an encoder fast.",
+            "Quit Suhina.",
+            "Open Suhina again, unplug the controller and plug it back in."
+          ],
+          "pass": "Within a second of plugging in, the screen shows Mixer: Pan and the track name, buttons dim blue. Lower encoder 1 moves track 1's volume and the pop-up shows Volume in dB. Upper encoder 2 pans track 2 (blue left, yellow right). Shift+Page down shows the first send name, Page up goes back. Button 1 solos track 1 (bright blue). Function cycles arm (dim red), mute (orange), select (track colours); button 3 selects track 3. Track > and < move the selection. In DAW Control the encoders turn the effect's dials with names. Undo takes the whole turn back. Fast turns do not jump back. Quit turns the lights off. Replug comes back in DAW Mixer.",
+          "report": "Here: pass or fail, with the step number."
+        }
+      ]
+    },
+    {
+      "id": "reopen",
+      "name": "Reopen later",
+      "lead": "These PRs are closed for now, to keep three open upstream. A pass here means they can be reopened when a slot frees up.",
+      "tests": [
+        {
+          "id": "S5",
+          "item": "PR #1785 Options > System settings",
+          "url": "https://github.com/suhina-daw/suhina-daw/pull/1785",
+          "title": "System settings opens on macOS",
+          "where": "Mac, a build of the system-settings branch (the eitr-x build already has it on Linux). Ask Claude for a macOS build.",
+          "steps": [
+            "Open the build. An empty project opens.",
+            "Open the Options menu and choose System settings….",
+            "Go back to Suhina and press Cmd+Z."
+          ],
+          "pass": "macOS System Settings opens in front while Suhina keeps drawing behind it. Cmd+Z undoes nothing.",
+          "report": "Here: pass or fail. Say if you also tried Windows."
+        },
+        {
+          "id": "S6",
+          "item": "PR #1786 Save as Ableton Live Set",
+          "url": "https://github.com/suhina-daw/suhina-daw/pull/1786",
+          "title": "Written .als sets open in Live 12",
+          "where": "Mac with Ableton Live 12, folder ~/Downloads/suhina-als-export-tests/ (rich.als and version-v1.als to version-v19.als). Keep the Mac's screen unlocked the whole time.",
+          "steps": [
+            "Unlock the Mac and keep the screen awake until you finish.",
+            "Open rich.als in Live 12.",
+            "Note whether Live opens it or quits. If it opens, note any message Live shows.",
+            "Open each version-v*.als in turn, the same way.",
+            "Note which ones open and which make Live quit."
+          ],
+          "pass": "Every set opens in Live. A note lists which ones did not, with Live's message if any.",
+          "report": "Here: pass or fail, and in the note the list of files that made Live quit (for example: rich quits, v1 to v19 open)."
+        }
+      ]
+    },
+    {
+      "id": "x",
+      "name": "eitr-x",
+      "lead": "Fork checks on the eitr-x box, not upstream. They decide what is fixed before the next install.",
+      "tests": [
+        {
+          "id": "S7",
+          "item": "X panel Gamepad page",
+          "title": "Panel opens and remaps with the real gamepad",
+          "where": "eitr-x, Suhina slot, the real gamepad.",
+          "steps": [
+            "Press L1 and R1 together. The X panel opens.",
+            "Release both.",
+            "Press the D-pad in each direction.",
+            "Open the Gamepad page.",
+            "Remap one button to another Suhina shortcut.",
+            "Close the panel and press that button in Suhina."
+          ],
+          "pass": "The panel opens on L1+R1, the D-pad moves the focus after release, and the remapped button does its new job within a second.",
+          "report": "Here: pass or fail. Name the button and shortcut you remapped."
+        },
+        {
+          "id": "S8",
+          "item": "X panel Wi-Fi and Bluetooth",
+          "title": "Wi-Fi and Bluetooth actions work",
+          "where": "eitr-x, X panel.",
+          "steps": [
+            "Open the X panel.",
+            "Open the Wi-Fi page and run one action (scan or connect).",
+            "Open the Bluetooth page and run one action (scan)."
+          ],
+          "pass": "Both actions run. None says \"eitr-sys not running\".",
+          "report": "Here: pass or fail, with the message shown if any."
+        },
+        {
+          "id": "S9",
+          "item": "X panel Updates page",
+          "title": "Updates page shows the release",
+          "where": "eitr-x, X panel.",
+          "steps": [
+            "Open the X panel.",
+            "Open the Updates page."
+          ],
+          "pass": "The page lists the current Suhina release with its name and date.",
+          "report": "Here: pass or fail, and the release name you see."
+        },
+        {
+          "id": "S10",
+          "item": "Tablet screen fixes",
+          "title": "Tablet pages fit the screen",
+          "where": "eitr-x, Suhina slot, tablet mode.",
+          "steps": [
+            "Look at the top bar: everything fits, nothing cut off.",
+            "Look at the middle bar: it fits, the LCD shows two rows.",
+            "Open the clip page: the left column is readable and the follow action fits it.",
+            "Open the browser: it runs the full height from under the top bar.",
+            "Open the menu: the grid of icons fits.",
+            "Open the project sheet: it fits and only one sheet is open.",
+            "Open KEYS: the lowest key is C3.",
+            "Create a new project: the New or open dialog rows do not overlap."
+          ],
+          "pass": "All eight checks hold.",
+          "report": "Here: pass, or fail with the numbers of the checks that failed."
+        },
+        {
+          "id": "S11",
+          "item": "Clip page column scroll",
+          "title": "Clip page left column scrolls (after the next install)",
+          "where": "eitr-x, after the next Suhina install. Skip it until then.",
+          "steps": [
+            "Open a clip page.",
+            "Drag the left column up with a finger.",
+            "Let go during a drag."
+          ],
+          "pass": "The column scrolls to the clip properties below the follow action, glides on after release and shows a scroll bar.",
+          "report": "Here: skip until the install, then pass or fail."
+        },
+        {
+          "id": "S12",
+          "item": "DecentSampler",
+          "title": "DecentSampler plays an MSP2 instrument",
+          "where": "eitr-x, Suhina slot.",
+          "steps": [
+            "Put DecentSampler on a MIDI track and open it.",
+            "In its menu choose Rescan Instruments Folder.",
+            "Load an MSP2 instrument.",
+            "Play some notes."
+          ],
+          "pass": "The MSP2 instruments are listed after the rescan, one loads and it sounds.",
+          "report": "Here: pass or fail, and the instrument you played."
+        },
+        {
+          "id": "S13",
+          "item": "Cineol-X 224",
+          "title": "Cineol-X 224 loads the 224 XL ROMs",
+          "where": "eitr-x, Suhina slot.",
+          "steps": [
+            "Put Cineol-X 224 on a track and open it.",
+            "Choose Model > 224 and play audio through it.",
+            "Choose Model > 224 XL.",
+            "Choose folder PluginData/Cineol-X 224/roms-224xl.",
+            "Play audio through it."
+          ],
+          "pass": "The 224 sounds. After choosing the folder the 224 XL loads and sounds too.",
+          "report": "Here: pass or fail."
+        },
+        {
+          "id": "S14",
+          "item": "D-50 and Gearmulator",
+          "title": "D-50 and one Gearmulator synth play",
+          "where": "eitr-x, Suhina slot.",
+          "steps": [
+            "Put D-50 (EITR) on a MIDI track and play some notes.",
+            "Put one Gearmulator synth on another track and play some notes."
+          ],
+          "pass": "Both sound, without dropouts.",
+          "report": "Here: pass or fail, and which Gearmulator synth you used."
+        },
+        {
+          "id": "S15",
+          "item": "EITR Sync for Suhina",
+          "title": "EITR Sync carries the Suhina folders",
+          "where": "eitr-x, X panel, NAS reachable.",
+          "steps": [
+            "Open the X panel and start EITR Sync.",
+            "Wait until it finishes.",
+            "On the NAS, look in the Suhina folder."
+          ],
+          "pass": "The NAS has Suhina Projects, Plugins and PluginData. The first real sync uploads the 17 projects.",
+          "report": "Here: pass or fail, with the number of projects on the NAS."
+        }
+      ]
+    }
+  ]
+}
