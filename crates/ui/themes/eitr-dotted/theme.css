@@ -49,6 +49,10 @@
   --meter-hot: #F7B500;
 }
 
+/* Every dot square and sharp, on the pixel grid, as the EITR panels draw them: the dotted
+   outlines (their corners square), the knobs' rings and the meters' columns. */
+* { border-dot-shape: square; }
+
 /* Buttons: a dotted outline, a white fill with dark words when on. A rule for every button
    overrides the base sheet's lit looks, so each lit kind is stated again. */
 button { background-color: transparent; color: var(--ink); border: 2px dotted var(--line); radius: 6px; image: none; }

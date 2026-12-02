@@ -763,6 +763,8 @@ mod refused_tests {
     fn attached_agents_never_close_a_tab_nor_change_the_apps_settings() {
         for id in [
             "project.close",
+            "project.rename",
+            "project.delete",
             "audio.setOutput",
             "audio.setTrackInput",
             "midi.setInput",

@@ -54,6 +54,27 @@ pub(super) fn button_words(label: &str) -> String {
     label.trim_end_matches('…').trim_end_matches("...").trim().to_uppercase()
 }
 
+/// What a button of the project sheet needs to be enabled.
+#[derive(Clone, Copy)]
+enum Needs {
+    Nothing,
+    Project,
+    /// The project's own `.suhina` file.
+    File,
+}
+
+/// The project sheet's buttons for the project's file, first along its bottom: their words, their
+/// name for screen readers and tests, what enables them, and the menu item they run (`rename`
+/// and `delete` ask first, `project.rename`, `project.delete`).
+const PROJECT_BUTTONS: [(&str, &str, Needs, &str); 6] = [
+    ("OPEN", "Project Open", Needs::Nothing, "file.open"),
+    ("NEW", "Project New", Needs::Nothing, "file.new"),
+    ("SAVE", "Project Save", Needs::Project, "file.save"),
+    ("SAVE AS", "Project Save as", Needs::Project, "file.saveAs"),
+    ("RENAME", "Project Rename", Needs::File, "rename"),
+    ("DELETE", "Project Delete", Needs::File, "delete"),
+];
+
 impl App {
     /// The sheet that is open, over the page.
     pub(super) fn tablet_sheets(&mut self, ui: &mut Ui, actions: &mut Vec<Action>) {
@@ -278,7 +299,12 @@ impl App {
         let mut row = Row::flow(ui, Rect::from_min_size(inner.min, Vec2::new(inner.width(), 52.0)), "settings");
         if button_named(ui, row.take(width_for(ui, "< BACK")), "< BACK", "Back to the menu", "tablet", false).clicked()
         {
-            self.tablet.sheet = Sheet::Menu(None);
+            // From the plug-in manager, back to its page of Settings; from a page, to the menu.
+            if self.plugins.manager.open {
+                self.plugins.manager.open = false;
+            } else {
+                self.tablet.sheet = Sheet::Menu(None);
+            }
         }
         let (icon, word) = page_icon(page);
         let icon_rect = row.take(40.0).shrink(2.0);
@@ -286,17 +312,20 @@ impl App {
         let (ink, width) = icon_look(&el::MENU_ICON.look(), title_ink);
         tablet_icons::draw(ui.painter(), icon_rect, icon, ink, width * 0.75);
         let title = el::LABEL.attribute("kind", "title").enter();
+        let title_text =
+            if self.plugins.manager.open { "PLUG-IN MANAGER".to_owned() } else { format!("{} SETTINGS", word) };
         widgets::text_in(
             ui.painter(),
             row.take(600.0),
             Align2::LEFT_CENTER,
-            &format!("{} SETTINGS", word),
+            &title_text,
             theme::ui_font(22.0),
             title.color(),
         );
         drop(title);
         if button(ui, row.take_right(width_for(ui, "CLOSE")), "CLOSE", "tablet", false).clicked() {
             self.tablet.sheet = Sheet::None;
+            self.plugins.manager.open = false;
         }
         let body = Rect::from_min_max(Pos2::new(inner.left(), inner.top() + 64.0), inner.max);
         ui.data_mut(|d| d.insert_temp(Id::unique("tablet-settings-body"), body));
@@ -313,10 +342,21 @@ impl App {
         self.page.tablet = true;
         // As big as asked, but never so big that the page is narrower than SETTINGS_ROOM points:
         // the names' column and the controls' (a drop-down's least width) side by side.
-        let zoom = SETTINGS_ZOOM.min(body.width() / SETTINGS_ROOM).max(1.0);
-        let layer = self.tablet_zoomed(ctx, "tablet-settings", body, zoom, |app, ui, _| {
-            app.settings_page(ui);
+        // The plug-in manager (Manage plug-ins on the Plug-ins page) in place of the page, its
+        // table given MANAGER_ROOM points at least: the same sheet, BACK or Escape back to the page.
+        let manager = self.plugins.manager.open;
+        let room = if manager { MANAGER_ROOM } else { SETTINGS_ROOM };
+        let zoom = SETTINGS_ZOOM.min(body.width() / room).max(1.0);
+        widgets::collect_key_focus();
+        let layer = self.tablet_zoomed(ctx, "tablet-settings", body, zoom, |app, ui, logical| {
+            if manager {
+                app.settings_contents(ui, logical);
+            } else {
+                app.settings_page(ui);
+            }
+            app.tablet_settings_focus(ui);
         });
+        self.tablet.settings_layer = Some(layer);
         // Always right over the sheet: both ask to be on top each frame, which keeps the order
         // they had, and after the sheet alone was on top (the icons) the settings would be under
         // it, hidden by its background.
@@ -336,10 +376,33 @@ impl App {
         if button(ui, row.take_right(width_for(ui, "CLOSE")), "CLOSE", "tablet", false).clicked() {
             self.tablet.sheet = Sheet::None;
         }
+        // The project's own file first: OPEN, NEW, SAVE, SAVE AS, RENAME and DELETE.
+        let has_project = self.session().is_some();
+        let has_file = self.projects.active().and_then(|id| self.own_file(id)).is_some();
+        for (words, name, enabled, what) in PROJECT_BUTTONS {
+            let enabled = match enabled {
+                Needs::Nothing => true,
+                Needs::Project => has_project,
+                Needs::File => has_file,
+            };
+            let width = width_for(ui, words);
+            let rect = row.take(width);
+            let response = ui.add_enabled_ui(enabled, |ui| button_named(ui, rect, words, name, "tablet", false)).inner;
+            if response.clicked() {
+                self.tablet.sheet = Sheet::None;
+                match what {
+                    "rename" => self.ask_rename_project(),
+                    "delete" => self.ask_delete_project(),
+                    id => self.run_menu_item(id, ui.ctx(), actions),
+                }
+            }
+        }
         let mut lists: Vec<(String, Vec<ItemRow>)> = Vec::new();
         if let Some(file) = file {
             for entry in &file.entries {
                 match entry {
+                    // Those the buttons above run already.
+                    Entry::Item(item) if PROJECT_BUTTONS.iter().any(|(_, _, _, id)| *id == item.id) => {}
                     Entry::Item(item) => {
                         let words = button_words(&item.label);
                         let width = width_for(ui, &words);
@@ -530,6 +593,8 @@ mod tests;
 const SETTINGS_ZOOM: f32 = 2.2;
 /// The least width of a page of Settings on the settings sheet, in its own points.
 const SETTINGS_ROOM: f32 = 600.0;
+/// The least width, in points, the plug-in manager's table is given on the settings sheet.
+const MANAGER_ROOM: f32 = 760.0;
 
 /// A caption over a group of tiles: `label[kind="caption"]`.
 fn caption(ui: &Ui, rect: Rect, words: &str) {

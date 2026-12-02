@@ -32,7 +32,10 @@ draws its dialogs.
   (`transport.stop`, `transport.play`, with SHIFT `transport.toggle`, `transport.toggleRecord`),
   BROWSE (`view.browser`), UNDO and REDO (`edit.undo`, `edit.redo`), the project display (`lcd`:
   the project's name, the CPU, the tempo, the project's key (such as `A MIN`, or `NO KEY`), the
-  position and the time, each whole, packed from the right with the name in what is left; a
+  position and the time, each whole, packed from the right with the name in what is left; each
+  field keeps the room of the widest text it shows in use (the CPU `CPU 100%`, the tempo `000.0`,
+  the position `000.0.0`, the time `00:00`), so the name and the fields stay put while the
+  position counts on; a
   narrow display keeps the tempo, the key and the position, and where those leave no room for the
   name, the name goes on a row of its own above them; a tap opens the project sheet, where the key
   is set), the page buttons LAUNCH, ARRANGE, MIXER, CLIP and DEVICE, `< ARR`
@@ -197,7 +200,13 @@ do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
 - **Project sheet** (`project-sheet`): the open projects (a tap switches with `project.switch`),
   the File menu's lists (the recent projects), the project's tempo and measure, its key
   (`< ROOT` [root] `ROOT >`, `< SCALE` [scale] `SCALE >` and NO KEY, `project.setDefaultScale`:
-  one undo step each), and the File menu's items as buttons along the bottom.
+  one undo step each), and along the bottom OPEN (`file.open`), NEW (`file.new`), SAVE, SAVE AS,
+  RENAME and DELETE, then the File menu's other items that fit, and CLOSE. RENAME and DELETE need
+  a project saved to a `.suhina` file. RENAME asks for the new name (`project.rename`: the file
+  is renamed in its folder, its backups in `.backup` beside it take the new name, a name taken in
+  the folder is refused). DELETE asks first, "Close *Song* and delete …/Song.suhina?", and only
+  its Delete button deletes (`project.delete` with `confirm`: the project closes and its file is
+  deleted; its backups are kept); Enter, Escape and Cancel delete nothing.
 
 ## The project key
 
@@ -258,8 +267,15 @@ In tablet mode:
   screen;
 - Enter acts on it: opens a pill's list, picks a row, opens a tile, toggles M, S or R, opens a
   device's editor on the device page, presses a key of the keyboard, answers a dialog;
-- Escape closes the keyboard, a pill's list or the sheet over the page (a page of Settings or a
-  menu's items go back to the icons), and leaves the clip page for the page it was opened from;
+- on a page of Settings (and the plug-in manager opened from it) the arrows move the keyboard's
+  focus from control to control: Up and Down to the nearest control of the row above or below,
+  Left and Right along a row (a segmented control's parts, a row's buttons); the first arrow takes
+  the page's first control. Enter clicks the control focused: a switch changes, a drop-down opens
+  (its own arrows, Enter and Escape then), a button acts (Manage plug-ins opens the plug-in
+  manager on the same sheet). The keys stay on the page; the page scrolls to the control;
+- Escape closes the keyboard, a pill's list or the sheet over the page (the plug-in manager goes
+  back to its page, a page of Settings or a menu's items to the icons), and leaves the clip page
+  for the page it was opened from;
 - a right click opens the item's menu as in the mouse interface.
 
 The item the keys are on shows an outline (`tablet-focus`, EITR Dotted: a thick white one) while
@@ -275,9 +291,10 @@ the palette's colors. The built-in theme **EITR Dotted** gives the EITR look: a 
 dotted outlines (`border-style: dotted`) in each track's color (`attr(color type(<color>))`),
 solid on what is selected, a white fill on what is on, Chakra Petch (`font-family`), knobs as a ring
 of dots with a needle (`knob-ring { border-style: dotted; }`) and meters as columns of dots
-(`meter-style: dots`, 30 of them). Every dotted line is drawn of small upright squares, as
-EITR's own panels draw them, also round a rounded corner; a knob's dots and a meter's are squares
-too, their corners rounded by a point at most. With the scale highlighted, the scale's rows are a clear blue on the black
+(`meter-style: dots`, 30 of them). Its `* { border-dot-shape: square; }` draws every dot as a
+sharp square on the pixel grid, as EITR's own panels draw them: the dotted outlines in straight
+rows with square corners, a knob's dots and a meter's. Other themes' dots are round (the initial
+value). With the scale highlighted, the scale's rows are a clear blue on the black
 (`piano-row[kind="scale"]`, the root's brighter `piano-row[kind="root"]`).
 
 ## Not yet

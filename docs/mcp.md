@@ -560,7 +560,8 @@ suhina-cli mcp --attach
   connection. The control bar shows each agent let in with a **Disconnect** button.
 - **Tabs.** The agent works on the window's tabs: `project.list`, `project.switch` and the
   `project` argument act on them. `project_open` is refused (the person opens projects), and so is
-  `project.close`: closing loses a tab's unsaved changes and its undo history.
+  `project.close`: closing loses a tab's unsaved changes and its undo history. `project.rename`
+  and `project.delete` are refused too: the person renames and deletes their project files.
 - **Files.** Settings › Agents and updates controls where attached agents may write (`project.save`,
   `project.export`, `project_render`, `project.autosave` with `now`). The project's folder is
   allowed by default; the person can turn that grant off and add or remove other folders.

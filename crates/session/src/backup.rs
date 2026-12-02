@@ -638,6 +638,59 @@ impl Projects {
         }
     }
 
+    /// Waits up to a few seconds for the backup thread to finish what it was given, so a backup
+    /// being written is not left under a name about to change.
+    pub(crate) fn backups_settle(&mut self) {
+        if self.backups.writer.is_some() {
+            self.backups.flush(Duration::from_secs(5));
+        }
+    }
+
+    /// Project `id`'s file was renamed from `old` to `new` (`project.rename`): its backups in the
+    /// `.backup` folder beside it take the new name with their date and time, its journal entry
+    /// (naming the old files) goes, and a project with changes not saved is backed up again under
+    /// the new name. Returns how many backups were renamed.
+    pub(crate) fn backups_after_rename(&mut self, id: ProjectId, old: &str, new: &str) -> usize {
+        let run = self.backups.run.clone();
+        self.backups.send(Message::Forget { run, project: id.0 });
+        let mut renamed = 0;
+        let (old_part, new_part) = (file_name_part(old), file_name_part(new));
+        if let Some(folder) = self.backup_folder(id)
+            && let Ok(entries) = std::fs::read_dir(&folder)
+        {
+            for entry in entries.flatten() {
+                let file = entry.file_name().to_string_lossy().into_owned();
+                if project_name_of_file(&file).as_deref() != Some(old_part.as_str()) {
+                    continue;
+                }
+                let Some(rest) = file.get(old_part.len()..) else { continue };
+                let to = folder.join(format!("{new_part}{rest}"));
+                if to.exists() {
+                    continue;
+                }
+                if std::fs::rename(entry.path(), &to).is_ok() {
+                    renamed += 1;
+                    if let Some(session) = self.get_mut(id)
+                        && let Some(last) = session.backup.last.as_mut()
+                        && last.path == entry.path()
+                    {
+                        last.path = to;
+                    }
+                }
+            }
+        }
+        // Changes not saved get a backup under the new name, and with it a journal entry again.
+        if let Some(session) = self.get_mut(id)
+            && session.has_unsaved_changes()
+        {
+            session.backup.backed_at = session.history.changes.wrapping_add(1);
+            if let Err(e) = self.back_up(id) {
+                self.backups.note(e.message().to_owned());
+            }
+        }
+        renamed
+    }
+
     /// Project `id` is closing: its journal entry goes, as it is no longer open to lose.
     pub(crate) fn backups_after_close(&mut self, id: ProjectId) {
         let run = self.backups.run.clone();

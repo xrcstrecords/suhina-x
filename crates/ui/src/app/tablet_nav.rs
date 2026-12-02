@@ -71,6 +71,50 @@ pub(super) fn clip_page_action(key: egui::Key, shift: bool) -> Option<&'static s
     })
 }
 
+/// The control an arrow moves to from the one at `from` among `controls`: Up and Down the nearest
+/// in the nearest row above or below (rows are controls whose middles are within half a row of
+/// each other), Left and Right the nearest in the same row. `None` where there is none.
+pub(super) fn step_control(controls: &[(egui::Id, Rect)], from: Rect, key: NavKey) -> Option<egui::Id> {
+    let same_row = |r: &Rect| (r.center().y - from.center().y).abs() < from.height().max(r.height()) / 2.0;
+    let pick = |candidates: Vec<&(egui::Id, Rect)>, score: &dyn Fn(&Rect) -> (f32, f32)| {
+        candidates
+            .into_iter()
+            .min_by(|a, b| {
+                let (a, b) = (score(&a.1), score(&b.1));
+                a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1))
+            })
+            .map(|(id, _)| *id)
+    };
+    match key {
+        NavKey::Up | NavKey::Down => {
+            let down = key == NavKey::Down;
+            let beyond: Vec<_> = controls
+                .iter()
+                .filter(|(_, r)| {
+                    !same_row(r) && if down { r.center().y > from.center().y } else { r.center().y < from.center().y }
+                })
+                .collect();
+            pick(beyond, &|r| ((r.center().y - from.center().y).abs().round(), (r.left() - from.left()).abs()))
+        }
+        NavKey::Left | NavKey::Right => {
+            let right = key == NavKey::Right;
+            let along: Vec<_> = controls
+                .iter()
+                .filter(|(_, r)| {
+                    same_row(r)
+                        && if right {
+                            r.center().x > from.center().x + 0.5
+                        } else {
+                            r.center().x < from.center().x - 0.5
+                        }
+                })
+                .collect();
+            pick(along, &|r| ((r.center().x - from.center().x).abs(), 0.0))
+        }
+        NavKey::Enter => None,
+    }
+}
+
 impl App {
     /// At the start of a frame in tablet mode: the keys the keyboard on the screen takes (its
     /// arrows move along its keys, Enter presses the one it is on, Escape hides it), and whether
@@ -188,6 +232,14 @@ impl App {
         }
         let Some(key) = NavKey::of_action(action) else { return false };
         self.tablet.nav_shown = true;
+        // A page of Settings: egui's keyboard focus moves through its controls
+        // (`tablet_settings_focus`); nothing else acts on the arrows or Enter.
+        if self.tablet.io_sheet.is_none() && matches!(self.tablet.sheet, Sheet::Settings(_)) {
+            if key != NavKey::Enter {
+                self.tablet.settings_move = Some(key);
+            }
+            return true;
+        }
         let frame = self.tablet.frame;
         if self.tablet.io_sheet.is_some() || self.tablet.sheet != Sheet::None {
             if key == NavKey::Enter {
@@ -237,6 +289,67 @@ impl App {
                 true
             }
             _ => false,
+        }
+    }
+
+    /// Whether the settings sheet shows in tablet mode, its controls taking the arrows and Enter.
+    pub(super) fn tablet_settings_keys(&self) -> bool {
+        self.tablet_shows() && self.tablet.io_sheet.is_none() && matches!(self.tablet.sheet, Sheet::Settings(_))
+    }
+
+    /// After a page of Settings (or the plug-in manager) was drawn on the settings sheet, on its
+    /// layer: an arrow moves egui's keyboard focus among the controls the page drew
+    /// ([`widgets::offer_key_focus`]): Up and Down to the nearest control in the row above or
+    /// below, Left and Right along the row; the first arrow takes the control focused last, or
+    /// the first. Enter clicks the control focused (egui: a switch changes, a drop-down or a
+    /// button opens), and its outline shows while the keys are in use. The keys never leave the
+    /// page for what is behind the sheet.
+    pub(super) fn tablet_settings_focus(&mut self, ui: &Ui) {
+        let ctx = ui.ctx().clone();
+        let controls = widgets::take_key_focus();
+        // With a control focused egui has the keys and no shortcut runs: the arrows are read here.
+        // With none, the keymap's `selection.*` brought the first one (`tablet_key`).
+        let pressed = ctx.input(|i| {
+            [
+                (egui::Key::ArrowUp, NavKey::Up),
+                (egui::Key::ArrowDown, NavKey::Down),
+                (egui::Key::ArrowLeft, NavKey::Left),
+                (egui::Key::ArrowRight, NavKey::Right),
+            ]
+            .into_iter()
+            .find(|(k, _)| i.key_pressed(*k) && i.modifiers.is_none())
+            .map(|(_, key)| key)
+        });
+        let key = self.tablet.settings_move.take().or(pressed);
+        if key.is_some() {
+            self.tablet.nav_shown = true;
+        }
+        let focused = ctx.memory(|m| m.focused());
+        let at = focused.or(self.tablet.settings_focus).and_then(|id| controls.iter().find(|(c, _)| *c == id));
+        let typing = focused.is_some_and(|id| egui::text_edit::TextEditState::load(&ctx, id).is_some());
+        if let Some(key) = key
+            && !typing
+        {
+            let target = match at {
+                Some((_, from)) => step_control(&controls, *from, key),
+                None => controls.first().map(|(id, _)| *id),
+            };
+            if let Some(id) = target.or(at.map(|(id, _)| *id)) {
+                // Ours, not egui's: its own move would look across every layer.
+                ctx.memory_mut(|m| {
+                    m.request_focus(id);
+                    m.move_focus(egui::FocusDirection::None);
+                });
+                self.tablet.settings_focus = Some(id);
+            }
+        } else if let Some((id, _)) = focused.and_then(|id| controls.iter().find(|(c, _)| *c == id)) {
+            self.tablet.settings_focus = Some(*id);
+        }
+        let shown = ctx.memory(|m| m.focused()).and_then(|id| controls.iter().find(|(c, _)| *c == id));
+        if self.tablet.nav_shown
+            && let Some((_, rect)) = shown
+        {
+            super::tablet_mixer::focus_ring(ui, *rect);
         }
     }
 

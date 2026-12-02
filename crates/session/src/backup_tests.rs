@@ -370,3 +370,76 @@ fn system_times_are_written_as_local_times() {
 fn written_in(time: SystemTime, zone: jiff::tz::TimeZone) -> jiff::ZonedDateTime {
     jiff::Timestamp::try_from(time).unwrap().to_zoned_datetime(zone)
 }
+
+#[test]
+fn renaming_a_project_renames_its_file_and_its_backups_and_nothing_else() {
+    let settings = temporary("rename-settings");
+    let music = temporary("rename-music");
+    let (mut projects, id) = changed_projects(&settings);
+    projects.set_backup_settings(Interval::Critical, true);
+    let file = music.join("Song.suhina");
+    projects.execute("project.save", &json!({ "path": file.display().to_string() })).unwrap();
+    projects.execute("transport.setTempo", &json!({ "bpm": 121 })).unwrap();
+    projects.execute("project.autosave", &json!({ "now": true })).unwrap();
+    assert!(projects.backups.flush(Duration::from_secs(10)));
+    // Another project's backup and a file of another name in the same folders stay as they are.
+    let other = music.join(FOLDER).join("Song 2 2026-10-15 14-05-09.suhina");
+    std::fs::write(&other, b"other").unwrap();
+    std::fs::write(music.join("Other.suhina"), b"other").unwrap();
+    // Refused: no name, a name with a slash, a name taken in the folder.
+    for name in ["", "  ", "a/b", "..", "Other"] {
+        assert!(projects.execute("project.rename", &json!({ "project": id.0, "name": name })).is_err(), "{name:?}");
+    }
+    let renamed = projects.execute("project.rename", &json!({ "project": id.0, "name": "Tune" })).unwrap();
+    assert_eq!(renamed["path"], music.join("Tune.suhina").display().to_string());
+    assert!(!file.exists());
+    assert!(music.join("Tune.suhina").exists());
+    assert!(music.join("Other.suhina").exists());
+    assert_eq!(projects.name(id), Some("Tune"));
+    assert_eq!(projects.get(id).unwrap().source(), Some(music.join("Tune.suhina").as_path()));
+    assert!(projects.backups.flush(Duration::from_secs(10)));
+    let backups = files_in(&music.join(FOLDER));
+    assert!(backups.iter().any(|b| b.starts_with("Tune ")), "{backups:?}");
+    assert!(!backups.iter().any(|b| b.starts_with("Song 20")), "{backups:?}");
+    assert!(other.exists(), "another project's backup is left alone");
+    // Unsaved changes were backed up again under the new name: the journal names the new file.
+    let journal = read_journal(&settings.join(JOURNAL));
+    assert_eq!(journal.len(), 1);
+    assert!(journal.iter().all(|e| e.file.as_deref() == Some(music.join("Tune.suhina").as_path())));
+    let _ = std::fs::remove_dir_all(settings);
+    let _ = std::fs::remove_dir_all(music);
+}
+
+#[test]
+fn a_project_never_saved_has_no_file_to_rename_or_delete() {
+    let settings = temporary("nofile-settings");
+    let (mut projects, id) = changed_projects(&settings);
+    assert!(projects.execute("project.rename", &json!({ "project": id.0, "name": "Tune" })).is_err());
+    assert!(projects.execute("project.delete", &json!({ "project": id.0, "confirm": true })).is_err());
+    assert_eq!(projects.ids(), vec![id], "still open");
+    let _ = std::fs::remove_dir_all(settings);
+}
+
+#[test]
+fn deleting_a_project_needs_confirm_and_keeps_its_backups() {
+    let settings = temporary("delete-settings");
+    let music = temporary("delete-music");
+    let (mut projects, id) = changed_projects(&settings);
+    projects.set_backup_settings(Interval::Critical, true);
+    let file = music.join("Song.suhina");
+    projects.execute("project.save", &json!({ "path": file.display().to_string() })).unwrap();
+    projects.execute("transport.setTempo", &json!({ "bpm": 121 })).unwrap();
+    projects.execute("project.autosave", &json!({ "now": true })).unwrap();
+    assert!(projects.backups.flush(Duration::from_secs(10)));
+    for params in [json!({ "project": id.0 }), json!({ "project": id.0, "confirm": false })] {
+        assert!(projects.execute("project.delete", &params).is_err(), "{params}");
+        assert!(file.exists(), "nothing deleted without confirm");
+    }
+    let deleted = projects.execute("project.delete", &json!({ "project": id.0, "confirm": true })).unwrap();
+    assert_eq!(deleted["deleted"], file.display().to_string());
+    assert!(!file.exists());
+    assert!(projects.ids().is_empty(), "the project closed");
+    assert!(!files_in(&music.join(FOLDER)).is_empty(), "its backups are kept");
+    let _ = std::fs::remove_dir_all(settings);
+    let _ = std::fs::remove_dir_all(music);
+}

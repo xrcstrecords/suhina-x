@@ -3636,6 +3636,7 @@ const SWITCH_WIDTH: f32 = 34.0;
 fn switch(ui: &Ui, painter: &egui::Painter, row: Rect, name: &str, on: bool) -> Option<bool> {
     let track = Rect::from_min_size(Pos2::new(control_x(row), row.top() + 1.0), Vec2::new(SWITCH_WIDTH, SEGMENT));
     let response = ui.interact(track, Id::unique(("setting-switch", name)), Sense::click());
+    widgets::offer_key_focus(&response);
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, name));
     // A `button[kind="switch"]`, `[checked]` while on: its track's fill.
     let lit = widgets::lit_toggle_kind(

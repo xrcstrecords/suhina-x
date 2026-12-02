@@ -492,3 +492,144 @@ fn a_menu_s_items_are_big_rows() {
     let undo = h.get_by_label_contains("Undo").rect();
     assert!(undo.height() >= 50.0 && undo.width() >= 600.0, "Undo's row is {undo:?}");
 }
+
+/// The clip page with the Keys track's "Chords 1" clip shown.
+fn clip_page_with_a_clip(h: &mut Harness<'static, App>) {
+    h.get_by_label("Track Keys").click();
+    h.run_steps(2);
+    h.get_by_label("CLIP").click();
+    h.run_steps(2);
+    for _ in 0..2 {
+        h.get_by_label("Clip page CLIP >").click();
+        h.run_steps(3);
+    }
+}
+
+fn click_at(h: &mut Harness<'static, App>, pos: egui::Pos2) {
+    let input = h.input_mut();
+    input.events.push(egui::Event::PointerMoved(pos));
+    for pressed in [true, false] {
+        input.events.push(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+    }
+}
+
+/// The clip page's two folds are named apart: the strip's folds the clip's column, the middle
+/// bar's the deck. Both worked only with no clip shown: they had one id, and the one drawn last
+/// took the clicks.
+#[test]
+fn both_fold_buttons_of_the_clip_page_work_with_a_clip_shown() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    clip_page_with_a_clip(&mut h);
+    let page = suhina_ui::settings::tablet_settings::Page::Clip;
+    assert!(h.query_by_label("Pad C1").is_some(), "the deck shows");
+    // The middle bar's FOLD folds the deck, and the page takes its room.
+    let before = h.get_by_label("Fold the clip column").rect();
+    let deck = h.get_by_label("Fold the deck").rect().center();
+    click_at(&mut h, deck);
+    h.run_steps(3);
+    assert!(h.state().settings().view.tablet.is_folded(page), "the deck folded");
+    assert!(h.query_by_label("Pad C1").is_none(), "no deck");
+    assert_eq!(h.get_by_label("Fold the clip column").rect(), before, "the strip stays");
+    h.get_by_label("Open the deck").click();
+    h.run_steps(3);
+    assert!(!h.state().settings().view.tablet.is_folded(page), "the deck is back");
+    h.get_by_label("Fold the deck").click();
+    h.run_steps(3);
+    assert!(h.state().settings().view.tablet.is_folded(page), "folded again");
+    // The strip's FOLD folds the clip's column, and back.
+    let column = h.get_by_label("Fold the clip column").rect().center();
+    click_at(&mut h, column);
+    h.run_steps(3);
+    assert!(h.query_all_by_label("Unfold the clip column").next().is_some(), "the column folded");
+    click_at(&mut h, column);
+    h.run_steps(3);
+    assert!(h.query_by_label("Fold the clip column").is_some(), "the column is back");
+}
+
+/// The keyboard's focus: egui's focused control, and its label for readers and tests.
+fn focused(h: &Harness<'static, App>) -> Option<(egui::Id, String)> {
+    let id = h.ctx.memory(|m| m.focused())?;
+    let label = h
+        .query_all_by(|n| n.is_focused())
+        .next()
+        .map(|n| format!("{n:?}"))
+        .and_then(|debug| debug.split("label: \"").nth(1).and_then(|rest| rest.split('"').next()).map(str::to_owned))
+        .unwrap_or_default();
+    Some((id, label))
+}
+
+fn open_settings_page(h: &mut Harness<'static, App>, word: &str) {
+    h.get_by_label("MENU").click();
+    h.run_steps(2);
+    h.get_by_label(&format!("Settings {word}")).click();
+    h.run_steps(3);
+}
+
+#[test]
+fn on_a_page_of_settings_the_arrows_walk_the_controls_and_enter_opens_the_plug_in_manager() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    open_settings_page(&mut h, "PLUG-INS");
+    assert!(h.query_by_label("Back to the menu").is_some());
+    // The first arrow takes the page's first control; Down goes on row by row, Up back.
+    key(&mut h, egui::Key::ArrowDown);
+    let first = focused(&h).expect("a control of the page has the keys");
+    key(&mut h, egui::Key::ArrowDown);
+    let second = focused(&h).expect("still on the page");
+    assert_ne!(first.0, second.0, "Down moved on");
+    key(&mut h, egui::Key::ArrowUp);
+    assert_eq!(focused(&h).map(|f| f.0), Some(first.0), "Up came back");
+    // Down to Manage plug-ins, and Enter opens the plug-in manager on the sheet.
+    for _ in 0..40 {
+        if focused(&h).is_some_and(|f| f.1 == "Open the plug-in manager") {
+            break;
+        }
+        key(&mut h, egui::Key::ArrowDown);
+    }
+    assert_eq!(focused(&h).map(|f| f.1), Some("Open the plug-in manager".to_owned()));
+    key(&mut h, egui::Key::Enter);
+    assert!(h.query_by_label("Find a plug-in").is_some(), "Enter opened the plug-in manager");
+    assert!(h.query_by_label("Back to the menu").is_some(), "on the same sheet");
+    // Escape goes back to the page, then to the menu.
+    key(&mut h, egui::Key::Escape);
+    assert!(h.query_by_label("Find a plug-in").is_none(), "Escape closed the manager");
+    assert!(h.query_by_label("Open the plug-in manager").is_some(), "back on the Plug-ins page");
+    key(&mut h, egui::Key::Escape);
+    assert!(h.query_by_label("Back to the menu").is_none(), "then to the menu page");
+}
+
+#[test]
+fn manage_plug_ins_opens_the_plug_in_manager_on_the_settings_sheet() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    open_settings_page(&mut h, "PLUG-INS");
+    // The page is zoomed on a layer of its own: readers' rects are its unzoomed ones.
+    h.get_by_label("Open the plug-in manager").click_accesskit();
+    h.run_steps(3);
+    assert!(h.query_by_label("Find a plug-in").is_some(), "the manager shows");
+    // BACK goes to the page, not the menu.
+    h.get_by_label("Back to the menu").click_accesskit();
+    h.run_steps(3);
+    assert!(h.query_by_label("Open the plug-in manager").is_some());
+}
+
+#[test]
+fn the_project_sheet_has_open_new_save_save_as_rename_and_delete() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    h.get_by_label("Project").click();
+    h.run_steps(3);
+    for name in ["Project Open", "Project New", "Project Save", "Project Save as", "Project Rename", "Project Delete"] {
+        assert!(h.query_by_label(name).is_some(), "{name}");
+    }
+    // The demo project has no file: Rename and Delete have nothing to act on.
+    for name in ["Project Delete", "Project Rename"] {
+        assert!(h.query_all_by(|n| n.label().as_deref() == Some(name) && n.is_disabled()).next().is_some(), "{name}");
+    }
+}

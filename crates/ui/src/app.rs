@@ -31,6 +31,7 @@ pub mod missing_files;
 pub mod name_clash_dialog;
 mod plugin_host;
 pub mod project_dialog;
+pub mod project_file_dialog;
 mod quick_add;
 mod running_copies;
 pub mod splash;
@@ -464,6 +465,10 @@ pub struct App {
     /// Samples going into a browser folder that has files of the same names, waiting for Keep
     /// both, Skip or Cancel: the files, the folder, whether they are copied, and the taken names.
     name_clash: Option<(Vec<PathBuf>, PathBuf, bool, Vec<String>)>,
+    /// The project sheet's RENAME: the project and its file, and the new name being typed.
+    rename_prompt: Option<(ProjectId, PathBuf, project_file_dialog::RenamePrompt)>,
+    /// The project sheet's DELETE, waiting for Delete or Cancel: the project, its name and file.
+    delete_prompt: Option<(ProjectId, String, PathBuf)>,
     /// What to do once the project is saved, when Save in that question first asks for a name.
     save_then: Option<Leaving>,
     /// Every project with unsaved changes was answered for: the window may close.
@@ -863,6 +868,8 @@ impl App {
             ara_prompt: None,
             folder_drop: None,
             name_clash: None,
+            rename_prompt: None,
+            delete_prompt: None,
             folder_drop_remember: false,
             group_removal: None,
             group_removal_remember: false,
@@ -2409,6 +2416,83 @@ impl App {
         }
     }
 
+    /// The project sheet's questions before renaming or deleting the active project's file.
+    fn project_file_dialogs(&mut self, ui: &Ui, window: Rect) {
+        use project_file_dialog::{DeleteChoice, RenameChoice};
+        if let Some((id, file, mut prompt)) = self.rename_prompt.take() {
+            match project_file_dialog::show_rename(ui, window, &mut prompt, &file) {
+                Some(RenameChoice::Rename(name)) => self.rename_project(id, &file, &name),
+                Some(RenameChoice::Cancel) => {}
+                None => self.rename_prompt = Some((id, file, prompt)),
+            }
+        }
+        if let Some((id, name, file)) = self.delete_prompt.take() {
+            match project_file_dialog::show_delete(ui, window, &name, &file) {
+                Some(DeleteChoice::Delete) => {
+                    match self.projects.execute("project.delete", &json!({ "project": id.0, "confirm": true })) {
+                        Ok(_) => {
+                            // Out of the recent projects: the file is gone.
+                            self.forget_request = Some(file.clone());
+                            let lists = &mut self.project_lists;
+                            if let Some(index) = lists.recent.iter().position(|p| *p == file) {
+                                lists.recent.remove(index);
+                                if index < lists.saved.len() {
+                                    lists.saved.remove(index);
+                                }
+                            }
+                            self.status = Status::Done(format!("Deleted {}", file.display()));
+                        }
+                        Err(e) => self.status = Status::Error(e.message().to_owned()),
+                    }
+                }
+                Some(DeleteChoice::Cancel) => {}
+                None => self.delete_prompt = Some((id, name, file)),
+            }
+        }
+    }
+
+    /// Renames project `id`'s file `file` to `name` (`project.rename`), and its place in the
+    /// recent projects with it.
+    fn rename_project(&mut self, id: ProjectId, file: &Path, name: &str) {
+        match self.projects.execute("project.rename", &json!({ "project": id.0, "name": name })) {
+            Ok(renamed) => {
+                let to = renamed["path"].as_str().map_or_else(|| file.to_path_buf(), PathBuf::from);
+                // The recent projects name the file by its new name, in the same place.
+                self.forget_request = Some(file.to_path_buf());
+                self.saved_path = Some(to.clone());
+                for recent in &mut self.project_lists.recent {
+                    if recent == file {
+                        recent.clone_from(&to);
+                    }
+                }
+                self.status = Status::Done(format!("Renamed to {}", to.display()));
+            }
+            Err(e) => self.status = Status::Error(e.message().to_owned()),
+        }
+    }
+
+    /// Asks for the new name of the active project's file (the project sheet's RENAME).
+    pub(super) fn ask_rename_project(&mut self) {
+        let Some(id) = self.projects.active() else { return };
+        let Some(file) = self.own_file(id) else {
+            self.status = Status::Hint("Save the project first: it has no project file to rename".into());
+            return;
+        };
+        let name = self.projects.name(id).unwrap_or_default().to_string();
+        self.rename_prompt = Some((id, file, project_file_dialog::RenamePrompt { name, focus: true }));
+    }
+
+    /// Asks whether to delete the active project's file (the project sheet's DELETE).
+    pub(super) fn ask_delete_project(&mut self) {
+        let Some(id) = self.projects.active() else { return };
+        let Some(file) = self.own_file(id) else {
+            self.status = Status::Hint("The project has no project file to delete".into());
+            return;
+        };
+        let name = self.projects.name(id).unwrap_or("Untitled").to_string();
+        self.delete_prompt = Some((id, name, file));
+    }
+
     /// The project's own `.suhina` file, once it has been saved or was opened from one.
     fn own_file(&self, id: ProjectId) -> Option<PathBuf> {
         self.projects.get(id)?.source().filter(|s| suhina_session::is_project_file(s)).map(Path::to_path_buf)
@@ -2549,7 +2633,9 @@ impl App {
             || self.ara_prompt.is_some()
             || self.folder_drop.is_some()
             || self.group_removal.is_some()
-            || self.name_clash.is_some();
+            || self.name_clash.is_some()
+            || self.rename_prompt.is_some()
+            || self.delete_prompt.is_some();
         if !other_dialog && let Some(offer) = self.recovery.first().cloned() {
             let written = suhina_session::backup::date_time(offer.written);
             let written = written.get(..16).unwrap_or(&written);
@@ -2775,6 +2861,7 @@ impl App {
                 None => self.ara_prompt = Some((action, plugin)),
             }
         }
+        self.project_file_dialogs(ui, window);
         if let Some((files, folder, copy, taken)) = self.name_clash.take() {
             let name = folder.file_name().map_or_else(|| folder.display().to_string(), |n| n.to_string_lossy().into());
             match name_clash_dialog::show(ui, window, &taken, files.len(), &name) {
@@ -3693,7 +3780,8 @@ impl App {
         let dropped = self.dropped_files(ui);
         let device_keyboard = crate::detail::device_canvas::owns_keyboard(ui.ctx());
         if !self.color_window_owns_keyboard(ui.ctx()) && !device_keyboard {
-            keys_for_shortcuts(ui.ctx());
+            let keys_layer = self.tablet_settings_keys().then_some(self.tablet.settings_layer).flatten();
+            keys_for_shortcuts(ui.ctx(), keys_layer);
         }
         if !device_keyboard {
             self.launch_keys(ui, &mut actions);

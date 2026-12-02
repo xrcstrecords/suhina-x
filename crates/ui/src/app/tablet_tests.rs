@@ -85,3 +85,16 @@ fn a_name_that_starts_with_its_number_is_not_numbered_twice() {
     // 1 is not the start of 12.
     assert_eq!(super::numbered(1, "12 Bass"), "1 12 Bass");
 }
+
+#[test]
+fn the_project_display_keeps_room_for_its_counters_so_the_name_stays_put() {
+    // The position, the time, the tempo and the CPU keep the room of their widest text in use;
+    // the key keeps its own width.
+    assert_eq!(lcd_reserve("9.4.4"), Some("000.0.0"));
+    assert_eq!(lcd_reserve("10.1.1"), Some("000.0.0"));
+    assert_eq!(lcd_reserve("1:30"), Some("00:00"));
+    assert_eq!(lcd_reserve("120.0"), Some("000.0"));
+    assert_eq!(lcd_reserve("CPU 9%"), Some("CPU 100%"));
+    assert_eq!(lcd_reserve("C MAJ"), None);
+    assert_eq!(lcd_reserve("NO KEY"), None);
+}

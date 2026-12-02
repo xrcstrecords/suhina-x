@@ -243,7 +243,9 @@ pub fn show(
         if skin.meter == super::skin::MeterStyle::Dots {
             // The unlit dots in `meter-level`'s `background-color`, the rails' color where it sets none.
             let unlit = level_el.style().filter(|s| s.authored.background).map_or(background, |s| s.background);
-            dots(&native_ink, bar, upright, (peak.max(rms), hot_from), (normal, hot, unlit));
+            let shape =
+                level_el.style().map_or(super::native_css::DotShape::Round, |s| super::native_css::dot_shape(&s));
+            dots(&native_ink, bar, upright, (peak.max(rms), hot_from), (normal, hot, unlit), shape);
             continue;
         }
         if peak > 0.0 {
@@ -295,7 +297,7 @@ pub fn show(
     }
 }
 
-/// A level as a column of square dots (`meter-style: dots`): `meter-segments` of them along the
+/// A level as a column of dots (`meter-style: dots`, their shape `border-dot-shape`): `meter-segments` of them along the
 /// bar, each lit up to `to` in the level's color, or its hot color from `hot_from`
 /// on; the others in the rails' `unlit` color.
 fn dots(
@@ -304,6 +306,7 @@ fn dots(
     upright: bool,
     (to, hot_from): (f32, f32),
     (normal, hot, unlit): (egui::Color32, egui::Color32, egui::Color32),
+    shape: super::native_css::DotShape,
 ) {
     let (across, along) = if upright { (bar.width(), bar.height()) } else { (bar.height(), bar.width()) };
     // `meter { meter-segments }` gives the count (24 when the theme sets none).
@@ -325,7 +328,7 @@ fn dots(
         } else {
             Pos2::new(bar.left() + pitch * (index as f32 + 0.5), bar.center().y)
         };
-        painter.rect_filled(Rect::from_center_size(center, Vec2::splat(size)), (size * 0.2).min(1.0), color);
+        super::native_css::dot(painter, center, size, color, shape);
     }
 }
 

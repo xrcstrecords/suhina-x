@@ -111,6 +111,12 @@ pub(super) struct TabletUi {
     /// The list of the deck's modes is open under (or over) the one deck-mode button a narrow
     /// middle bar has.
     pub deck_menu: bool,
+    /// The layer the page of Settings on the settings sheet was drawn on last.
+    pub settings_layer: Option<egui::LayerId>,
+    /// The control of that page the keys were on last.
+    pub settings_focus: Option<Id>,
+    /// The arrow pressed on the settings sheet this frame, for the page's controls.
+    pub settings_move: Option<super::tablet_nav::NavKey>,
 }
 
 impl Default for TabletUi {
@@ -142,6 +148,9 @@ impl Default for TabletUi {
             shift_rect: Rect::NOTHING,
             nav_count: 0,
             nav_enter: None,
+            settings_layer: None,
+            settings_focus: None,
+            settings_move: None,
             frame: 0,
             sheet_columns: 1,
             mixer_items: 0,
@@ -487,6 +496,23 @@ fn number(n: usize) -> String {
     if n == 0 { "-".to_owned() } else { n.to_string() }
 }
 
+/// The widest text a field of the project display shows in use, its room kept whatever it
+/// shows now: the CPU up to 100 %, the tempo up to 999.9, the position up to bar 999, the time up
+/// to 99:59. `None` for the key, which changes only when it is set.
+pub(super) fn lcd_reserve(text: &str) -> Option<&'static str> {
+    if text.starts_with("CPU") {
+        Some("CPU 100%")
+    } else if text.contains(':') {
+        Some("00:00")
+    } else if text.chars().all(|c| c.is_ascii_digit() || c == '.') && text.matches('.').count() == 2 {
+        Some("000.0.0")
+    } else if text.chars().all(|c| c.is_ascii_digit() || c == '.') && text.matches('.').count() == 1 {
+        Some("000.0")
+    } else {
+        None
+    }
+}
+
 /// "1.2.3" and "0:41" for `beat`: the bar, the beat and the sixteenth, and the time.
 pub(super) fn position_text(beat: f64, tempo: f64, numerator: u32, denominator: u32) -> (String, String) {
     let beat = if beat.is_finite() { beat.max(0.0) } else { 0.0 };
@@ -723,6 +749,9 @@ impl App {
                 self.tablet.deck_menu = false;
             } else if self.tablet.io_sheet.is_some() {
                 self.tablet.io_sheet = None;
+            } else if matches!(self.tablet.sheet, Sheet::Settings(_)) && self.plugins.manager.open {
+                // The plug-in manager goes back to its page of Settings.
+                self.plugins.manager.open = false;
             } else if matches!(self.tablet.sheet, Sheet::Settings(_) | Sheet::Menu(Some(_))) {
                 self.tablet.sheet = Sheet::Menu(None);
             } else if self.tablet.sheet != Sheet::None {
@@ -933,9 +962,14 @@ impl App {
         // where even those leave no room for the name, the name goes on a row of its own above them.
         let gap = 14.0;
         let mono = theme::mono_font(TEXT + 2.0);
+        // Each field as wide as the widest text it shows in use (`LCD_RESERVE`), so the name and
+        // the fields stay where they are while the position, the time and the CPU count on.
+        let field_width = |text: &str, font: &egui::FontId| {
+            let reserve = lcd_reserve(text).map_or(0.0, |r| widgets::text_width(ui, r, font.clone()));
+            widgets::text_width(ui, text, font.clone()).max(reserve)
+        };
         let width_of = |fields: &[String], font: &egui::FontId| {
-            fields.iter().map(|f| widgets::text_width(ui, f, font.clone())).sum::<f32>()
-                + gap * fields.len().saturating_sub(1) as f32
+            fields.iter().map(|f| field_width(f, font)).sum::<f32>() + gap * fields.len().saturating_sub(1) as f32
         };
         const NAME_LEAST: f32 = 120.0;
         let all = vec![cpu, tempo.clone(), key.clone(), position.clone(), time];
@@ -969,7 +1003,7 @@ impl App {
         // From the right: the last field ends at the display's edge.
         let mut right = fields_rect.right();
         for text in fields.iter().rev() {
-            let width = widgets::text_width(ui, text, font.clone());
+            let width = field_width(text, &font);
             let cell =
                 Rect::from_min_max(Pos2::new(right - width, fields_rect.top()), Pos2::new(right, fields_rect.bottom()));
             widgets::text_in(painter, cell, Align2::RIGHT_CENTER, text, font.clone(), label.color());
@@ -1049,9 +1083,11 @@ impl App {
         // From the right: FOLD or OPEN, then the page's own.
         let folded = self.settings.view.tablet.is_folded(page);
         let fold = if folded { "OPEN" } else { "FOLD" };
-        if button(ui, row.take_right(width_for(ui, "FOLD").max(width_for(ui, "OPEN"))), fold, "tablet", folded)
-            .clicked()
-        {
+        // Named apart from the clip page's FOLD (its column): one id each, or the one drawn last
+        // took the other's clicks.
+        let rect = row.take_right(width_for(ui, "FOLD").max(width_for(ui, "OPEN")));
+        let name = if folded { "Open the deck" } else { "Fold the deck" };
+        if button_named(ui, rect, fold, name, "tablet", folded).clicked() {
             self.settings.view.tablet.set_folded(page, !folded);
             self.settings_changed = true;
         }
@@ -1178,7 +1214,8 @@ impl App {
         let mut row = Row::flow(ui, top, "clip-1");
         let folded = self.tablet.clip_folded;
         let fold = if folded { "UNFOLD" } else { "FOLD" };
-        if button(ui, row.take(width_for(ui, "UNFOLD")), fold, "tablet", folded).clicked() {
+        let name = if folded { "Unfold the clip column" } else { "Fold the clip column" };
+        if button_named(ui, row.take(width_for(ui, "UNFOLD")), fold, name, "tablet", folded).clicked() {
             self.tablet.clip_folded = !folded;
         }
         row.space(GAP);

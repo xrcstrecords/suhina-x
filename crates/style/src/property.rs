@@ -25,6 +25,7 @@ const TEXT_ALIGN: &[&str] = &["left", "center", "right", "start", "end"];
 const OVERFLOW: &[&str] = &["visible", "hidden", "clip"];
 const OUTLINE_STYLE: &[&str] = &["none", "solid", "dotted"];
 const BORDER_STYLE: &[&str] = &["none", "solid", "dotted"];
+const DOT_SHAPE: &[&str] = &["round", "square"];
 const APPEARANCE: &[&str] = &["native", "knob", "field"];
 const VALUE_POSITION: &[&str] = &["right", "left", "top", "bottom", "inside", "center", "none", "hidden"];
 const DECIMALS: &[&str] = &["0", "1", "2"];
@@ -197,6 +198,7 @@ properties! {
     BorderBottomWidth, "border-bottom-width", Length, Value::Length(Length::Px(0.0)), false, "Width of an element's bottom border.";
     BorderLeftWidth, "border-left-width", Length, Value::Length(Length::Px(0.0)), false, "Width of an element's left border.";
     BorderStyle, "border-style", Keyword(BORDER_STYLE), Value::Keyword("solid"), false, "How the border is drawn: solid, dotted (a row of dots as wide as the border) or none.";
+    BorderDotShape, "border-dot-shape", Keyword(DOT_SHAPE), Value::Keyword("round"), false, "The dots of a dotted border or outline, a dotted knob and a dotted meter: round (circles, the default) or square (crisp squares on the pixel grid, the border's corners square).";
     FontFamily, "font-family", Text(font_family), Value::Text(String::new()), true, "Inherited typeface: a list of family names, of which Suhina draws the first it bundles (Chakra Petch, Manrope, Encode Sans, IBM Plex Mono).";
     FontSize, "font-size", Length, Value::Length(Length::Px(11.0)), true, "Inherited text size.";
     Opacity, "opacity", Number, Value::Number(1.0), false, "Paint opacity from zero to one.";

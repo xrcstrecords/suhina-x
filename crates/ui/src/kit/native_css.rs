@@ -37,6 +37,7 @@ pub use paint::background_with;
 pub(crate) use paint::border;
 #[cfg(test)]
 pub(in crate::kit) use paint::surface_with;
+pub(crate) use paint::{DotShape, dot, dot_shape};
 pub(in crate::kit) use paint::{artwork_shadows, background_rounded, gradients_rounded, level_fill, level_glow};
 pub(in crate::kit) use paint::{box_begin, box_end};
 pub use text::paint_text;

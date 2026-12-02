@@ -126,6 +126,19 @@ deletes old backups:
   else would ever remove them. Backups in a project's own `.backup` folder are kept when it is
   saved; they are its history, and only clean-up removes them.
 
+## Renaming and deleting a project
+
+- `project.rename` renames a project's `.suhina` file in its folder (refused for a project with
+  no file yet, a name with a folder separator or a character some systems refuse, or a name a
+  file in the folder has). Its backups in `.backup` beside it take the new name with their date
+  and time (`Song 2026-10-15 14-05-09.suhina` becomes `Tune 2026-10-15 14-05-09.suhina`); a
+  backup of another project is left alone. Its journal entry goes, and a project with changes
+  not saved is backed up again at once under the new name, so the journal names the new file.
+- `project.delete` (with `confirm: true`, which the window sends only after the person
+  confirmed) closes the project and deletes its `.suhina` file. Its backups in `.backup` are
+  kept: they are its history, and a way back.
+- Agents attached to the window are refused both.
+
 ## The journal
 
 `backups/journal.json` in the settings folder lists, for each open project that has been backed

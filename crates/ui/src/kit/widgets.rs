@@ -271,9 +271,37 @@ pub fn cell(ui: &mut Ui, rect: Rect, enabled: bool) -> Ui {
     child
 }
 
+thread_local! {
+    /// While a page of Settings is drawn on tablet mode's settings sheet: the controls drawn,
+    /// in order, with their rects, among which the arrow keys move (`None` outside).
+    static KEY_FOCUS: std::cell::RefCell<Option<Vec<(egui::Id, Rect)>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Starts noting the controls drawn ([`offer_key_focus`]), for the arrow keys to move among.
+pub fn collect_key_focus() {
+    KEY_FOCUS.with(|list| *list.borrow_mut() = Some(Vec::new()));
+}
+
+/// Stops noting, and returns the controls drawn since [`collect_key_focus`].
+pub fn take_key_focus() -> Vec<(egui::Id, Rect)> {
+    KEY_FOCUS.with(|list| list.borrow_mut().take().unwrap_or_default())
+}
+
+/// A control the keyboard's focus can be on was drawn: noted while they are noted.
+pub fn offer_key_focus(response: &Response) {
+    if response.enabled() && response.rect.is_positive() {
+        KEY_FOCUS.with(|list| {
+            if let Some(list) = list.borrow_mut().as_mut() {
+                list.push((response.id, response.rect));
+            }
+        });
+    }
+}
+
 /// Makes `rect` clickable, with a label for screen readers and tests.
 pub fn button_area(ui: &Ui, rect: Rect, id: egui::Id, label: impl ToString) -> Response {
     let response = ui.interact(rect, id, Sense::click());
+    offer_key_focus(&response);
     let label = label.to_string();
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &label));
     response
@@ -1897,6 +1925,7 @@ fn dotted_knob(
         return false;
     }
     let unlit = style.border;
+    let shape = super::native_css::dot_shape(&style);
     const DOTS: usize = 13;
     let position = position.clamp(0.0, 1.0);
     let value = -135.0 + 270.0 * position;
@@ -1906,7 +1935,7 @@ fn dotted_knob(
         let angle = degrees.to_radians();
         let at = center + Vec2::new(angle.sin(), -angle.cos()) * size * 0.38;
         let color = if degrees <= value + 0.1 { lit } else { unlit };
-        painter.rect_filled(Rect::from_center_size(at, Vec2::splat(dot)), (dot * 0.2).min(1.0), color);
+        super::native_css::dot(painter, at, dot, color, shape);
     }
     let angle = value.to_radians();
     let tip = center + Vec2::new(angle.sin(), -angle.cos()) * size * 0.22;
@@ -2396,6 +2425,7 @@ pub fn check_box_named(
     on: bool,
 ) -> Response {
     let response = ui.interact(rect, id, Sense::click());
+    offer_key_focus(&response);
     response.widget_info(|| WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), on, name));
     let mark = Rect::from_center_size(Pos2::new(rect.left() + 6.0, rect.center().y), Vec2::splat(11.0));
     let el = BUTTON.attribute("kind", "check").response(&response).attr(Checked, on).enter();
@@ -2457,6 +2487,7 @@ pub fn option_parts<T: Copy + PartialEq>(
         x += part + 1.0;
         let label = format!("{name}: {text}");
         let response = ui.interact(cell, id(index), Sense::click());
+        offer_key_focus(&response);
         let chosen = *value == current;
         response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), chosen, &label));
         if response.clicked() && !chosen {

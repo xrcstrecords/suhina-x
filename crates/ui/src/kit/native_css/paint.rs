@@ -276,7 +276,8 @@ pub(in crate::kit) fn box_end(
                 == suhina_style::value::Value::Keyword("dotted")
             {
                 let painter = outer_painter(painter, outer, rect, around.expand(width));
-                dotted_border(&painter, around.expand(width), radius + width, [width; 4], stroke.color);
+                let shape = dot_shape(style);
+                dotted_border(&painter, around.expand(width), radius + width, [width; 4], stroke.color, shape);
                 return;
             }
             outer_painter(painter, outer, rect, around.expand(width)).rect_stroke(
@@ -308,7 +309,7 @@ pub(crate) fn border(painter: &Painter, rect: Rect, radius: f32, style: &super::
     match style.value(suhina_style::property::Property::BorderStyle) {
         suhina_style::value::Value::Keyword("none") => return,
         suhina_style::value::Value::Keyword("dotted") => {
-            dotted_border(painter, rect, radius, style.border_sides, color);
+            dotted_border(painter, rect, radius, style.border_sides, color, dot_shape(style));
             return;
         }
         _ => {}
@@ -335,17 +336,70 @@ pub(crate) fn border(painter: &Painter, rect: Rect, radius: f32, style: &super::
     }
 }
 
-/// A dotted border (`border-style: dotted`): square dots as wide as each side's border, a dot's
-/// width apart, inside `rect`. Sides of one width follow the corners; sides of different widths
-/// are dotted straight, each along its own edge.
-pub(crate) fn dotted_border(painter: &Painter, rect: Rect, radius: f32, sides: [f32; 4], color: Color32) {
+/// The shape of the dots an element draws dotted (`border-dot-shape`): round unless its rule
+/// says square.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum DotShape {
+    /// Circles as wide as the border.
+    #[default]
+    Round,
+    /// Crisp squares on the pixel grid, as the EITR panels draw their dotted lines; a border of
+    /// these keeps square corners, its dots in straight rows.
+    Square,
+}
+
+/// The dot shape `style` asks for (`border-dot-shape`).
+pub fn dot_shape(style: &super::Computed) -> DotShape {
+    if style.value(suhina_style::property::Property::BorderDotShape) == suhina_style::value::Value::Keyword("square") {
+        DotShape::Square
+    } else {
+        DotShape::Round
+    }
+}
+
+/// One dot `size` across centred on `center`, in `shape`.
+pub fn dot(painter: &Painter, center: egui::Pos2, size: f32, color: Color32, shape: DotShape) {
+    match shape {
+        DotShape::Round => {
+            painter.circle_filled(center, size / 2.0, color);
+        }
+        DotShape::Square => {
+            let square = Rect::from_center_size(center, Vec2::splat(size));
+            // On the pixel grid, so each dot is a sharp square rather than a blurred blob.
+            let ppp = painter.pixels_per_point();
+            let snap = |v: f32| (v * ppp).round() / ppp;
+            let square = Rect::from_min_max(
+                egui::pos2(snap(square.left()), snap(square.top())),
+                egui::pos2(
+                    snap(square.right()).max(snap(square.left()) + 1.0 / ppp),
+                    snap(square.bottom()).max(snap(square.top()) + 1.0 / ppp),
+                ),
+            );
+            painter.rect_filled(square, 0.0, color);
+        }
+    }
+}
+
+/// A dotted border (`border-style: dotted`): dots as wide as each side's border, a dot's
+/// width apart, inside `rect`, in `shape` (`border-dot-shape`). Sides of one width follow the
+/// corners (round dots) or keep them square (square dots); sides of different widths are dotted
+/// straight, each along its own edge.
+pub(crate) fn dotted_border(
+    painter: &Painter,
+    rect: Rect,
+    radius: f32,
+    sides: [f32; 4],
+    color: Color32,
+    shape: DotShape,
+) {
     if !rect.is_positive() {
         return;
     }
     let [top, right, bottom, left] = sides.map(|side| side.clamp(0.0, 32.0));
     if top == right && right == bottom && bottom == left {
         if top > 0.0 {
-            dots_along(painter, &rounded_path(rect.shrink(top / 2.0), (radius - top / 2.0).max(0.0)), top, color, true);
+            let radius = if shape == DotShape::Square { 0.0 } else { (radius - top / 2.0).max(0.0) };
+            dots_along(painter, &rounded_path(rect.shrink(top / 2.0), radius), top, color, true, shape);
         }
         return;
     }
@@ -360,7 +414,7 @@ pub(crate) fn dotted_border(painter: &Painter, rect: Rect, radius: f32, sides: [
     ];
     for (width, line) in lines {
         if width > 0.0 {
-            dots_along(painter, &line, width, color, false);
+            dots_along(painter, &line, width, color, false, shape);
         }
     }
 }
@@ -390,10 +444,17 @@ pub(crate) fn rounded_path(rect: Rect, radius: f32) -> Vec<egui::Pos2> {
     points
 }
 
-/// Square dots `width` across along `path`, upright whatever the path's direction (so the dots
-/// round a corner stay squares), a dot's width apart: spaced evenly so that a closed
+/// Dots `width` across along `path` in `shape`, upright whatever the path's direction (so square
+/// dots round a corner stay squares), a dot's width apart: spaced evenly so that a closed
 /// path's last gap is as wide as the others, and an open one starts and ends on a dot.
-pub(crate) fn dots_along(painter: &Painter, path: &[egui::Pos2], width: f32, color: Color32, closed: bool) {
+pub(crate) fn dots_along(
+    painter: &Painter,
+    path: &[egui::Pos2],
+    width: f32,
+    color: Color32,
+    closed: bool,
+    shape: DotShape,
+) {
     if path.len() < 2 || width.is_nan() || width <= 0.0 || color.a() == 0 {
         return;
     }
@@ -417,10 +478,7 @@ pub(crate) fn dots_along(painter: &Painter, path: &[egui::Pos2], width: f32, col
             let span = a.distance(*b);
             if at <= walked + span || segment + 1 == segments.len() {
                 let t = if span > 0.0 { ((at - walked) / span).clamp(0.0, 1.0) } else { 0.0 };
-                // An upright square, its corners rounded by at most a point, as the EITR
-                // panels draw their dotted lines.
-                let square = Rect::from_center_size(a.lerp(*b, t), Vec2::splat(width));
-                painter.rect_filled(square, (width * 0.2).min(1.0), color);
+                dot(painter, a.lerp(*b, t), width, color, shape);
                 break;
             }
             walked += span;

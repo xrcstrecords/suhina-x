@@ -13,6 +13,8 @@ impl App {
     pub(super) fn launch_keys(&mut self, ui: &Ui, actions: &mut Vec<Action>) {
         let dialog = self.project_dialog.is_some()
             || self.save_prompt.is_some()
+            || self.rename_prompt.is_some()
+            || self.delete_prompt.is_some()
             || self.export_dialog.is_some()
             || self.unsaved_prompt.is_some()
             || self.ara_prompt.is_some()
@@ -159,6 +161,19 @@ impl App {
         // The piano roll's own keys only while it has the keyboard; the selected slot's keys
         // only while it does not, as the two share keys.
         let notes = self.piano_roll.focused || self.audio_editor_has_keyboard();
+        // On tablet mode's settings sheet Enter is the focused control's (egui clicks it): no
+        // shortcut takes it.
+        let held: Vec<egui::Event> = if self.tablet_settings_keys() {
+            ui.input_mut(|i| {
+                let (enter, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut i.events).into_iter().partition(
+                    |e| matches!(e, egui::Event::Key { key: egui::Key::Enter, modifiers, .. } if modifiers.is_none()),
+                );
+                i.events = rest;
+                enter
+            })
+        } else {
+            Vec::new()
+        };
         let pressed = ui.input_mut(|i| {
             self.keymap.pressed(i, |id| {
                 if notes {
@@ -168,6 +183,9 @@ impl App {
                 }
             })
         });
+        if !held.is_empty() {
+            ui.input_mut(|i| i.events.extend(held));
+        }
         // The window reports Ctrl+V only while the system clipboard holds text
         // (`keymap::clipboard_keys`): the copy and cut commands that ran put a line there
         // (`App::run`, `clipboard_line`), so a key that copied nothing (the audio editor holding
@@ -209,12 +227,19 @@ pub(super) fn editor_shortcuts(ctx: &egui::Context, presses: Vec<suhina_plugins:
 /// scroll it into view (egui 0.37 hands that focus over before the frame, not as the control is
 /// drawn).
 /// An open menu is the exception: egui's keys move through its entries, Enter picks one and
-/// Escape closes it (`docs/spec/keyboard-areas.md`).
-pub(super) fn keys_for_shortcuts(ctx: &egui::Context) {
+/// Escape closes it (`docs/spec/keyboard-areas.md`). So is tablet mode's settings sheet,
+/// `keys_layer`: a control of its page keeps the focus.
+pub(super) fn keys_for_shortcuts(ctx: &egui::Context, keys_layer: Option<egui::LayerId>) {
     if egui::Popup::is_any_open(ctx) {
         return;
     }
     let focused = ctx.memory(|m| m.focused());
+    // Tablet mode's settings sheet: its controls keep the focus the arrows move (`tablet_nav`).
+    if let Some(layer) = keys_layer
+        && focused.and_then(|id| ctx.read_response(id)).is_some_and(|r| r.layer_id == layer)
+    {
+        return;
+    }
     let typing = focused.is_some_and(|id| egui::text_edit::TextEditState::load(ctx, id).is_some());
     let asked =
         focused.is_some_and(|id| ctx.input(|i| i.has_accesskit_action_request(id, egui::accesskit::Action::Focus)));

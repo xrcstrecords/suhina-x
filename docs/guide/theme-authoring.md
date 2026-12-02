@@ -655,8 +655,11 @@ the existing geometry. The selector reference below lists every element and id.
 ## Borders, fonts, dotted knobs and meters
 
 - `border-style` is `solid` (the initial value, so a border with only a width keeps the line it
-  always drew), `dotted` (small upright squares as wide as the border, a square apart, following the corners) or
-  `none`. The `border` shorthand sets the four widths, the style and the color in any order; as in
+  always drew), `dotted` (dots as wide as the border, a dot apart) or `none`.
+- `border-dot-shape` is `round` (the initial value: circles, following the corners) or `square`
+  (sharp squares on the pixel grid, the border's corners square, as EITR's panels draw them). It
+  shapes a dotted border or outline, the dots of a dotted knob (`knob-ring`) and of a dotted meter
+  (`meter-level`); `* { border-dot-shape: square; }` gives every element square dots. The `border` shorthand sets the four widths, the style and the color in any order; as in
   CSS, what it leaves out is reset (`border: 1px red` draws no border, its style being `none`).
   `outline-style` takes `dotted` as well.
 - `font-family` is inherited and names typefaces Suhina bundles, the first it knows winning:
@@ -665,7 +668,7 @@ the existing geometry. The selector reference below lists every element and id.
 - `knob-ring { border-style: dotted; }` draws every knob without body artwork as 13 dots round its
   travel, lit up to its value in the knob's `accent-color` and unlit in the ring's `border-color`,
   with a needle in `knob-pointer`'s `color`.
-- `meter { meter-style: dots; }` draws levels as columns of square dots, `meter-segments` of them
+- `meter { meter-style: dots; }` draws levels as columns of dots, `meter-segments` of them
   (24 where it is not set): lit in `meter-level`'s `color` (its `[kind="hot"]` near the top),
   unlit in `meter-level`'s `background-color`.
 - Tablet mode's elements are listed in the element reference and in

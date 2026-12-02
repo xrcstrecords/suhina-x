@@ -2454,5 +2454,40 @@ fn a_rect_squeezed_past_nothing_gets_a_square_outline_and_no_dots() {
     assert_eq!(super::paint::rounded_path(rect, 6.0).len(), 4);
     let ctx = egui::Context::default();
     let painter = egui::Painter::new(ctx, egui::LayerId::background(), egui::Rect::EVERYTHING);
-    super::paint::dotted_border(&painter, rect, 6.0, [2.0; 4], egui::Color32::WHITE);
+    for shape in [super::paint::DotShape::Round, super::paint::DotShape::Square] {
+        super::paint::dotted_border(&painter, rect, 6.0, [2.0; 4], egui::Color32::WHITE, shape);
+    }
+}
+
+#[test]
+fn border_dot_shape_is_round_unless_a_rule_says_square() {
+    // EITR Dotted draws its dotted lines in square dots (`border-dot-shape: square`); every
+    // other sheet keeps round ones.
+    let button_style = |css: &str| {
+        prepare(css, 800.0);
+        let ctx = egui::Context::default();
+        let mut style = None;
+        for _ in 0..3 {
+            ctx.run_ui(egui::RawInput::default(), |ui| {
+                let _frame = frame(ui);
+                let _window = test_el("window").enter();
+                style = test_el("button").enter().style();
+            })
+            .textures_delta
+            .clear();
+        }
+        skin::configure(&skin::Skin::default());
+        style.unwrap()
+    };
+    let round = button_style("button { border: 2px dotted #fff; }");
+    assert_eq!(super::paint::dot_shape(&round), super::paint::DotShape::Round);
+    let square = button_style("* { border-dot-shape: square; } button { border: 2px dotted #fff; }");
+    assert_eq!(super::paint::dot_shape(&square), super::paint::DotShape::Square);
+}
+
+#[test]
+fn square_dots_sit_on_the_pixel_grid_with_sharp_corners() {
+    let ctx = egui::Context::default();
+    let painter = egui::Painter::new(ctx, egui::LayerId::background(), egui::Rect::EVERYTHING);
+    super::paint::dot(&painter, egui::pos2(10.3, 20.6), 2.0, egui::Color32::WHITE, super::paint::DotShape::Square);
 }

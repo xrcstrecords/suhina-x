@@ -210,6 +210,29 @@ static PROJECT_COMMANDS: &[CommandSpec<Projects>] = &[
         },
     },
     CommandSpec {
+        id: "project.rename",
+        label: "Rename an open project's .suhina file in its folder, and its backups in the .backup folder beside it; the tab takes the new name. Refused for a project with no .suhina file yet, or when the folder has a file of that name",
+        params: &[PROJECT, param("name", ParamType::Text, "the new name, without .suhina; no / \\ : * ? \" < > |")],
+        kind: CommandKind::on(crate::commands::Target::Projects, crate::commands::Effect::Change),
+        run: rename,
+        policy: Policy {
+            agents: Agents::NotWhenAttached("agents never rename the person's project files; the person renames them"),
+            ..Policy::DEFAULT
+        },
+    },
+    CommandSpec {
+        id: "project.delete",
+        label: "Close an open project and delete its .suhina file; its backups in the .backup folder beside it are kept. Needs confirm true: the window asks the person first",
+        params: &[PROJECT, param("confirm", ParamType::Bool, "must be true: the person confirmed deleting the file")],
+        kind: CommandKind::on(crate::commands::Target::Projects, crate::commands::Effect::Change),
+        run: delete,
+        policy: Policy {
+            critical: true,
+            agents: Agents::NotWhenAttached("agents never delete the person's project files; the person deletes them"),
+            ..Policy::DEFAULT
+        },
+    },
+    CommandSpec {
         id: "surface.clearWindow",
         label: "Remove the Launcher window a control surface reported in every open project, so its outline goes away when its device is unplugged or it no longer shows that part",
         params: &[param("id", ParamType::Text, "the surface's extension id, such as apc40-mkii")],
@@ -1616,6 +1639,84 @@ fn close(projects: &mut Projects, params: &Value) -> Result<Value, CommandError>
     let id = project_param(params)?;
     let_go(projects.close(id)?);
     Ok(json!({ "closed": id.0, "active": projects.tabs.active.map(|a| a.0) }))
+}
+
+/// A project name that can be a file name on every system, or why it cannot.
+fn file_name(name: &str) -> Result<String, CommandError> {
+    let name = name.trim();
+    let name = name.strip_suffix(&format!(".{}", suhina_project_file::EXTENSION)).unwrap_or(name).trim();
+    if name.is_empty() {
+        return Err("give the project a name".into());
+    }
+    if name.starts_with('.') || name.ends_with('.') {
+        return Err("a project name cannot start or end with a dot".into());
+    }
+    if name.chars().any(|c| c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')) {
+        return Err("a project name cannot hold / \\ : * ? \" < > |".into());
+    }
+    if name.chars().count() > 100 {
+        return Err("a project name is at most 100 characters".into());
+    }
+    Ok(name.to_string())
+}
+
+/// The `.suhina` file project `id` was opened from or saved to, or why it has none.
+fn own_file(projects: &Projects, id: ProjectId) -> Result<PathBuf, CommandError> {
+    let session = projects.get(id).ok_or_else(|| unknown_project(id))?;
+    match session.source() {
+        Some(source) if suhina_project_file::is_project_file(source) => Ok(source.to_path_buf()),
+        _ => Err("the project has no .suhina file yet; save it first".into()),
+    }
+}
+
+fn rename(projects: &mut Projects, params: &Value) -> Result<Value, CommandError> {
+    let id = project_param(params)?;
+    let name = file_name(crate::commands::Args::new(params).text("name")?)?;
+    let from = own_file(projects, id)?;
+    let to = from.with_file_name(format!("{name}.{}", suhina_project_file::EXTENSION));
+    if to == from {
+        return Ok(json!({ "project": id.0, "path": to.display().to_string(), "backups": 0 }));
+    }
+    // Another file of that name, unless it is this one under another case (a case-blind disk).
+    let same_file = |a: &Path, b: &Path| match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    };
+    if to.exists() && !same_file(&from, &to) {
+        return Err(CommandError::new(format!("{} is there already; pick another name", to.display())));
+    }
+    if !from.exists() {
+        return Err(CommandError::new(format!("{} is not there any more; save the project first", from.display())));
+    }
+    let old_name = from.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    // A backup being written now finishes under the old name first, so none is left behind.
+    projects.backups_settle();
+    std::fs::rename(&from, &to).map_err(|e| CommandError::new(format!("could not rename {}: {e}", from.display())))?;
+    if let Some(open) = projects.tabs.open.iter_mut().find(|o| o.id == id) {
+        open.session.source = Some(to.clone());
+        open.name = name.clone();
+    }
+    let backups = projects.backups_after_rename(id, &old_name, &name);
+    Ok(
+        json!({ "project": id.0, "path": to.display().to_string(), "from": from.display().to_string(), "backups": backups }),
+    )
+}
+
+fn delete(projects: &mut Projects, params: &Value) -> Result<Value, CommandError> {
+    let id = project_param(params)?;
+    if !crate::commands::Args::new(params).bool("confirm")? {
+        return Err("project.delete needs confirm true: ask the person first".into());
+    }
+    let path = own_file(projects, id)?;
+    // Closed first: a project that cannot close now (an open ASIO control panel) keeps its file.
+    let_go(projects.close(id)?);
+    projects.backups_settle();
+    match std::fs::remove_file(&path) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(CommandError::new(format!("closed, but could not delete {}: {e}", path.display()))),
+    }
+    Ok(json!({ "deleted": path.display().to_string(), "closed": id.0, "active": projects.tabs.active.map(|a| a.0) }))
 }
 
 /// Lets a closed project's `session` go on a thread of its own: its plug-ins are unloaded there,
