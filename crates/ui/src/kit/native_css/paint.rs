@@ -339,6 +339,9 @@ pub(crate) fn border(painter: &Painter, rect: Rect, radius: f32, style: &super::
 /// width apart, inside `rect`. Sides of one width follow the corners; sides of different widths
 /// are dotted straight, each along its own edge.
 pub(crate) fn dotted_border(painter: &Painter, rect: Rect, radius: f32, sides: [f32; 4], color: Color32) {
+    if !rect.is_positive() {
+        return;
+    }
     let [top, right, bottom, left] = sides.map(|side| side.clamp(0.0, 32.0));
     if top == right && right == bottom && bottom == left {
         if top > 0.0 {
@@ -365,7 +368,8 @@ pub(crate) fn dotted_border(painter: &Painter, rect: Rect, radius: f32, sides: [
 /// The outline of `rect` with corners of `radius`, as a closed list of points (the first is not
 /// repeated at the end).
 pub(crate) fn rounded_path(rect: Rect, radius: f32) -> Vec<egui::Pos2> {
-    let radius = radius.clamp(0.0, rect.width().min(rect.height()) / 2.0);
+    // A rect squeezed to nothing (or less) has no room for corners: clamp would panic (min > max).
+    let radius = radius.clamp(0.0, (rect.width().min(rect.height()) / 2.0).max(0.0));
     if radius < 0.5 {
         return vec![rect.left_top(), rect.right_top(), rect.right_bottom(), rect.left_bottom()];
     }

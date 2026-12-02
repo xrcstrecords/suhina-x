@@ -2445,3 +2445,14 @@ fn parsed_sheet_shares_valid_sheets_across_threads_and_rejects_broken_syntax() {
     assert!(cache.get_or_parse("button { content: \"open\n }").is_none());
     assert!(native::parsed_sheet("button { content: \"open\n }").is_none());
 }
+
+#[test]
+fn a_rect_squeezed_past_nothing_gets_a_square_outline_and_no_dots() {
+    // The tablet mixer beside the browser once laid a button out narrower than nothing: its
+    // dotted border's corner clamp panicked (min > max).
+    let rect = egui::Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(-4.0, 30.0));
+    assert_eq!(super::paint::rounded_path(rect, 6.0).len(), 4);
+    let ctx = egui::Context::default();
+    let painter = egui::Painter::new(ctx, egui::LayerId::background(), egui::Rect::EVERYTHING);
+    super::paint::dotted_border(&painter, rect, 6.0, [2.0; 4], egui::Color32::WHITE);
+}

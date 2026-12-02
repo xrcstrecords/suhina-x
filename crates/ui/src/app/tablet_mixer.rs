@@ -210,6 +210,11 @@ impl App {
             ui.ctx().data_mut(|d| *d.get_temp_mut_or_default::<f32>(Id::unique("tablet-mixer-swipe-x")) += x);
         }
         let each = (area.width() - GAP * BANK as f32) / (BANK as f32 + 1.1);
+        // The browser beside the mixer can leave it too little room for strips: none rather than
+        // strips squeezed to nothing.
+        if each < MIN_STRIP {
+            return;
+        }
         let selected = self.tablet_track();
         let first = self.tablet.bank * BANK;
         for slot in 0..BANK {
@@ -777,6 +782,9 @@ pub(super) fn strip_button_action(kind: &str, column: &Column, on: bool) -> Acti
 
 /// The pills of a strip: IN, OUT and MIDI TO, with what each is set to and whether it routes
 /// anything.
+/// The narrowest a strip is drawn.
+const MIN_STRIP: f32 = 40.0;
+
 pub(super) fn pill_rows(column: &Column, grid: &TrackGrid) -> Vec<(IoKind, &'static str, String, bool)> {
     let _ = grid;
     let input = if column.plays_notes {

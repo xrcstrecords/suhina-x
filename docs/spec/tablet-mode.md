@@ -171,7 +171,11 @@ do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
   `menu-icon`): one for each page of Settings, then SYSTEM where Options › System settings… is in
   the menu ([ui-settings](ui-settings.md) › System settings; it opens the system's own settings and
   closes the sheet), then one for each menu of the menu bar but Options. A menu's
-  tile shows its items as rows under the tiles, run as the menu bar runs them. A page's tile opens
+  tile shows its items as rows under the tiles, run as the menu bar runs them; while they show,
+  the pages' tiles give way to them, and a tap on the lit tile brings the pages back. The tiles
+  are as tall as lets them all fit the screen, and a long name gets smaller rather than cut. The
+  project sheet keeps CLOSE at the right of its bottom row; the File menu's items take what is
+  left. A page's tile opens
   that page of Settings on the same sheet (`menu-grid[kind="settings"]`): `< BACK` to the icons,
   its icon and name, CLOSE, and its settings under them as Settings draws them, 2.2 times their
   size. TABLET MODE OFF and CLOSE sit at the top of the icons; Escape goes back from a page to

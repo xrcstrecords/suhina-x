@@ -110,10 +110,9 @@ impl App {
             self.settings_changed = true;
             self.tablet.sheet = Sheet::None;
         }
-        // The pages of Settings, an icon each with its name under it.
+        // The pages of Settings, an icon each with its name under it; while a menu is open its
+        // items take their place, so the tiles and the items fit the screen's height.
         let mut top = inner.top() + 64.0;
-        caption(ui, Rect::from_min_size(Pos2::new(inner.left(), top), Vec2::new(inner.width(), 22.0)), "SETTINGS");
-        top += 28.0;
         let pages = settings_view::Page::ALL;
         // The system's own settings, after Suhina's pages, where there is a program for them
         // (`interaction::system_settings`).
@@ -121,38 +120,50 @@ impl App {
         let tile_width = ((inner.width() + TILE_GAP) / tiles as f32 - TILE_GAP).clamp(96.0, ICON_TILE.x);
         let per_row = ((inner.width() + TILE_GAP) / (tile_width + TILE_GAP)).floor().max(1.0) as usize;
         self.tablet.sheet_columns = per_row;
-        for (index, (page, _)) in pages.iter().enumerate() {
+        let settings_rows = if open.is_some() { 0 } else { tiles.div_ceil(per_row) };
+        let rows_total = settings_rows + 1;
+        let captions = 28.0 + if settings_rows > 0 { 36.0 } else { 0.0 };
+        let items_room = if open.is_some() { 4.0 * ITEM + 8.0 } else { 0.0 };
+        let room = inner.bottom() - top - captions - items_room;
+        let tile_height = ((room - TILE_GAP * rows_total as f32) / rows_total as f32).clamp(72.0, ICON_TILE.y);
+        if settings_rows > 0 {
+            caption(ui, Rect::from_min_size(Pos2::new(inner.left(), top), Vec2::new(inner.width(), 22.0)), "SETTINGS");
+            top += 28.0;
+        }
+        for (index, (page, _)) in pages.iter().enumerate().filter(|_| settings_rows > 0) {
             let at = Pos2::new(
                 inner.left() + (index % per_row) as f32 * (tile_width + TILE_GAP),
-                top + (index / per_row) as f32 * (ICON_TILE.y + TILE_GAP),
+                top + (index / per_row) as f32 * (tile_height + TILE_GAP),
             );
-            let tile = Rect::from_min_size(at, Vec2::new(tile_width, ICON_TILE.y));
+            let tile = Rect::from_min_size(at, Vec2::new(tile_width, tile_height));
             let (icon, word) = page_icon(*page);
             let entered = self.nav_item(ui, tile);
             if icon_tile(ui, tile, icon, word, &format!("Settings {word}"), false).clicked() || entered {
                 self.tablet.sheet = Sheet::Settings(*page);
             }
         }
-        if self.system_settings {
+        if self.system_settings && settings_rows > 0 {
             let index = pages.len();
             let at = Pos2::new(
                 inner.left() + (index % per_row) as f32 * (tile_width + TILE_GAP),
-                top + (index / per_row) as f32 * (ICON_TILE.y + TILE_GAP),
+                top + (index / per_row) as f32 * (tile_height + TILE_GAP),
             );
-            let tile = Rect::from_min_size(at, Vec2::new(tile_width, ICON_TILE.y));
+            let tile = Rect::from_min_size(at, Vec2::new(tile_width, tile_height));
             let entered = self.nav_item(ui, tile);
             if icon_tile(ui, tile, Icon::Gear, "SYSTEM", "System settings", false).clicked() || entered {
                 self.tablet.sheet = Sheet::None;
                 self.run_menu_item("menu.systemSettings", ui.ctx(), actions);
             }
         }
-        top += tiles.div_ceil(per_row) as f32 * (ICON_TILE.y + TILE_GAP) + 8.0;
+        if settings_rows > 0 {
+            top += settings_rows as f32 * (tile_height + TILE_GAP) + 8.0;
+        }
         // The menus of the menu bar, an icon each; the open one's items under them.
         caption(ui, Rect::from_min_size(Pos2::new(inner.left(), top), Vec2::new(inner.width(), 22.0)), "MENUS");
         top += 28.0;
         for (index, menu) in menus.iter().enumerate() {
             let at = Pos2::new(inner.left() + index as f32 * (tile_width + TILE_GAP), top);
-            let tile = Rect::from_min_size(at, Vec2::new(tile_width, ICON_TILE.y));
+            let tile = Rect::from_min_size(at, Vec2::new(tile_width, tile_height));
             let lit = open == Some(index);
             let entered = self.nav_item(ui, tile);
             if entered
@@ -175,7 +186,7 @@ impl App {
         let Some(menu) = open.and_then(|index| menus.get(index)) else { return };
         let mut items = Vec::new();
         item_rows(&menu.entries, 0, &mut items);
-        let list_top = tiles.top() + rows as f32 * (ICON_TILE.y + TILE_GAP) + 8.0;
+        let list_top = tiles.top() + rows as f32 * (tile_height + TILE_GAP) + 8.0;
         let columns = ((inner.width() + 12.0) / 420.0).floor().max(1.0) as usize;
         let per_column = ((inner.bottom() - list_top) / ITEM).floor().max(1.0) as usize;
         let width = (inner.width() - 12.0 * (columns as f32 - 1.0)) / columns as f32;
@@ -275,6 +286,10 @@ impl App {
         // Along the bottom: the File menu's items that run at once (new, open, save, export …).
         let buttons_rect = Rect::from_min_max(Pos2::new(inner.left(), inner.bottom() - 56.0), inner.max);
         let mut row = Row::new(buttons_rect);
+        // CLOSE first, at the right: the File menu's items take what is left, never under it.
+        if button(ui, row.take_right(width_for(ui, "CLOSE")), "CLOSE", "tablet", false).clicked() {
+            self.tablet.sheet = Sheet::None;
+        }
         let mut lists: Vec<(String, Vec<ItemRow>)> = Vec::new();
         if let Some(file) = file {
             for entry in &file.entries {
@@ -311,9 +326,6 @@ impl App {
                     Entry::Separator => {}
                 }
             }
-        }
-        if button(ui, row.take_right(width_for(ui, "CLOSE")), "CLOSE", "tablet", false).clicked() {
-            self.tablet.sheet = Sheet::None;
         }
         // Above them, in columns: the open projects, the File menu's lists (the recent projects,
         // the templates) and the project's settings.
@@ -499,7 +511,9 @@ fn icon_tile(ui: &Ui, tile: Rect, icon: Icon, word: &str, name: &str, on: bool) 
         Pos2::new(tile.left() + 4.0, icon_rect.bottom() + 6.0),
         Pos2::new(tile.right() - 4.0, tile.bottom() - 6.0),
     );
-    widgets::text_in(ui.painter(), words, Align2::CENTER_CENTER, word, font(), ink);
+    // A long name (CLIP EDITOR, APPEARANCE) gets smaller rather than cut.
+    let fitted = super::tablet::fitted_font(ui, word, words.width());
+    widgets::text_in(ui.painter(), words, Align2::CENTER_CENTER, word, fitted, ink);
     response
 }
 
