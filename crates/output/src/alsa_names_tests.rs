@@ -25,6 +25,47 @@ const HANDHELD: [Hint; 12] = [
     ("default", "Default Audio Device"),
 ];
 
+/// The handheld with the synthesizer in its USB audio mode, and a configuration file whose
+/// `default` has no hint (so cpal lists no `default`): `aplay -L` there, recorded 2026-12-02 (B2).
+const HANDHELD_USB_AUDIO: [Hint; 21] = [
+    ("null", "Discard all samples (playback) or generate zero samples (capture)"),
+    ("bluealsa", "Bluetooth Audio"),
+    ("hw:CARD=AYNOdin2,DEV=0", "AYN-Odin2,\nDirect hardware device without any conversions"),
+    ("hw:CARD=AYNOdin2,DEV=1", "AYN-Odin2,\nDirect hardware device without any conversions"),
+    ("plughw:CARD=AYNOdin2,DEV=0", "AYN-Odin2,\nHardware device with all software conversions"),
+    ("plughw:CARD=AYNOdin2,DEV=1", "AYN-Odin2,\nHardware device with all software conversions"),
+    ("sysdefault:CARD=AYNOdin2", "AYN-Odin2,\nDefault Audio Device"),
+    ("dmix:CARD=AYNOdin2,DEV=0", "AYN-Odin2,\nDirect sample mixing device"),
+    ("dmix:CARD=AYNOdin2,DEV=1", "AYN-Odin2,\nDirect sample mixing device"),
+    ("hw:CARD=II,DEV=0", "Elektron Digitone II, USB Audio\nDirect hardware device without any conversions"),
+    ("plughw:CARD=II,DEV=0", "Elektron Digitone II, USB Audio\nHardware device with all software conversions"),
+    ("sysdefault:CARD=II", "Elektron Digitone II, USB Audio\nDefault Audio Device"),
+    ("front:CARD=II,DEV=0", "Elektron Digitone II, USB Audio\nFront output / input"),
+    (
+        "surround21:CARD=II,DEV=0",
+        "Elektron Digitone II, USB Audio\n2.1 Surround output to Front and Subwoofer speakers",
+    ),
+    ("surround40:CARD=II,DEV=0", "Elektron Digitone II, USB Audio\n4.0 Surround output to Front and Rear speakers"),
+    (
+        "surround41:CARD=II,DEV=0",
+        "Elektron Digitone II, USB Audio\n4.1 Surround output to Front, Rear and Subwoofer speakers",
+    ),
+    (
+        "surround50:CARD=II,DEV=0",
+        "Elektron Digitone II, USB Audio\n5.0 Surround output to Front, Center and Rear speakers",
+    ),
+    (
+        "surround51:CARD=II,DEV=0",
+        "Elektron Digitone II, USB Audio\n5.1 Surround output to Front, Center, Rear and Subwoofer speakers",
+    ),
+    (
+        "surround71:CARD=II,DEV=0",
+        "Elektron Digitone II, USB Audio\n7.1 Surround output to Front, Center, Side, Rear and Woofer speakers",
+    ),
+    ("iec958:CARD=II,DEV=0", "Elektron Digitone II, USB Audio\nIEC958 (S/PDIF) Digital Audio Output"),
+    ("dmix:CARD=II,DEV=0", "Elektron Digitone II, USB Audio\nDirect sample mixing device"),
+];
+
 /// A desktop with PulseAudio, an onboard codec with analog and digital devices, HDMI, and a USB
 /// interface in class-compliant mode.
 const DESKTOP: [Hint; 20] = [
@@ -57,7 +98,7 @@ fn named(hints: &[Hint]) -> Vec<(String, bool)> {
     hints
         .iter()
         .map(|(id, desc)| {
-            let name = alsa_name(id, Some(desc));
+            let name = alsa_name_with(id, Some(desc), &|_, _| None);
             (name.name, name.plumbing)
         })
         .collect()
@@ -150,4 +191,29 @@ fn numeric_pcms_and_missing_descriptions_still_name_the_device() {
 fn the_old_name_is_the_first_description_line() {
     assert_eq!(legacy_name("hw:CARD=AYNOdin2,DEV=0", Some("AYN-Odin2, \nDirect hardware")), "AYN-Odin2, ");
     assert_eq!(legacy_name("weird", None), "weird");
+}
+
+#[test]
+fn the_handheld_names_its_speaker_and_headphones_after_its_use_case_configuration() {
+    let ucm = crate::alsa_ucm::parse_dump(crate::alsa_ucm::tests::HANDHELD_UCM);
+    let named =
+        |card: &str, device: u32| (card == "AYNOdin2").then(|| crate::alsa_ucm::name_for(&ucm, device)).flatten();
+    let with_ucm: Vec<String> = HANDHELD_USB_AUDIO
+        .iter()
+        .map(|(id, desc)| alsa_name_with(id, Some(desc), &named))
+        .filter(|name| !name.plumbing)
+        .map(|name| name.name)
+        .collect();
+    assert_eq!(with_ucm, ["Bluetooth Audio", "AYN-Odin2 (Speaker)", "AYN-Odin2 (Headphones)", "Elektron Digitone II"]);
+    // Without the configuration the devices keep their numbers.
+    assert_eq!(
+        shown(&HANDHELD_USB_AUDIO),
+        ["Bluetooth Audio", "AYN-Odin2", "AYN-Odin2 (device 1)", "Elektron Digitone II"]
+    );
+    // A card's named devices are never named again from its configuration.
+    assert_eq!(
+        alsa_name_with("plughw:CARD=PCH,DEV=0", Some("HDA Intel PCH, ALC892 Analog"), &|_, _| Some("Speaker".into()))
+            .name,
+        "HDA Intel PCH (ALC892 Analog)"
+    );
 }

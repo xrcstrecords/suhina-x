@@ -300,7 +300,10 @@ fn alsa_plumbing_shows_only_when_asked_for_or_chosen() {
 #[test]
 fn the_default_row_says_what_plays_unless_it_is_alsas_default() {
     use super::default_label;
-    assert_eq!(default_label(Some("Default")), "Default");
-    assert_eq!(default_label(Some("Speakers")), "Default (Speakers)");
-    assert_eq!(default_label(None), "Default (none)");
+    assert_eq!(default_label(Some("Default"), true), "Default");
+    assert_eq!(default_label(Some("Speakers"), true), "Default (Speakers)");
+    // The handheld's configuration file replaces `default` without a hint: cpal lists no default
+    // device, yet the default plays (B2: the row read "Default (none)", as if there were no devices).
+    assert_eq!(default_label(None, true), "Default");
+    assert_eq!(default_label(None, false), "Default (none)");
 }

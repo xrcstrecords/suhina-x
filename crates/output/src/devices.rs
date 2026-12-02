@@ -107,12 +107,14 @@ fn alsa_pcm<'a>(device: &cpal::Device, description: &'a cpal::DeviceDescription)
     if alsa { description.driver() } else { None }
 }
 
-/// The name `device` went by before ALSA's PCMs had names of their own: a setting saved then
-/// still finds it.
-fn legacy_name_of(device: &cpal::Device) -> Option<String> {
-    let description = device.description().ok()?;
-    let pcm = alsa_pcm(device, &description)?;
-    Some(crate::alsa_names::legacy_name(pcm, Some(description.name())))
+/// The names `device` went by before: its description's first line, before ALSA's PCMs had names
+/// of their own, and its name without the card's use case names ("AYN-Odin2" for "AYN-Odin2
+/// (Speaker)"). A setting saved then still finds it.
+fn earlier_names_of(device: &cpal::Device) -> Vec<String> {
+    let Ok(description) = device.description() else { return Vec::new() };
+    let Some(pcm) = alsa_pcm(device, &description) else { return Vec::new() };
+    let without_ucm = crate::alsa_names::alsa_name_with(pcm, Some(description.name()), &|_, _| None).name;
+    vec![without_ucm, crate::alsa_names::legacy_name(pcm, Some(description.name()))]
 }
 
 /// Whether `device` goes by `name`.
@@ -120,13 +122,13 @@ pub(crate) fn named(device: &cpal::Device, name: &str) -> bool {
     name_of(device).is_some_and(|own| same_name(&own, name))
 }
 
-/// The device in `devices` that goes by `name`, or else the first one that went by it before ALSA's
-/// PCMs had names of their own.
+/// The device in `devices` that goes by `name`, or else the first one that went by it before
+/// ([`earlier_names_of`]).
 pub(crate) fn find_named(devices: Vec<cpal::Device>, name: &str) -> Option<cpal::Device> {
     let position = devices
         .iter()
         .position(|d| named(d, name))
-        .or_else(|| devices.iter().position(|d| legacy_name_of(d).is_some_and(|own| same_name(&own, name))))?;
+        .or_else(|| devices.iter().position(|d| earlier_names_of(d).iter().any(|earlier| same_name(earlier, name))))?;
     devices.into_iter().nth(position)
 }
 

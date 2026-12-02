@@ -49,6 +49,7 @@
 //! `DeviceOutput` is the session's `AudioSystem`. The only code that opens an audio device.
 
 mod alsa_names;
+mod alsa_ucm;
 pub mod devices;
 #[cfg(windows)]
 mod exclusive;
