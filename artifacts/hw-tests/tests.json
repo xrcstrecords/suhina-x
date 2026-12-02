@@ -269,6 +269,23 @@
           ],
           "pass": "The NAS has Suhina Projects, Plugins and PluginData. The first real sync uploads the 17 projects.",
           "report": "Here: pass or fail, with the number of projects on the NAS."
+        },
+        {
+          "id": "S16",
+          "item": "B1 (tablet menus, start screen, settings, back; X panel brightness, small buttons, update)",
+          "title": "B1 retest",
+          "where": "eitr-x, Suhina in tablet mode, X panel (L1 + R1).",
+          "steps": [
+            "Open MENU (≡) and open every tile in turn: each lists its settings in big readable text (same content as the desktop menu).",
+            "Quit to the start screen (or start Suhina with no project): \"New or open a project\" uses the big tablet layout.",
+            "Open a MENU tile that shows Settings: the rows sit in one readable column, nothing scattered or overlapping.",
+            "Inside a MENU sub-page press X (Escape): you land on the top MENU page, not the main screen.",
+            "X panel > Display: Enter on the brightness bar, then Left / Right steps 5 %; Enter or X lets go; dragging the bar also works.",
+            "X panel > Gamepad: the Stop, Play, Home and Back buttons by the screen are listed; press each in Suhina (Stop / Play = play or stop, Home = Shift held, Back = Escape).",
+            "X panel > Updates: when a newer Suhina is shown, Install finishes without \"checksum does not match\" and Suhina comes back on the new version."
+          ],
+          "pass": "All 7 steps behave as described.",
+          "report": "Here: pass or fail per step number, with what you saw on a fail."
         }
       ]
     }
