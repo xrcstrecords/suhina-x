@@ -23,7 +23,7 @@ use crate::{Agents, CommandError, Player, Policy, Projects};
 /// driver whose sizes all fall outside this span is asked for none and keeps its own
 /// (`suhina-output` › `devices`), and WASAPI shared mode, where Windows sets the device's
 /// buffer, renders in blocks of the chosen size alone.
-pub const MIN_BUFFER_FRAMES: u32 = 64;
+pub const MIN_BUFFER_FRAMES: u32 = 32;
 pub const MAX_BUFFER_FRAMES: u32 = 4096;
 /// Highest sample rate a choice may ask for.
 pub const MAX_SAMPLE_RATE: u32 = 384_000;
@@ -571,7 +571,7 @@ static AUDIO_COMMANDS: &[CommandSpec<Projects>] = &[
             optional(
                 "bufferFrames",
                 ParamType::Integer,
-                "frames per buffer, 64 to 4096, fitted to the sizes the device allows; 0 for the default",
+                "frames per buffer, 32 to 4096, fitted to the sizes the device allows; 0 for the default",
             ),
             optional("exclusive", ParamType::Bool, "WASAPI: open the device for Suhina alone (default false)"),
             optional(
@@ -950,7 +950,7 @@ mod tests {
     fn a_choice_refuses_nonsense() {
         let start = OutputChoice::default();
         for bad in [
-            json!({ "bufferFrames": 32 }),
+            json!({ "bufferFrames": 16 }),
             json!({ "bufferFrames": 8192 }),
             json!({ "bufferFrames": -1 }),
             json!({ "bufferFrames": 1.5 }),

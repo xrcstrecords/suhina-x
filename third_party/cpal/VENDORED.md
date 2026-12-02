@@ -49,3 +49,8 @@ or establish a fix for audible crackling or Windows endpoint failures.
 On a future CPAL update, compare these clock tests and the existing local patches
 with upstream before removing them. The upstream PR remains under review; this
 is a locally maintained workaround, not an upstream-approved release change.
+
+The ALSA backend asks for 2 periods per buffer, as upstream does, unless the environment
+variable `CPAL_ALSA_PERIODS` (2 to 8) asks for more (`default_periods()` in
+`src/host/alsa/mod.rs`). Some PCMs with small periods (32 frames) run without underruns only
+with three or more. Nothing else in the ALSA backend changes.

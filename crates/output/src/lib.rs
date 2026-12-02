@@ -37,7 +37,7 @@
 //! holding no size the engine renders in leaves the driver its own buffer size, with a notice) and
 //! plays a `Renderer` on the output an `OutputChoice` names, or the default one, falling back with
 //! a notice when it is gone. The engine renders ahead on a real-time render thread in blocks of the
-//! chosen buffer size (64 … 4096 frames, 1024 when none is chosen) into a lock-free ring the
+//! chosen buffer size (32 … 4096 frames, 1024 when none is chosen) into a lock-free ring the
 //! device's callback reads, four blocks ahead, or one while a track is armed (ADR 0017), four
 //! samples a frame: the main pair, written to outputs 1 and 2, and the cue, written to the cue pair
 //! the choice names when the device has it (cue spec (`docs/spec/cue-output.md`)). Where the
@@ -77,6 +77,18 @@ pub const ENGINE_BLOCK: usize = 1024;
 /// Blocks the ring keeps ahead of the device: the latency from the engine to the device is up
 /// to this many blocks (more when the device takes more than a block at once).
 const RING_BLOCKS: usize = 4;
+/// [`RING_BLOCKS`], or `SUHINA_RING_BLOCKS` (1 to 4) when set: fewer blocks ahead of the
+/// device on a system whose audio thread runs pinned and real-time, for a lower latency.
+fn ring_blocks() -> usize {
+    static BLOCKS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *BLOCKS.get_or_init(|| {
+        std::env::var("SUHINA_RING_BLOCKS")
+            .ok()
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            .filter(|n| (1..=RING_BLOCKS).contains(n))
+            .unwrap_or(RING_BLOCKS)
+    })
+}
 /// Blocks the ring keeps ahead while a track is armed (ADR 0017): a key pressed waits for a
 /// shallow queue, and the render thread has one device buffer's time to fill the next.
 const LIVE_RING_BLOCKS: usize = 1;
@@ -412,8 +424,8 @@ pub(crate) fn measure_latency(queued_frames: usize, device: Duration, sample_rat
     ring.saturating_add(device)
 }
 
-/// The frames the engine renders per block: `SUHINA_ENGINE_BLOCK` (64 to 4096) when set, to
-/// try a size in tests; else the buffer size chosen, within 64 … 4096; else [`ENGINE_BLOCK`].
+/// The frames the engine renders per block: `SUHINA_ENGINE_BLOCK` (32 to 4096) when set, to
+/// try a size in tests; else the buffer size chosen, within 32 … 4096; else [`ENGINE_BLOCK`].
 pub fn engine_block(chosen: Option<u32>) -> usize {
     let overridden = std::env::var("SUHINA_ENGINE_BLOCK").ok();
     block_for(chosen, overridden.as_deref())
@@ -442,7 +454,7 @@ fn block_for(chosen: Option<u32>, overridden: Option<&str>) -> usize {
 /// cost is two blocks more of output latency, which the measured latency reports anyway.
 fn ring_target(block: usize, device_frames: usize, live: bool) -> usize {
     let device = device_frames.min(MAX_DEVICE_FRAMES);
-    if live { (LIVE_RING_BLOCKS * block).max(device) } else { (RING_BLOCKS * block).max(device + block) }
+    if live { (LIVE_RING_BLOCKS * block).max(device) } else { (ring_blocks() * block).max(device + block) }
 }
 
 /// The first channel (counted from 0) the cue is written to on a device with `channels`

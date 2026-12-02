@@ -106,7 +106,7 @@ options:
   --sample-rate      sample rate in Hz (render: default 48000; play: the device's when left out)
   <output>           play only: --host <name> --device <name> --buffer <frames> --exclusive: the
                      audio output to play on (from audio devices; the default output when left
-                     out); the engine renders in blocks of the buffer size (64 to 4096)
+                     out); the engine renders in blocks of the buffer size (32 to 4096)
   <fm>               --fm [--voices <file.syx>] [--voice <n>]: play every track's notes on the
                      built-in FM synth, with voice n (from 1, default 1) of a DX7 voice or bank
                      file, or its initial voice";

@@ -80,7 +80,7 @@ with that one size as smallest, largest and preferred, and not always with 0: a 
 Windows answers -1 with it. A driver answering one size is offered that size whatever
 granularity it states, also when it is no power of two or step.
 
-Settings › Audio offers the sizes the answer allows within what the engine renders in (64 to 4096
+Settings › Audio offers the sizes the answer allows within what the engine renders in (32 to 4096
 frames): with powers of two every power in the range; with a positive step every allowed
 size on it, without reducing long lists to common sizes; with 0 and a range, the preferred size alone, the
 one size such a driver is sure to take, or with a preferred size outside its range only the two

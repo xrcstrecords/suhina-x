@@ -252,7 +252,7 @@ playing time for all of a block's plug-ins together, one after another, so it de
 the block: the audio output renders the engine in blocks of its own ahead of the device into a
 ring, rather than in the device's buffers, after a driver that gave 3 ms buffers left 25
 plug-ins 30 to 50 % of their blocks late (notes dropped, "stopped answering"). The block is
-the buffer size the user chooses (Settings › Audio, `audio.setOutput`: 64 … 4096 frames,
+the buffer size the user chooses (Settings › Audio, `audio.setOutput`: 32 … 4096 frames,
 rounded to a size the driver allows; 1024 when none is chosen), so the deadline follows that
 choice: a smaller buffer is quicker to answer a key and leaves the plug-ins less time.
 Ordinary playback keeps four blocks queued; armed input keeps its shorter queue.

@@ -249,7 +249,7 @@ fn a_cue_pair_the_device_does_not_have_plays_with_the_main_output() {
 fn the_engine_block_follows_the_chosen_buffer() {
     assert_eq!(block_for(None, None), ENGINE_BLOCK);
     assert_eq!(block_for(Some(256), None), 256);
-    assert_eq!(block_for(Some(32), None), 64, "bounded below");
+    assert_eq!(block_for(Some(16), None), 32, "bounded below");
     assert_eq!(block_for(Some(10_000), None), 4096, "bounded above");
     // The test override wins when it makes sense, and is ignored when it does not.
     assert_eq!(block_for(Some(256), Some("512")), 512);
