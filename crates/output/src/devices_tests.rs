@@ -229,6 +229,18 @@ fn only_what_plays_and_has_a_name_is_left_in_the_list() {
     assert!(!listed[0].default);
 }
 
+/// ALSA lists a card's PCM by the card's id and again by its number; both get the card's name, and
+/// the list shows it once, the first one, which is the one a saved name opens.
+#[test]
+fn a_device_listed_twice_by_one_name_shows_once() {
+    let by_id = Stand { name: Some("AYN-Odin2"), plays: true, offers: vec![offer(48_000, 2)], own: None };
+    let by_number = Stand { name: Some("AYN-Odin2 "), plays: true, offers: vec![offer(48_000, 8)], own: None };
+    let other = Stand { name: Some("AYN-Odin2 (device 1)"), plays: true, offers: vec![offer(48_000, 2)], own: None };
+    let listed = listed_outputs([by_id, by_number, other], "ALSA", None);
+    let names: Vec<(&str, u16)> = listed.iter().map(|device| (device.name.as_str(), device.channels)).collect();
+    assert_eq!(names, [("AYN-Odin2", 2), ("AYN-Odin2 (device 1)", 2)]);
+}
+
 /// A sound server offers every channel count at every rate: the list says what the device is, so
 /// a pair of headphones offers no outputs 3/4 for the cue.
 #[test]
