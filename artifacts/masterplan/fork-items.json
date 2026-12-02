@@ -284,7 +284,7 @@
    "areas": [
     "area: audio-system"
    ],
-   "note": "Owner report 2026-12-02 on eitr-x. Picker listed every ALSA PCM by its description's first line (many 'AYN-Odin2,', null, sysdefault): now one entry per card device by card name (plughw), servers/BlueALSA by description, plumbing behind Audio > Advanced > All ALSA devices; old saved names still open. Upstream-ready branch fix/linux-audio-device-names (from upstream next 7c94e7bf, pushed, no PR: 3-PR limit). Slot: own 'bluetooth' PCM dropped (dup of bluealsa), EITR.main fe73d45d. Digitone II: it is in Overbridge USB mode (1935:0b34, vendor-specific, no ALSA PCM); set Digitone II USB config to USB Audio/MIDI (1935:1034, class compliant) and it lists as 'Elektron Digitone II'."
+   "note": "Owner report 2026-12-02 on eitr-x. Picker listed every ALSA PCM by its description's first line (many 'AYN-Odin2,', null, sysdefault): now one entry per card device by card name (plughw), servers/BlueALSA by description, plumbing behind Audio > Advanced > All ALSA devices; old saved names still open. Upstream-ready branch fix/linux-audio-device-names (from upstream next c0fee33b, tip a1847dfb, pushed, no PR: 3-PR limit); merged suhina/tablet 2b18b107; built, not installed yet (owner project open on eitr-x). Slot: own 'bluetooth' PCM dropped (dup of bluealsa), EITR.main fe73d45d. Digitone II: it is in Overbridge USB mode (1935:0b34, vendor-specific, no ALSA PCM); set Digitone II USB config to USB Audio/MIDI (1935:1034, class compliant) and it lists as 'Elektron Digitone II'."
   }
  ]
 }
