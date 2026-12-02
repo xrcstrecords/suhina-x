@@ -269,7 +269,7 @@
    "areas": [
     "area: ui"
    ],
-   "note": "Owner hand test 2026-12-02 on eitr-x, bug. 1 MENU tiles empty except SYSTEM: fixed, every tile lists its settings or items in big rows. 2 start screen small in tablet mode: fixed, tablet scale, no desktop bars. 3 Settings scattered at tablet scale: fixed, one big column that scrolls. 4 Escape in a menu sub-page went to the main screen: fixed, back to MENU. 5 X panel brightness bar: drag, Enter then Left/Right (EITR.main). 6 X panel Gamepad: Stop/Play/Home/Back buttons named, defaults Space/Space/Shift/Escape (EITR.main). 7 Update checksum mismatch: release side deterministic tarball + repair + check, verifier takes duplicate assets (EITR.main). Retest: hw-tests S16."
+   "note": "Owner hand test 2026-12-02 on eitr-x, bug. 1 MENU tiles empty except SYSTEM: fixed, every tile lists its settings or items in big rows. 2 start screen small in tablet mode: fixed, tablet scale, no desktop bars. 3 Settings scattered at tablet scale: fixed, one big column that scrolls. 4 Escape in a menu sub-page went to the main screen: fixed, back to MENU. 5 X panel brightness bar: drag, Enter then Left/Right (EITR.main). 6 X panel Gamepad: Stop/Play/Home/Back buttons named, defaults Space/Space/Shift/Escape (EITR.main). 7 Update checksum mismatch: release side deterministic tarball + repair + check, verifier takes duplicate assets (EITR.main). Retest: hw-tests S16. Installed on eitr-x 2026-12-02 (5546ce6a, then the same build as the next release through X panel > Updates)."
   }
  ]
 }
