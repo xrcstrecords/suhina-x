@@ -13,8 +13,8 @@
   "sync": "Rebuild from live upstream (gh + git fetch upstream next), publish to the URL, artifacts stamp masterplan; fork-items.json follows HANDOFF.md",
   "nudge": true,
   "published": {
-   "commit": "7850a9be",
-   "at": "2026-12-02T13:55:13+0100",
+   "commit": "faa12e22",
+   "at": "2026-12-02T19:23:26+0100",
    "host": "XMBP14"
   }
  },
@@ -31,8 +31,8 @@
   "sync": "Edit tests.json (new ids S16+, never reuse), build, publish to the URL with capabilities omitted, artifacts stamp hw-tests. Owner results: ArtifactData list collection results (doc per test id: status, note, at).",
   "nudge": true,
   "published": {
-   "commit": "8a63c25b",
-   "at": "2026-12-02T18:44:13+0100",
+   "commit": "faa12e22",
+   "at": "2026-12-02T19:23:26+0100",
    "host": "XMBP14"
   }
  }
