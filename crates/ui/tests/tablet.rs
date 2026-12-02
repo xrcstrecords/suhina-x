@@ -151,6 +151,60 @@ fn the_arrows_move_through_the_menu_page_and_enter_opens_a_page_of_settings() {
     assert!(h.query_by_label("TABLET MODE OFF").is_some());
 }
 
+/// A drop-down list on a page of Settings opens right under its field, zoomed like the page: it
+/// once opened far to the bottom right, mostly off the screen, so Audio › Device showed no
+/// devices.
+#[test]
+fn a_drop_down_on_a_page_of_settings_opens_under_its_field() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    h.get_by_label("MENU").click();
+    h.run_steps(2);
+    h.get_by_label("Settings AUDIO").click();
+    h.run_steps(2);
+    // Down the page with the wheel until the Device row shows.
+    h.hover_at(egui::pos2(900.0, 700.0));
+    for _ in 0..40 {
+        if h.query_by_label_contains("Device: ").is_some() {
+            break;
+        }
+        h.input_mut().events.push(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, -60.0),
+            modifiers: egui::Modifiers::NONE,
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+        });
+        h.step();
+    }
+    h.run_steps(2);
+    let field = h.get_by_label_contains("Device: ");
+    let at = field.rect();
+    field.click_accesskit();
+    h.run_steps(4);
+    // Where the field and the list's first entry show on the screen: what egui gives them in their
+    // layers' points, through their layers' zoom.
+    let layers = h.ctx.memory(|m| m.areas().visible_layer_ids());
+    let to_screen = |layer: &egui::LayerId| h.ctx.layer_transform_to_global(*layer).unwrap_or_default();
+    let page = layers
+        .iter()
+        .filter(|l| l.order == egui::Order::Middle && to_screen(l).scaling > 1.0)
+        .find(|l| !egui::Popup::is_id_open(&h.ctx, l.id))
+        .expect("the settings page zoomed");
+    let list = layers.iter().find(|l| egui::Popup::is_id_open(&h.ctx, l.id)).expect("the list open");
+    let field = to_screen(page) * at;
+    let entry = to_screen(list) * h.get_by_label("Default (none)").rect();
+    assert!(
+        entry.top() >= field.bottom() - 4.0 && entry.top() <= field.bottom() + field.height(),
+        "the list under the field: field {field:?}, first entry {entry:?}"
+    );
+    assert!(
+        (entry.left() - field.left()).abs() <= field.height(),
+        "the list at the field's left: {field:?}, {entry:?}"
+    );
+    assert_eq!(to_screen(list).scaling, to_screen(page).scaling, "the list zoomed like the page");
+}
+
 /// The notes of the Keys track's clip in its second slot ("Chords 1").
 fn chord_notes(h: &Harness<'static, App>) -> Vec<Note> {
     let p = h.state().session().unwrap().project();

@@ -98,3 +98,18 @@ fn the_project_display_keeps_room_for_its_counters_so_the_name_stays_put() {
     assert_eq!(lcd_reserve("C MAJ"), None);
     assert_eq!(lcd_reserve("NO KEY"), None);
 }
+
+#[test]
+fn a_list_egui_places_by_a_zoomed_field_is_zoomed_round_where_it_hangs_from() {
+    let window = Rect::from_min_size(Pos2::ZERO, Vec2::new(1920.0, 1080.0));
+    // A list of 200 by 100 points hanging from (800, 500), the field's lower left corner on the
+    // screen, zoomed twice: it starts there and is twice its size, not twice as far from the corner.
+    let popup = Rect::from_min_size(Pos2::new(800.0, 500.0), Vec2::new(200.0, 100.0));
+    let t = popup_transform(popup, popup.min, 2.0, window);
+    assert_eq!(t * popup, Rect::from_min_size(Pos2::new(800.0, 500.0), Vec2::new(400.0, 200.0)));
+    // Near the bottom it moves up onto the window.
+    let low = Rect::from_min_size(Pos2::new(800.0, 950.0), Vec2::new(200.0, 100.0));
+    let t = popup_transform(low, low.min, 2.0, window);
+    assert_eq!((t * low).bottom(), 1080.0);
+    assert_eq!((t * low).left(), 800.0);
+}

@@ -605,11 +605,27 @@ impl App {
         let after = ctx.memory(|m| m.areas().visible_layer_ids());
         for opened in after.difference(&before) {
             if *opened != layer && opened.order != egui::Order::Background {
+                let transform = opened_transform(ctx, *opened, zoom, transform);
                 ctx.set_transform_layer(*opened, transform);
                 self.tablet.zoomed_layers.insert(*opened, transform);
             }
         }
+        self.follow_popups(ctx);
         layer
+    }
+
+    /// egui's lists and menus open over zoomed layers move while they show (a list is placed
+    /// before its size is known, then again): each frame, their zoom follows where they hang from.
+    fn follow_popups(&mut self, ctx: &egui::Context) {
+        for (layer, transform) in &mut self.tablet.zoomed_layers {
+            if egui::Popup::is_id_open(ctx, layer.id) {
+                let follows = opened_transform(ctx, *layer, transform.scaling, *transform);
+                if follows != *transform {
+                    *transform = follows;
+                    ctx.set_transform_layer(*layer, follows);
+                }
+            }
+        }
     }
 
     /// The dialogs over the window, `draw` drawing them over the room it is given: in tablet
@@ -628,10 +644,12 @@ impl App {
         let after = ctx.memory(|m| m.areas().visible_layer_ids());
         for opened in after.difference(&before) {
             if opened.order != egui::Order::Background && !self.tablet.zoomed_layers.contains_key(opened) {
+                let transform = opened_transform(ctx, *opened, zoom, transform);
                 ctx.set_transform_layer(*opened, transform);
                 self.tablet.zoomed_layers.insert(*opened, transform);
             }
         }
+        self.follow_popups(ctx);
     }
 
     /// Out of tablet mode, the menus and lists once zoomed with a part of it are drawn as they
@@ -1358,6 +1376,47 @@ impl App {
             self.do_action("view.quickAdd", actions);
         }
     }
+}
+
+/// How a layer opened from a zoomed one (`transform`, `zoom` times) is drawn. egui places its own
+/// drop-down lists and menus in the window's points already, next to the zoomed field that opened
+/// them, so zooming them round the zoomed layer's corner as well drew them far to the bottom right,
+/// mostly off the screen (Settings › Audio › Device showed no devices on a tablet). They are zoomed
+/// round the point they hang from instead, and moved back onto the window when that makes them
+/// stick out. Lists a zoomed layer places itself, in its own points, take its transform.
+fn opened_transform(
+    ctx: &egui::Context,
+    opened: egui::LayerId,
+    zoom: f32,
+    transform: egui::emath::TSTransform,
+) -> egui::emath::TSTransform {
+    if !egui::Popup::is_id_open(ctx, opened.id) {
+        return transform;
+    }
+    let Some(state) = egui::AreaState::load(ctx, opened.id) else { return transform };
+    let Some(pivot) = state.pivot_pos else { return transform };
+    popup_transform(state.rect(), pivot, zoom, ctx.content_rect())
+}
+
+/// The transform that zooms `popup` (in the window's points) `zoom` times round `pivot`, moved so
+/// it stays inside `window` where it fits.
+fn popup_transform(popup: Rect, pivot: Pos2, zoom: f32, window: Rect) -> egui::emath::TSTransform {
+    let zoomed = egui::emath::TSTransform::new(pivot.to_vec2() * (1.0 - zoom), zoom);
+    let shown = zoomed * popup;
+    let shift = |low: f32, high: f32, min: f32, max: f32| {
+        if high > max {
+            (max - high).max(min - low)
+        } else if low < min {
+            min - low
+        } else {
+            0.0
+        }
+    };
+    let delta = Vec2::new(
+        shift(shown.left(), shown.right(), window.left(), window.right()),
+        shift(shown.top(), shown.bottom(), window.top(), window.bottom()),
+    );
+    egui::emath::TSTransform::new(zoomed.translation + delta, zoom)
 }
 
 #[cfg(test)]
