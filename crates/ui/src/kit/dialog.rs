@@ -67,6 +67,26 @@ pub fn zoom_layer(ctx: &egui::Context, layer: egui::LayerId) {
     ctx.set_transform_layer(layer, transform);
 }
 
+fn boxes_id() -> egui::Id {
+    egui::Id::unique("dialog-boxes")
+}
+
+/// Keeps where the dialog on `layer` painted its box (in the layer's own points), for
+/// [`box_on`].
+fn remember_box(ctx: &egui::Context, layer: egui::LayerId, outer: Rect) {
+    ctx.data_mut(|d| {
+        d.get_temp_mut_or_default::<std::collections::HashMap<egui::LayerId, Rect>>(boxes_id()).insert(layer, outer);
+    });
+}
+
+/// Where the dialog on `layer` painted its box last, in the layer's own points: tablet mode
+/// moves the box, not its whole layer (the veil over the window), above the keyboard on the
+/// screen.
+pub fn box_on(ctx: &egui::Context, layer: egui::LayerId) -> Option<Rect> {
+    ctx.data(|d| d.get_temp::<std::collections::HashMap<egui::LayerId, Rect>>(boxes_id()))
+        .and_then(|boxes| boxes.get(&layer).copied())
+}
+
 pub fn enter(name: &str) -> Entered {
     DIALOG.attribute("name", name).enter()
 }
@@ -92,6 +112,7 @@ pub struct Painted {
 /// `none`), its background, and its border, then its title row when it has `title`.
 /// The title row's element stays entered in what is returned for a Close button on it.
 pub fn paint(painter: &Painter, dialog: &Entered, outer: Rect, title: Option<&str>) -> (Painted, Option<Entered>) {
+    remember_box(painter.ctx(), painter.layer_id(), outer);
     let inside = super::floating::dialog(painter, dialog, outer);
     let Some(title) = title else {
         return (Painted { outer, title: Rect::from_min_size(inside.min, Vec2::ZERO), content: inside }, None);

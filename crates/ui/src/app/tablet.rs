@@ -700,7 +700,11 @@ impl App {
             let Some(rect) = ctx.memory(|m| m.area_rect(layer.id)) else { continue };
             let kind = declared.get(&layer.id).copied();
             let transform = match kind {
-                Some(crate::kit::floating::Kind::Own) => above_keyboard(*base, rect, room),
+                Some(crate::kit::floating::Kind::Own) => {
+                    // A dialog's box, not its veil over the whole window, decides how far up.
+                    let shown = crate::kit::dialog::box_on(ctx, *layer).unwrap_or(rect);
+                    above_keyboard(*base, shown, room)
+                }
                 // A list of the app's own (quick add) zoomed only as far as it fits above the
                 // keyboard, whole: smaller words beat rows hidden under the keys.
                 Some(crate::kit::floating::Kind::Popup) => {
