@@ -286,6 +286,22 @@
           ],
           "pass": "All 7 steps behave as described.",
           "report": "Here: pass or fail per step number, with what you saw on a fail."
+        },
+        {
+          "id": "S17",
+          "item": "B2 (Linux audio device list, Digitone II audio)",
+          "title": "B2: Digitone audio + device list",
+          "where": "eitr-x, Suhina in tablet mode, Elektron Digitone II on USB.",
+          "steps": [
+            "On the Digitone II: SETTINGS > SYSTEM > USB CONFIG, choose USB AUDIO/MIDI (not OVERBRIDGE), then unplug and replug the USB cable.",
+            "Suhina MENU > Settings > Audio > Device: the list shows Default, Bluetooth Audio, AYN-Odin2, AYN-Odin2 (device 1) and Elektron Digitone II; no 'Discard all samples', no repeated 'AYN-Odin2,' rows, no name cut at a comma.",
+            "Choose Elektron Digitone II: play a clip; the sound comes out of the Digitone II's headphone/main outputs, no crackle for a minute.",
+            "Input: choose Elektron Digitone II, arm an audio track: the meter moves when the Digitone II plays.",
+            "Settings > Audio > Advanced > All ALSA devices On: the Device list adds the hw, dmix, sysdefault and null entries, each named after its card; Off hides them again.",
+            "Choose Default again: the box speaker/headphones play as before."
+          ],
+          "pass": "All 6 steps behave as described.",
+          "report": "Here: pass or fail per step number, with what you saw on a fail."
         }
       ]
     }
