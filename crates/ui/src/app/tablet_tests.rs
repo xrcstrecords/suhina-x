@@ -138,3 +138,30 @@ fn a_list_placed_on_the_window_stays_on_the_screen_and_above_the_keyboard_when_z
     let tall = Rect::from_min_size(Pos2::new(100.0, 20.0), Vec2::new(400.0, 500.0));
     assert_eq!((above_keyboard(base, tall, room) * tall).top(), 0.0);
 }
+
+#[test]
+fn the_project_display_always_shows_the_cpu() {
+    let f = |n: usize| {
+        super::lcd_fields(
+            "CPU 7%".into(),
+            "120.0".into(),
+            "C MAJ".into(),
+            "1.1.1".into(),
+            "0:00".into(),
+            move |fields: &[String]| fields.len() <= n,
+        )
+    };
+    // Room for all five: the CPU first.
+    let (fields, extra) = f(5);
+    assert_eq!(fields[0], "CPU 7%");
+    assert_eq!(fields.len(), 5);
+    assert!(extra.is_none());
+    // Room for four: the time goes, the CPU stays.
+    let (fields, extra) = f(4);
+    assert_eq!(fields, ["CPU 7%", "120.0", "C MAJ", "1.1.1"]);
+    assert!(extra.is_none());
+    // No room: the name takes a row of its own and the CPU goes on it.
+    let (fields, extra) = f(0);
+    assert_eq!(fields, ["120.0", "C MAJ", "1.1.1"]);
+    assert_eq!(extra.as_deref(), Some("CPU 7%"));
+}

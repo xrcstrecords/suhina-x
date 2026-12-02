@@ -687,3 +687,25 @@ fn the_project_sheet_has_open_new_save_save_as_rename_and_delete() {
         assert!(h.query_all_by(|n| n.label().as_deref() == Some(name) && n.is_disabled()).next().is_some(), "{name}");
     }
 }
+
+/// Each page of tablet mode, left alone with nothing playing, stops asking for frames: an idle
+/// window draws nothing (B4, a laggy interface on eitr-x).
+#[test]
+fn an_idle_tablet_page_asks_for_no_frames() {
+    let mut renderer = engine();
+    for size in [(1920.0, 1080.0), (1010.0, 568.0)] {
+        let mut h = tablet_sized(&mut renderer, size);
+        for _ in 0..6 {
+            h.step();
+        }
+        let mut left = 0;
+        for _ in 0..20 {
+            if !h.ctx.has_requested_repaint() {
+                break;
+            }
+            h.step();
+            left += 1;
+        }
+        assert!(!h.ctx.has_requested_repaint(), "{size:?}: still asks for frames after {left} more");
+    }
+}

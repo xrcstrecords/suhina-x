@@ -513,6 +513,30 @@ pub(super) fn lcd_reserve(text: &str) -> Option<&'static str> {
     }
 }
 
+/// Which fields the project display shows on its fields row, given whether a set of fields fits
+/// on one row beside the name (`fits`), and whether the CPU goes on the name's row instead: all
+/// five where they fit, else the CPU, the tempo, the key and the position; where even those leave
+/// no room for the name, the name goes on a row of its own above the tempo, the key and the
+/// position, with the CPU at that row's right end. The CPU shows in every case.
+pub(super) fn lcd_fields(
+    cpu: String,
+    tempo: String,
+    key: String,
+    position: String,
+    time: String,
+    fits: impl Fn(&[String]) -> bool,
+) -> (Vec<String>, Option<String>) {
+    let all = vec![cpu.clone(), tempo.clone(), key.clone(), position.clone(), time];
+    if fits(&all) {
+        return (all, None);
+    }
+    let few = vec![cpu.clone(), tempo.clone(), key.clone(), position.clone()];
+    if fits(&few) {
+        return (few, None);
+    }
+    (vec![tempo, key, position], Some(cpu))
+}
+
 /// "1.2.3" and "0:41" for `beat`: the bar, the beat and the sixteenth, and the time.
 pub(super) fn position_text(beat: f64, tempo: f64, numerator: u32, denominator: u32) -> (String, String) {
     let beat = if beat.is_finite() { beat.max(0.0) } else { 0.0 };
@@ -1011,9 +1035,9 @@ impl App {
         let painter = ui.painter();
         let title = el::LABEL.attribute("kind", "title").enter();
         let label = el::LABEL.enter();
-        // The fields keep their whole words, packed from the right, the name in what is left: all
-        // five on one row where they fit beside a name, else the tempo, the key and the position;
-        // where even those leave no room for the name, the name goes on a row of its own above them.
+        // The fields keep their whole words, packed from the right, the name in what is left
+        // (`lcd_fields`); the CPU always shows, at the name's row's right end where the name has a
+        // row of its own.
         let gap = 14.0;
         let mono = theme::mono_font(TEXT + 2.0);
         // Each field as wide as the widest text it shows in use (`LCD_RESERVE`), so the name and
@@ -1026,15 +1050,9 @@ impl App {
             fields.iter().map(|f| field_width(f, font)).sum::<f32>() + gap * fields.len().saturating_sub(1) as f32
         };
         const NAME_LEAST: f32 = 120.0;
-        let all = vec![cpu, tempo.clone(), key.clone(), position.clone(), time];
-        let few = vec![tempo, key, position];
-        let (fields, two_rows) = if width_of(&all, &mono) + NAME_LEAST <= inner.width() {
-            (all, false)
-        } else if width_of(&few, &mono) + NAME_LEAST <= inner.width() {
-            (few, false)
-        } else {
-            (few, true)
-        };
+        let (fields, name_row_cpu) =
+            lcd_fields(cpu, tempo, key, position, time, |f| width_of(f, &mono) + NAME_LEAST <= inner.width());
+        let two_rows = name_row_cpu.is_some();
         let (name_rect, fields_rect, font, name_font) = if two_rows {
             let middle = inner.center().y;
             (
@@ -1051,6 +1069,17 @@ impl App {
                 mono,
                 theme::ui_font(TEXT + 4.0),
             )
+        };
+        // Two rows: the CPU at the right end of the name's row, as wide as "CPU 100%" so the name
+        // keeps its room while the number changes.
+        let name_rect = match &name_row_cpu {
+            Some(cpu) => {
+                let width = field_width(cpu, &font);
+                let cell = Rect::from_min_max(Pos2::new(name_rect.right() - width, name_rect.top()), name_rect.max);
+                widgets::text_in(painter, cell, Align2::RIGHT_CENTER, cpu, font.clone(), label.color());
+                Rect::from_min_max(name_rect.min, Pos2::new(cell.left() - gap, name_rect.bottom()))
+            }
+            None => name_rect,
         };
         widgets::text_in(painter, name_rect, Align2::LEFT_CENTER, &name, name_font, title.color());
         drop(title);
