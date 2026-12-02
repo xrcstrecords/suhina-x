@@ -31,8 +31,8 @@
   "sync": "Edit tests.json (new ids S16+, never reuse), build, publish to the URL with capabilities omitted, artifacts stamp hw-tests. Owner results: ArtifactData list collection results (doc per test id: status, note, at).",
   "nudge": true,
   "published": {
-   "commit": "8486ddf6",
-   "at": "2026-12-02T21:01:13+0100",
+   "commit": "53d7a955",
+   "at": "2026-12-02T21:45:15+0100",
    "host": "XMBP14"
   }
  }
