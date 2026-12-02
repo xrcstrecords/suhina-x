@@ -68,6 +68,7 @@ fn project(fades: Option<(FadeShape, f64)>) -> Project {
             lanes: vec![ContentLane { target: None, data: LaneData::Audio(region) }].into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         arrangement: Arrangement {
             lanes: (1..=TRACKS)

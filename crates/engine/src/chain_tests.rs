@@ -46,6 +46,7 @@ pub(crate) fn project(notes: Vec<Note>, length: f64, devices: Vec<Device>) -> Pr
             lanes: vec![ContentLane { target: None, data: LaneData::Notes(notes.into()) }].into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         arrangement: Arrangement {
             lanes: vec![ArrangementLane {
@@ -937,6 +938,7 @@ fn keyed_pair(devices: Vec<Device>) -> Project {
             .into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     });
     p.arrangement.lanes.push(ArrangementLane {
         id: Default::default(),

@@ -78,6 +78,7 @@ mod tests {
             lanes: Vec::new().into(),
             extensions: Default::default(),
             scale: None,
+            scale_follows: false,
         });
         let part = |start: f64, length: f64, offset: f64| Clip { offset, ..Clip::new(ContentId(1), start, length) };
         p.arrangement.lanes = vec![ArrangementLane {

@@ -845,6 +845,7 @@ impl Reader {
             lanes: vec![ContentLane { target: None, data }].into(),
             extensions: Extensions::default(),
             scale,
+            scale_follows: false,
         });
 
         let (offset, loop_range) = if loop_on && loop_end > loop_start {

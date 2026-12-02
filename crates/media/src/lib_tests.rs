@@ -35,6 +35,7 @@ fn project_with_audio(file: &str, absolute: Option<String>) -> Project {
             .into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         ..Project::default()
     }

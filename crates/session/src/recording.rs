@@ -934,8 +934,9 @@ impl Session {
 /// Adds a content of `length` beats holding `data` and returns its id.
 fn add_content(p: &mut Project, name: &str, length: f64, data: LaneData) -> Result<ContentId, CommandError> {
     let id = ContentId(p.contents.iter().map(|c| c.id.0).max().unwrap_or(0).checked_add(1).ok_or("too many clips")?);
-    // A new MIDI clip takes the project's default scale (ADR 0001 › Amendment: clip scales).
-    let scale = if matches!(data, LaneData::Notes(_)) { p.default_scale } else { None };
+    // A new MIDI clip follows the project's key (ADR 0001 › Amendment: clip scales, the
+    // project key).
+    let follows = matches!(data, LaneData::Notes(_));
     p.contents.push(ClipContent {
         linked: false,
         id,
@@ -943,7 +944,8 @@ fn add_content(p: &mut Project, name: &str, length: f64, data: LaneData) -> Resu
         length,
         lanes: vec![ContentLane { target: None, data }].into(),
         extensions: Default::default(),
-        scale,
+        scale: None,
+        scale_follows: follows,
     });
     Ok(id)
 }

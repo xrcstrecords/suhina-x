@@ -438,6 +438,7 @@ fn the_editor_reads_the_lane_meant_for_the_clips_track() {
         lanes: vec![lane(1, "a.wav"), lane(2, "b.wav")].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
         linked: false,
     };
     let clip = Clip::new(ContentId(1), 0.0, 4.0);

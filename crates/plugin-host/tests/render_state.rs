@@ -88,6 +88,7 @@ fn project() -> Project {
             lanes: vec![ContentLane { target: None, data: LaneData::Notes(vec![note].into()) }].into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         arrangement: Arrangement {
             lanes: vec![ArrangementLane {

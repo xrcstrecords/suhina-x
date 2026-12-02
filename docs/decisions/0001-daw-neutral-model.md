@@ -200,6 +200,16 @@ twelve `note.fitToScale` already knew, now one list in the model that the comman
 file and the piano roll share. A source format that keeps a clip's scale maps onto it: the `.als`
 reader does not read one yet (a follow-up), and a format without scales leaves it `None`.
 
+
+**Extended 2026-12-02 (project file version 20): the project key.** The project's
+`default_scale` is the project's key, and a content can follow it: `ClipContent::scale_follows`,
+true for every new MIDI clip, makes `Project::scale_of` give the project's key in place of the
+content's own `scale`. What the piano roll shows and what the engine hands a MIDI effect as the
+notes' scale is `scale_of`, so a change of the key reaches every clip that follows it in one
+undo step. `clip.setScale` with `follow: true` makes a clip follow again; a scale of its own or
+`off` ends it. The file writes such a content's `scale` as `"key"`; files before version 20 have
+none, and their clips keep the scale copied into them.
+
 ## Amendment: device groups (2026-10-18)
 
 A `DeviceKind` can be a `Group(Box<DeviceGroup>)`: a device on a channel's chain that holds other

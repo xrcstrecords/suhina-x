@@ -68,6 +68,7 @@ fn per_track_clip_project_validates() {
                 lanes: vec![ContentLane { target: None, data: LaneData::Notes(vec![note(0.0, 36)].into()) }].into(),
                 extensions: Extensions::default(),
                 scale: None,
+                scale_follows: false,
             },
             ClipContent {
                 linked: false,
@@ -77,6 +78,7 @@ fn per_track_clip_project_validates() {
                 lanes: vec![ContentLane { target: None, data: LaneData::Notes(vec![note(1.0, 38)].into()) }].into(),
                 extensions: Extensions::default(),
                 scale: None,
+                scale_follows: false,
             },
         ],
         arrangement: Arrangement {
@@ -120,6 +122,7 @@ fn shared_pattern_project_validates_and_shares_content() {
         .into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     };
     let project = Project {
         tracks: vec![track(1, 1), track(2, 2)],
@@ -256,6 +259,7 @@ fn fades_must_be_non_negative_and_fit_the_clip() {
         lanes: Vec::new().into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     };
     let project = Project {
         contents: vec![content],

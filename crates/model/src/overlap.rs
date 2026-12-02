@@ -150,6 +150,7 @@ mod tests {
             lanes: vec![ContentLane { target, data }].into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }
     }
 

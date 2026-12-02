@@ -21,6 +21,7 @@ fn content(id: u32, name: &str, key: u8) -> ClipContent {
             .into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     }
 }
 

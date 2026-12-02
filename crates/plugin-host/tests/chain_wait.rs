@@ -89,6 +89,7 @@ fn project(chains: &[usize]) -> Project {
             .into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         }],
         ..Project::default()
     };

@@ -415,6 +415,7 @@ fn parse_project(bytes: &[u8]) -> Result<Import, FlpError> {
             lanes: lanes.into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         });
     }
     let first_arrangement = flp.first(99).map(number).transpose()?.unwrap_or(0);
@@ -787,6 +788,7 @@ fn add_channel(
             lanes: lanes.into(),
             extensions: Extensions::default(),
             scale: None,
+            scale_follows: false,
         });
     } else if mapped_layer {
         // Its notes are expanded into the existing child instruments below.

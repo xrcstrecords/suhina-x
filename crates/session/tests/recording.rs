@@ -272,6 +272,7 @@ fn a_full_command_queue_does_not_leave_the_arrangement_silent() {
         lanes: vec![ContentLane { target: None, data: LaneData::Notes(vec![note].into()) }].into(),
         extensions: Extensions::default(),
         scale: None,
+        scale_follows: false,
     });
     built.arrangement.lanes.push(ArrangementLane {
         id: Default::default(),
