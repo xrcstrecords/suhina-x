@@ -470,3 +470,15 @@ fn the_trace_text_names_the_answer_and_the_sizes_made_from_it() {
         "min=64 max=256 preferred=128 granularity=PowersOfTwo; sizes [64, 128, 256], default Some(128)"
     );
 }
+
+#[test]
+fn a_plug_pcm_is_asked_for_no_less_than_its_card_takes() {
+    // The AYN Odin2's speaker: `plughw` reports 40 frames and up, its `hw` PCM 480 to 16320.
+    let range = raised_to((40, 268_435_455), (480, 16_320));
+    assert_eq!(range, (480, 268_435_455));
+    // Asked for 32 frames it is now asked for 480, which opens, not 40, which did not.
+    assert_eq!(fit_for_host("ALSA", 32, Some(range)), (480, Some(480)));
+    // A card that takes less than the plug reports keeps the plug's range.
+    assert_eq!(raised_to((64, 4096), (32, 8176)), (64, 4096));
+    assert_eq!(raised_to((40, 100), (480, 16_320)), (480, 480));
+}

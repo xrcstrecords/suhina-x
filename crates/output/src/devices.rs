@@ -479,6 +479,38 @@ pub fn same_name(a: &str, b: &str) -> bool {
     a.trim().eq_ignore_ascii_case(b.trim())
 }
 
+/// `range`, the buffer sizes an ALSA `plughw` PCM reports, raised to what the sound card's `hw` PCM
+/// under it takes. `plug` reports sizes from a few frames up, but opens no smaller a buffer than
+/// the card: the AYN Odin2's speaker (device 0) takes 480 frames and more, so asked for 32 its
+/// stream did not open and Suhina played on the default output instead. Any other device, or a
+/// card whose `hw` PCM cannot be asked (busy), keeps `range`.
+pub(crate) fn hardware_floor(
+    host: &cpal::Host,
+    device: &cpal::Device,
+    range: Option<(u32, u32)>,
+) -> Option<(u32, u32)> {
+    let hw_range = || {
+        let description = device.description().ok()?;
+        let hw = format!("hw:{}", alsa_pcm(device, &description)?.strip_prefix("plughw:")?);
+        let card = output_devices(host)
+            .ok()?
+            .into_iter()
+            .find(|d| d.description().ok().is_some_and(|description| alsa_pcm(d, &description) == Some(hw.as_str())))?;
+        buffer_range(card.default_output_config().ok()?.buffer_size())
+    };
+    match (range, hw_range()) {
+        (Some(range), Some(hw)) => Some(raised_to(range, hw)),
+        (None, hw) => hw,
+        (range, None) => range,
+    }
+}
+
+/// `range` with its least size raised to `hw`'s least size (and its greatest at least that).
+pub(crate) fn raised_to(range: (u32, u32), hw: (u32, u32)) -> (u32, u32) {
+    let min = range.0.max(hw.0);
+    (min, range.1.max(min))
+}
+
 /// The driver's buffer range, when it reports a usable one.
 pub fn buffer_range(size: &cpal::SupportedBufferSize) -> Option<(u32, u32)> {
     match *size {
