@@ -187,7 +187,7 @@ impl App {
         let mut items = Vec::new();
         item_rows(&menu.entries, 0, &mut items);
         let list_top = tiles.top() + rows as f32 * (tile_height + TILE_GAP) + 8.0;
-        let columns = ((inner.width() + 12.0) / 420.0).floor().max(1.0) as usize;
+        let columns = ((inner.width() + 12.0) / 300.0).floor().max(1.0) as usize;
         let per_column = ((inner.bottom() - list_top) / ITEM).floor().max(1.0) as usize;
         let width = (inner.width() - 12.0 * (columns as f32 - 1.0)) / columns as f32;
         for (index, (id, label, enabled, depth)) in items.iter().enumerate().take(columns * per_column) {

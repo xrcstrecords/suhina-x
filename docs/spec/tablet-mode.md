@@ -52,7 +52,7 @@ runs a command or a menu item that exists, through `App::do_action` and `App::ru
 - Previous and next are two buttons of words, `< TRACK` and `TRACK >`, never arrow glyphs.
 - A bar's buttons never lie over each other, at any screen size or interface scale. A bar is laid
   out as one row: its left group, the room between and its right group. When they do not fit, the
-  buttons, their words and the gaps narrow, down to four fifths of their width; when that is
+  buttons, their words and the gaps narrow, down to seven tenths of their width; when that is
   still too wide, the right group follows the left one and the row scrolls sideways under a
   finger.
 

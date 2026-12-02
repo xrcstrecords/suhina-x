@@ -171,7 +171,10 @@ pub(super) struct Row {
 }
 
 /// The narrowest a row's buttons get, against their own width, before the row scrolls.
-pub(super) const LEAST_SQUEEZE: f32 = 0.8;
+pub(super) const LEAST_SQUEEZE: f32 = 0.7;
+
+/// How far the middle bar narrows its seven deck-mode buttons before it shows one instead.
+const DECK_MODES_SQUEEZE: f32 = 0.8;
 
 impl Row {
     pub(super) fn new(rect: Rect) -> Self {
@@ -306,12 +309,12 @@ pub(super) fn button_named(ui: &Ui, rect: Rect, label: &str, name: &str, kind: &
 }
 
 /// Tablet mode's font, smaller where `label` is wider than `room` (a row narrowed to fit), down
-/// to three quarters of its size.
+/// to [`LEAST_SQUEEZE`] of its size.
 pub(super) fn fitted_font(ui: &Ui, label: &str, room: f32) -> egui::FontId {
     let mut font = font();
     let width = widgets::text_width(ui, label, font.clone());
     if width > room && width > 0.0 {
-        font.size *= (room / width).clamp(0.75, 1.0);
+        font.size *= (room / width).clamp(LEAST_SQUEEZE, 1.0);
     }
     font
 }
@@ -624,7 +627,13 @@ impl App {
     pub(super) fn tablet_track(&self) -> Option<TrackId> {
         match self.shown {
             View::Session => self.view.selected,
-            View::Arrangement => self.arrangement.selected_tracks.first().copied(),
+            // A clip selected without its track (drawn or opened on the lane) still names it.
+            View::Arrangement => self
+                .arrangement
+                .selected_tracks
+                .first()
+                .copied()
+                .or_else(|| self.arrangement.selected_clip().map(|(track, _)| track)),
         }
     }
 
@@ -824,6 +833,10 @@ impl App {
             ("REDO", "edit.redo", false),
         ] {
             if button(ui, row.take(width_for(ui, label)), label, "tablet", on).clicked() {
+                // BROWSE closes the menu or the project sheet: one sheet at a time.
+                if action == "view.browser" && !on {
+                    self.tablet.sheet = Sheet::None;
+                }
                 self.do_action(action, actions);
             }
         }
@@ -832,6 +845,10 @@ impl App {
         let menu_on = matches!(self.tablet.sheet, Sheet::Menu(_) | Sheet::Settings(_));
         if button(ui, row.take_right(width_for(ui, "MENU")), "MENU", "tablet", menu_on).clicked() {
             self.tablet.sheet = if menu_on { Sheet::None } else { Sheet::Menu(None) };
+            // One sheet at a time: the menu closes the browser, which would lie over it.
+            if !menu_on && self.settings.browser_open {
+                self.do_action("view.browser", actions);
+            }
         }
         let overrides = self.session().and_then(|s| s.player()).is_some_and(|player| {
             let monitor = player.monitor();
@@ -941,6 +958,9 @@ impl App {
         }
         if response.clicked() {
             self.tablet.sheet = if self.tablet.sheet == Sheet::Project { Sheet::None } else { Sheet::Project };
+            if self.tablet.sheet == Sheet::Project && self.settings.browser_open {
+                self.toggle_browser();
+            }
         }
     }
 
@@ -973,7 +993,7 @@ impl App {
         // any page's has one deck-mode button where the seven would not fit without scrolling.
         let mixer = page == Page::Mixer;
         let room = rect.width() - 2.0 * INSET;
-        let one_mode = mixer || self.middle_bar_width(ui, page, mode) * LEAST_SQUEEZE > room;
+        let one_mode = mixer || self.middle_bar_width(ui, page, mode) * DECK_MODES_SQUEEZE > room;
         if !mixer {
             row.space(GAP);
             let device_number = self
