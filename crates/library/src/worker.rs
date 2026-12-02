@@ -11,7 +11,8 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
-use notify_debouncer_full::notify::RecursiveMode;
+use notify_debouncer_full::notify::event::{AccessKind, AccessMode};
+use notify_debouncer_full::notify::{EventKind, RecursiveMode};
 use notify_debouncer_full::{DebounceEventResult, new_debouncer};
 
 use crate::index::FolderIndex;
@@ -127,12 +128,30 @@ pub(crate) fn spawn(
     Ok(())
 }
 
+/// Whether an event of `kind` can change what a folder holds: every kind but a file or folder
+/// opened, read or closed after reading (a file closed after writing is a change).
+fn changes(kind: &EventKind) -> bool {
+    match kind {
+        EventKind::Access(AccessKind::Close(AccessMode::Write)) => true,
+        EventKind::Access(_) => false,
+        _ => true,
+    }
+}
+
 fn run(out: &Sender<FromWorker>, inbox: &Receiver<ToWorker>, own: &Sender<ToWorker>) {
     let events = own.clone();
     let mut debouncer = new_debouncer(DEBOUNCE, None, move |result: DebounceEventResult| match result {
         Ok(list) => {
             let rescan = list.iter().any(|e| e.need_rescan());
-            let paths: Vec<PathBuf> = list.into_iter().flat_map(|e| e.event.paths).collect();
+            // A file or folder opened or read changes nothing; inotify reports it all the same
+            // (notify watches IN_OPEN), and reading a folder again opens it, so each such event
+            // made the next one: the worker read its folders every half second for good, and every
+            // look at a sample did the same.
+            let paths: Vec<PathBuf> =
+                list.into_iter().filter(|e| changes(&e.event.kind)).flat_map(|e| e.event.paths).collect();
+            if paths.is_empty() && !rescan {
+                return;
+            }
             let _ = events.send(ToWorker::Events(paths, rescan));
         }
         Err(_) => {
@@ -282,5 +301,25 @@ fn run(out: &Sender<FromWorker>, inbox: &Receiver<ToWorker>, own: &Sender<ToWork
         if requested {
             let _ = out.send(FromWorker::Idle);
         }
+    }
+}
+
+#[cfg(test)]
+mod watch_tests {
+    use super::changes;
+    use notify_debouncer_full::notify::EventKind;
+    use notify_debouncer_full::notify::event::{AccessKind, AccessMode, CreateKind, ModifyKind};
+
+    #[test]
+    fn a_file_or_folder_opened_or_read_is_no_change() {
+        // Reading a folder opens it: an open counted as a change made the worker read it again,
+        // which opened it again, for good (B4 on eitr-x).
+        assert!(!changes(&EventKind::Access(AccessKind::Open(AccessMode::Any))));
+        assert!(!changes(&EventKind::Access(AccessKind::Read)));
+        assert!(!changes(&EventKind::Access(AccessKind::Close(AccessMode::Read))));
+        assert!(changes(&EventKind::Access(AccessKind::Close(AccessMode::Write))));
+        assert!(changes(&EventKind::Create(CreateKind::File)));
+        assert!(changes(&EventKind::Modify(ModifyKind::Any)));
+        assert!(changes(&EventKind::Any));
     }
 }
