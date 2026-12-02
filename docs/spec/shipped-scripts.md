@@ -62,6 +62,11 @@ one; ADR 0019 › 10).
   the script writes a ring only for a value the knob did not just report, so a session value
   trailing a turn cannot yank it back. The document, and the behaviour it comes from, are cited
   in the script's README.
+- The **Intech Studio Grid EN16**'s script (`packs/intech-en16/`) runs on the module's factory
+  configuration — no message changes its mode — and sends every value back on the element's own
+  message, which the module's MIDI receive takes as the encoder's value and light. Its layout
+  follows Intech Studio's public descriptions of its Ableton Live setups; the README lists what
+  it wires and what it does not yet.
 
 ## Where it lands, and what runs
 
@@ -98,6 +103,10 @@ one; ADR 0019 › 10).
 - The shipped script's device section (`crates/lua-runner/tests/apc40.rs`): the pack's script
   runs against a stand-in Suhina; the dials, the bank pages, the switches left out and the device
   arrows are driven and the commands and rings they send are checked (#1679).
+- The EN16's script (`crates/lua-runner/tests/intech_en16.rs`), against the stand-in in
+  `crates/lua-runner/tests/support/`: the device page in banks of sixteen and its pushes, the
+  four-track mixer page that follows the selection, and the values sent back but never against
+  a turn.
 - The whole shipped script, end to end (`crates/lua-runner/tests/programs.rs`), run against the
   pack's files: the mode message goes out when the ports open, a press of clip stop, activator,
   solo and record arm sends its command, and the trigger and state LEDs follow.
@@ -106,6 +115,6 @@ one; ADR 0019 › 10).
 
 ## Not yet
 
-- Shipping more than the first script, and a newer version offered in the window.
+- A newer version offered in the window.
 - Unpacking on a machine that never runs the desktop app: the CLI and the MCP server read the
   store only, and the app is the one that unpacks.
