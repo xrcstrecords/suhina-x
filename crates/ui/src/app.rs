@@ -2104,11 +2104,16 @@ impl App {
     /// The start panel, in the view's place while no project is open; its lists are read again
     /// each time it appears.
     fn start_panel(&mut self, ui: &mut Ui) {
+        /// The room the tablet start panel keeps, in points, whatever the zoom.
+        const START_ROOM: egui::Vec2 = egui::vec2(640.0, 420.0);
         // In tablet mode, at its size for fingers, as the dialogs are.
         if self.settings.view.tablet.on {
             let ctx = ui.ctx().clone();
             let area = ui.max_rect();
-            self.tablet_zoomed(&ctx, "start-panel", area, tablet::DIALOG_ZOOM, |app, ui, _| app.start_panel_in(ui));
+            // As big as the dialogs, but never so big that the project list has no room: the panel
+            // keeps at least START_ROOM points (two columns, the list over several rows).
+            let zoom = tablet::DIALOG_ZOOM.min(area.width() / START_ROOM.x).min(area.height() / START_ROOM.y).max(1.0);
+            self.tablet_zoomed(&ctx, "start-panel", area, zoom, |app, ui, _| app.start_panel_in(ui));
             return;
         }
         self.start_panel_in(ui);

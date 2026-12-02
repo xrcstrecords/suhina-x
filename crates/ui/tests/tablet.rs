@@ -448,6 +448,26 @@ fn the_start_screen_takes_tablet_mode_s_size() {
     assert!(!tablet_menu_bar, "tablet mode's start screen is the start panel alone");
 }
 
+/// B1 (eitr-x): on a smaller window the tablet start screen zooms less, so the recent projects keep
+/// their list beside the audio card instead of vanishing under it.
+#[test]
+fn the_tablet_start_screen_keeps_its_project_list() {
+    let mut h = Harness::builder()
+        .allow_missing_glyphs()
+        .with_size((1100.0, 650.0))
+        .with_step_dt(0.25)
+        .with_max_steps(4)
+        .build_ui_state(|ui, app: &mut App| app.ui(ui), App::new());
+    theme::install(&h.ctx);
+    let ctx = h.ctx.clone();
+    let mut settings = h.state().settings().clone();
+    settings.view.tablet.on = true;
+    h.state_mut().set_settings(&ctx, settings);
+    h.run_steps(4);
+    assert!(h.state().start_panel_open());
+    assert!(h.query_by_label("Recent projects").is_some(), "the start screen lost its Recent list");
+}
+
 /// B1: a menu's items on the menu page are rows as big as the pages of Settings show theirs.
 #[test]
 fn a_menu_s_items_are_big_rows() {
