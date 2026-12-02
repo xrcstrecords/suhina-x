@@ -84,6 +84,8 @@ On the ALSA driver every PCM has a name of its own (`crates/output/src/alsa_name
   by its PCM id and listed only when Audio › Advanced › All ALSA devices is on, or
   when it is the device chosen. ALSA's `default` is the Default row, which then reads
   "Default" alone.
+- cpal lists a card's PCMs by the card's id (from ALSA's hints) and again by its number;
+  both get the same name and the list shows the first, by id, once.
 - A device saved under its old name (the description's first line) is still found:
   the first PCM that went by that name opens, as before.
 

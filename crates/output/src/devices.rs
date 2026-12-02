@@ -547,10 +547,15 @@ fn list_inputs(host: &cpal::Host) -> Vec<InputInfo> {
     let host_name = host.id().name();
     let default = default_input(host).as_ref().and_then(name_of);
     let Ok(devices) = input_devices(host) else { return Vec::new() };
+    // One entry per name, as for outputs (see `listed_outputs`).
+    let mut seen = std::collections::HashSet::new();
     devices
         .into_iter()
         .filter_map(|device| {
             let name = name_of(&device)?;
+            if !seen.insert(name.trim().to_lowercase()) {
+                return None;
+            }
             let mut ranges = Vec::new();
             let mut most = 0u16;
             if let Ok(configs) = device.supported_input_configs() {
@@ -650,17 +655,22 @@ fn listed_channels(host_name: &str, own: Option<u16>, most: u16) -> u16 {
 
 /// The devices that play, with what each offers. A device is left out only when the host says it
 /// does not play or it has no name to choose it by: one that offers one rate, or cannot say what it
-/// offers yet, is listed all the same.
+/// offers yet, is listed all the same. A second device by a name already listed is left out: it is
+/// the same one, as ALSA's card PCMs are by the card's id and again by its number.
 fn listed_outputs<D: Listed>(
     devices: impl IntoIterator<Item = D>,
     host_name: &str,
     default: Option<&str>,
 ) -> Vec<DeviceInfo> {
+    let mut seen = std::collections::HashSet::new();
     devices
         .into_iter()
         .filter(Listed::plays)
         .filter_map(|device| {
             let name = device.name()?;
+            if !seen.insert(name.trim().to_lowercase()) {
+                return None;
+            }
             let offers = device.offers();
             let own = device.own();
             let ranges: Vec<(u32, u32)> = offers.iter().map(|offer| offer.rates).collect();
