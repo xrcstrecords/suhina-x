@@ -653,7 +653,8 @@ impl App {
             if egui::Popup::is_id_open(ctx, layer.id) {
                 let follows = match egui::AreaState::load(ctx, layer.id).filter(|_| menu) {
                     Some(state) => state.pivot_pos.map_or(*transform, |pivot| {
-                        popup_transform(state.rect(), pivot, transform.scaling, ctx.content_rect())
+                        let zoom = menu_zoom(transform.scaling, state.rect(), ctx.content_rect());
+                        popup_transform(state.rect(), pivot, zoom, ctx.content_rect())
                     }),
                     None => opened_transform(ctx, *layer, transform.scaling, *transform),
                 };
@@ -689,6 +690,7 @@ impl App {
             let Some(pivot) = state.pivot_pos else { continue };
             // Hanging from a zoomed menu (a submenu): that menu's zoom; else tablet mode's.
             let zoom = opener_zoom(ctx, layer, &state).filter(|zoom| *zoom > 1.0).unwrap_or(DIALOG_ZOOM);
+            let zoom = menu_zoom(zoom, state.rect(), ctx.content_rect());
             let transform = popup_transform(state.rect(), pivot, zoom, ctx.content_rect());
             ctx.set_transform_layer(layer, transform);
             self.tablet.zoomed_layers.insert(layer, transform);
@@ -764,7 +766,7 @@ impl App {
                         // A menu zoomed over a page at its own size keeps its zoom: its opener
                         // is drawn at 1.
                         let zoom = if self.tablet.menu_layers.contains(layer) {
-                            base.scaling
+                            menu_zoom(base.scaling, rect, room)
                         } else {
                             opener_zoom(ctx, *layer, &state).unwrap_or(base.scaling)
                         };
@@ -1581,6 +1583,13 @@ fn opener_zoom(ctx: &egui::Context, popup: egui::LayerId, state: &egui::AreaStat
     let probe = if dy == 0.0 { pivot + Vec2::new(dx, 0.0) } else { pivot + Vec2::new(0.0, dy) };
     let opener = ctx.layer_id_at(probe).filter(|layer| *layer != popup)?;
     Some(ctx.layer_transform_to_global(opener).map_or(1.0, |t| t.scaling))
+}
+
+/// The zoom of a menu `menu` big (in the window's points) zoomed by [`App::tablet_zoom_menus`]: at
+/// most `zoom`, and no more than lets it fit `room`'s height whole, so a long menu (a track's) is
+/// never cut at the screen's foot; never under 1.
+fn menu_zoom(zoom: f32, menu: Rect, room: Rect) -> f32 {
+    zoom.min(room.height() / menu.height().max(1.0)).max(1.0)
 }
 
 /// The transform that zooms `popup` (in the window's points) `zoom` times round `pivot`, moved so

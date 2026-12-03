@@ -899,7 +899,8 @@ fn context_menus_take_tablet_mode_s_size() {
         let at = h.get_all_by_label_contains(label).next().unwrap_or_else(|| panic!("{label}")).rect().center();
         right_click(h, at);
         let (_, zoom, shown) = open_menu(h);
-        assert!((zoom - suhina_ui::kit::dialog::TABLET_ZOOM).abs() < 0.01, "{label}: zoom {zoom}");
+        // The dialogs' zoom, or less where the menu would not fit the screen's height whole.
+        assert!(zoom > 1.0 && zoom <= suhina_ui::kit::dialog::TABLET_ZOOM + 0.01, "{label}: zoom {zoom}");
         assert!(screen.expand(1.0).contains_rect(shown), "{label}: on the screen: {shown:?}");
         assert!(shown.expand(shown.width()).contains(at), "{label}: near where it opened: {shown:?} {at:?}");
         key(h, egui::Key::Escape);
@@ -910,6 +911,15 @@ fn context_menus_take_tablet_mode_s_size() {
     h.get_by_label("ARRANGE").click();
     h.run_steps(3);
     check(&mut h, "Walk");
+    // A screen not as tall (eitr-x's box drew the track's menu past the foot): the long track menu
+    // zoomed only as far as it fits whole.
+    let mut h = tablet_sized(&mut renderer, (1920.0, 720.0));
+    let screen = h.ctx.content_rect();
+    let at = h.get_by_label("Track Bass").rect().center();
+    right_click(&mut h, at);
+    let (_, zoom, shown) = open_menu(&h);
+    assert!(zoom > 1.0, "zoomed: {zoom}");
+    assert!(screen.expand(1.0).contains_rect(shown), "the whole menu on the screen: {shown:?} in {screen:?}");
 }
 
 /// Whether `track` is a return track (its channel an effect return).
