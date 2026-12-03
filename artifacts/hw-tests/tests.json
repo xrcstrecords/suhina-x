@@ -4,38 +4,6 @@
   "intro": "Hand tests that only the owner can do. The upstream ones decide when our draft pull requests can be marked ready; the eitr-x ones check the fork on the box. Tick pass, fail or skip, add a note, then press Copy report and paste it to Claude.",
   "groups": [
     {
-      "id": "upstream",
-      "name": "Upstream PRs (to leave draft)",
-      "lead": "Each of these stays a draft until its hand test passes. A pass lets Claude tick the PR's hand-test boxes and mark it ready for review.",
-      "tests": [
-        {
-          "id": "S4",
-          "item": "PR #1783 Launch Control 3 pack",
-          "url": "https://github.com/suhina-daw/suhina-daw/pull/1783",
-          "title": "Launch Control 3 works when plugged in",
-          "where": "Mac, a build of branch feature/surface-lc3, a Novation Launch Control 3 on USB. Ask Claude for a build if there is none in Downloads.",
-          "steps": [
-            "Open the build. An empty project opens.",
-            "Press Cmd+Shift+T three times to make three tracks.",
-            "Plug in the Launch Control 3.",
-            "Turn the first encoder of the lower row.",
-            "Turn the second encoder of the upper row left, then right of centre.",
-            "Hold Shift and press Page down. Release, then hold Shift and press Page up.",
-            "Press the first button, then press it again.",
-            "Press Function three times, then press the third button.",
-            "Press Track >, then Track <.",
-            "Drag a built-in effect onto the selected track. Press Mode, then Function until DAW Control shows, then Mode again. Turn the encoders.",
-            "Turn an encoder, then press Cmd+Z.",
-            "Turn an encoder fast.",
-            "Quit Suhina.",
-            "Open Suhina again, unplug the controller and plug it back in."
-          ],
-          "pass": "Within a second of plugging in, the screen shows Mixer: Pan and the track name, buttons dim blue. Lower encoder 1 moves track 1's volume and the pop-up shows Volume in dB. Upper encoder 2 pans track 2 (blue left, yellow right). Shift+Page down shows the first send name, Page up goes back. Button 1 solos track 1 (bright blue). Function cycles arm (dim red), mute (orange), select (track colours); button 3 selects track 3. Track > and < move the selection. In DAW Control the encoders turn the effect's dials with names. Undo takes the whole turn back. Fast turns do not jump back. Quit turns the lights off. Replug comes back in DAW Mixer.",
-          "report": "Here: pass or fail, with the step number."
-        }
-      ]
-    },
-    {
       "id": "x",
       "name": "eitr-x",
       "lead": "Fork checks on the eitr-x box, not upstream. They decide what is fixed before the next install.",
@@ -411,6 +379,11 @@
       "id": "S14",
       "title": "D-50 and one Gearmulator synth play",
       "result": "obsolete: replaced by S26 (D-50, Jade, Gearmulator on build 2b72fbc9)"
+    },
+    {
+      "id": "S4",
+      "title": "Launch Control 3 works when plugged in",
+      "result": "obsolete: PR #1783 closed by owner 2026-12-03 (LC3 kept private in the LC3X project)"
     }
   ]
 }
