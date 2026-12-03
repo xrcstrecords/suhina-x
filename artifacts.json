@@ -1,39 +1,39 @@
 {
- "masterplan": {
-  "url": "https://claude.ai/artifact/RCZwJyJGPS9VcDCfyAN4hE",
-  "type": "page",
-  "source": "artifacts/masterplan/build/index.html",
-  "inputs": [
-   "artifacts/masterplan/build.py",
-   "artifacts/masterplan/template.html",
-   "artifacts/masterplan/fork-items.json",
-   "artifacts/masterplan/scope-map.json"
-  ],
-  "build": "python3 artifacts/masterplan/build.py",
-  "sync": "Rebuild from live upstream (gh + git fetch upstream next), publish to the URL, artifacts stamp masterplan; fork-items.json follows HANDOFF.md",
-  "nudge": true,
-  "published": {
-   "commit": "4bd0a9be",
-   "at": "2026-12-03T15:16:00+01:00",
-   "host": "XMBP14"
+  "masterplan": {
+    "url": "https://claude.ai/artifact/RCZwJyJGPS9VcDCfyAN4hE",
+    "type": "page",
+    "source": "artifacts/masterplan/build/index.html",
+    "inputs": [
+      "artifacts/masterplan/build.py",
+      "artifacts/masterplan/template.html",
+      "artifacts/masterplan/fork-items.json",
+      "artifacts/masterplan/scope-map.json"
+    ],
+    "build": "python3 artifacts/masterplan/build.py",
+    "sync": "Rebuild from live upstream (gh + git fetch upstream next), publish to the URL, artifacts stamp masterplan; fork-items.json follows HANDOFF.md",
+    "nudge": true,
+    "published": {
+      "commit": "ac8cf13b",
+      "at": "2026-12-03T20:06:00+01:00",
+      "host": "XMBP14"
+    }
+  },
+  "hw-tests": {
+    "url": "https://claude.ai/artifact/GeYaHQhUn8btyVW251U285",
+    "type": "page",
+    "source": "artifacts/hw-tests/build/index.html",
+    "inputs": [
+      "artifacts/hw-tests/build.py",
+      "artifacts/hw-tests/template.html",
+      "artifacts/hw-tests/tests.json"
+    ],
+    "build": "python3 artifacts/hw-tests/build.py",
+    "sync": "Edit tests.json (new ids S16+, never reuse), build, publish to the URL with capabilities omitted, artifacts stamp hw-tests. Owner results: ArtifactData list collection results (doc per test id: status, note, at).",
+    "nudge": true,
+    "published": {
+      "commit": "ac8cf13b",
+      "at": "2026-12-03T20:06:00+01:00",
+      "host": "XMBP14"
+    }
   }
- },
- "hw-tests": {
-  "url": "https://claude.ai/artifact/GeYaHQhUn8btyVW251U285",
-  "type": "page",
-  "source": "artifacts/hw-tests/build/index.html",
-  "inputs": [
-   "artifacts/hw-tests/build.py",
-   "artifacts/hw-tests/template.html",
-   "artifacts/hw-tests/tests.json"
-  ],
-  "build": "python3 artifacts/hw-tests/build.py",
-  "sync": "Edit tests.json (new ids S16+, never reuse), build, publish to the URL with capabilities omitted, artifacts stamp hw-tests. Owner results: ArtifactData list collection results (doc per test id: status, note, at).",
-  "nudge": true,
-  "published": {
-   "commit": "4bd0a9be",
-   "at": "2026-12-03T15:16:00+01:00",
-   "host": "XMBP14"
-  }
- }
 }
