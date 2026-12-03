@@ -82,6 +82,7 @@ footer{color:var(--mute);font-size:13px;border-top:1px solid var(--rule);margin-
 </div>
 <div class="band" style="padding-top:0">
  <div class="wrap" id="sheet"></div>
+ <div class="wrap" id="done"></div>
  <div class="wrap"><footer id="foot"></footer></div>
 </div>
 
@@ -101,6 +102,7 @@ document.getElementById("foot").textContent = "Test ids are never reused. List o
 document.getElementById("tally").innerHTML = DATA.groups.map(g =>
  `<div class="tg"><h3>${esc(g.name)}</h3><div class="cells">${g.tests.map(t => `<a class="cell" id="c-${esc(t.id)}" href="#${esc(t.id)}" title="${esc(t.title)}">${esc(t.id)}</a>`).join("")}</div></div>`).join("");
 
+document.getElementById("done").innerHTML = (DATA.done || []).length ? `<section class="group"><h2>Done</h2><p class="lead">Tests taken off the list. Their ids are not reused.</p><ul>${DATA.done.map(d => `<li><b>${esc(d.id)}</b> ${esc(d.title)}: ${esc(d.result)}</li>`).join("")}</ul></section>` : "";
 document.getElementById("sheet").innerHTML = DATA.groups.map(g => `
  <section class="group"><h2>${esc(g.name)}</h2><p class="lead">${esc(g.lead)}</p>
  ${g.tests.map(t => `

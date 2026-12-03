@@ -1,5 +1,5 @@
 {
- "_about": "Fork-only work of suhina-x, kept by hand from the (untracked) HANDOFF.md. The generator reads it; branch state, upstream issue and PR state and overlaps are filled in live. status: built | in progress | upstream draft | upstream proposed | candidate | backlog | open. where: 'fork' = this repository, 'eitr' = EITR.main slot integration.",
+ "_about": "Fork-only work of suhina-x, kept by hand from the (untracked) HANDOFF.md. The generator reads it; branch state, upstream issue and PR state and overlaps are filled in live. status: built | in progress | upstream draft | upstream proposed | candidate | backlog | open | fixed (to test) | partial | planned. where: 'fork' = this repository, 'eitr' = EITR.main slot integration.",
  "updated": "2026-12-03",
  "items": [
   {
@@ -329,6 +329,399 @@
     "area: tablet-mode"
    ],
    "note": "Agent crawl of every tablet page and the X panel on eitr-x, 2026-12-02 night: 17 findings (EITR.main logs/screens-x/crawl/findings.md). Fixed (suhina/tablet 4370541f..55aae900, installed on eitr-x as release 55aae900): drop-downs, menus, tooltips and quick add opened from a zoomed part were zoomed twice and ran off the screen (now kept on it, above the on-screen keyboard); dialogs move above the keyboard; middle bar buttons no longer jump when the deck mode changes, octave pair reads < OCT / OCT >; MAIN OUT opens Settings > Audio; MIDI To names tracks as lanes. EITR.main a120b436: X panel gamepad shortcut list one column, whole names; build-suhina-a64.sh sets the About Build. Night 12-02/03 (suhina/tablet 3a32d31c..a1293622, release a1293622 on eitr-x): add-track buttons tablet-sized on LAUNCH and ARRANGE, arranger headers at least 300 pt wide and tracks 88 pt high (roomiest header layout), clip page menus and grid greyed with no MIDI clip, Open recent lists each file once by its real path and tells same names apart (extension or folder), browser footer \"1 item\". Input lag not reproduced after the audio reopen fix. Left for the owner: own Suhina ports in MIDI To, + DEVICE quick add vs browser. Quick add with the keyboard up shows at 1x (partly). Hand test S20."
+  },
+  {
+   "id": "B6",
+   "title": "MIDI TO hides Suhina's own input ports",
+   "status": "fixed (to test)",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. suhina/tablet cf675c9a. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b."
+  },
+  {
+   "id": "B7",
+   "title": "Tablet + DEVICE opens the browser",
+   "status": "fixed (to test)",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. suhina/tablet cf675c9a. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b."
+  },
+  {
+   "id": "B8",
+   "title": "EITR Solid theme",
+   "status": "fixed (to test)",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. suhina/tablet 26dcfaff. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b."
+  },
+  {
+   "id": "B9",
+   "title": "MIDI TO popup: channel buttons no longer overlap the list",
+   "status": "fixed (to test)",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. suhina/tablet ed81b2c6. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b."
+  },
+  {
+   "id": "B10",
+   "title": "MIDI SETTINGS lists outputs",
+   "status": "fixed (to test)",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. suhina/tablet ed81b2c6. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b."
+  },
+  {
+   "id": "B11",
+   "title": "LAUNCH page shows 8x8 with the deck folded, + Scene reachable",
+   "status": "fixed (to test)",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. suhina/tablet ed81b2c6, 679149a3. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b."
+  },
+  {
+   "id": "B12",
+   "title": "Deck MIX page: at most 8 faders, with banks",
+   "status": "fixed (to test)",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. suhina/tablet ed81b2c6. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b."
+  },
+  {
+   "id": "B13",
+   "title": "Tablet context menus big and on screen",
+   "status": "fixed (to test)",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. suhina/tablet 54e4a1a4, af3e8930. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b."
+  },
+  {
+   "id": "B14",
+   "title": "Gamepad Play/Stop works while a plug-in window has focus",
+   "status": "fixed (to test)",
+   "where": "eitr",
+   "branches": [],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. EITR.main 8e702c8e, 139916fc. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b."
+  },
+  {
+   "id": "B15",
+   "title": "OsTIrus DSP threads: RT priority and pinned cores (crackles)",
+   "status": "fixed (to test)",
+   "where": "eitr",
+   "branches": [],
+   "upstream": [],
+   "areas": [
+    "area: audio-system"
+   ],
+   "note": "Owner issues 2026-12-03. EITR.main a34d8881. Not measured yet. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b."
+  },
+  {
+   "id": "B16",
+   "title": ".als export opens in Live: return-track slots, unique clip ids, empty folders",
+   "status": "fixed (to test)",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: file-formats"
+   ],
+   "note": "Owner issues 2026-12-03. suhina/tablet d04c447b. 27/27 test sets open in Live. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b."
+  },
+  {
+   "id": "B17",
+   "title": "PR #1775 ready for review",
+   "status": "upstream draft",
+   "where": "fork",
+   "branches": [],
+   "upstream": [
+    1775
+   ],
+   "areas": [
+    "area: mixing",
+    "area: control"
+   ],
+   "note": "Owner passed hand tests S1 and S2 (2026-12-03); PR #1775 ready for review."
+  },
+  {
+   "id": "B18",
+   "title": "Hand test S21: macros",
+   "status": "fixed (to test)",
+   "where": "fork",
+   "branches": [],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "S21 added to the hand-test page (2026-12-03)."
+  },
+  {
+   "id": "B19",
+   "title": "Jade 2.2.28 VST3 crashes at start",
+   "status": "partial",
+   "where": "eitr",
+   "branches": [],
+   "upstream": [],
+   "areas": [
+    "area: plug-ins"
+   ],
+   "note": "Owner issues 2026-12-03. Installed on eitr-x; crashes at start in its PatchManager. Needs a TUS build."
+  },
+  {
+   "id": "B20",
+   "title": "D-50",
+   "status": "partial",
+   "where": "eitr",
+   "branches": [],
+   "upstream": [],
+   "areas": [
+    "area: plug-ins"
+   ],
+   "note": "Owner issues 2026-12-03. D-50 is present on eitr-x."
+  },
+  {
+   "id": "B21",
+   "title": "Vial editor crashes under Mesa",
+   "status": "partial",
+   "where": "eitr",
+   "branches": [],
+   "upstream": [],
+   "areas": [
+    "area: plug-ins"
+   ],
+   "note": "Owner issues 2026-12-03. Editor shaders fail to link under Mesa. Owner to decide: drop Vial or dig further."
+  },
+  {
+   "id": "B22",
+   "title": "DecentSampler editor: touch and scaling",
+   "status": "partial",
+   "where": "fork",
+   "branches": [
+    "suhina/editor-scale-wip"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: plug-ins"
+   ],
+   "note": "Owner issues 2026-12-03. Touch works; scaling WIP on suhina/editor-scale-wip."
+  },
+  {
+   "id": "B23",
+   "title": "Tablet DEVICE page: tiles fill the page height, touch-size parameters, long-press map/unmap",
+   "status": "planned",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. Agent working on it."
+  },
+  {
+   "id": "B24",
+   "title": "Macro MAP learn, also from the plug-in window",
+   "status": "planned",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. Agent working on it."
+  },
+  {
+   "id": "B25",
+   "title": "CONFIGURE on plug-in devices (like Ableton)",
+   "status": "planned",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. Agent working on it."
+  },
+  {
+   "id": "B26",
+   "title": "Swipe between parameter pages and device tiles",
+   "status": "planned",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. Agent working on it."
+  },
+  {
+   "id": "B27",
+   "title": "Folding a group folds its devices",
+   "status": "planned",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. Agent working on it."
+  },
+  {
+   "id": "B28",
+   "title": "Project pill and its screen work with D-pad and buttons",
+   "status": "planned",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. Agent working on it."
+  },
+  {
+   "id": "B29",
+   "title": "Open-project and confirm dialogs as big popup pills",
+   "status": "planned",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. Agent working on it."
+  },
+  {
+   "id": "B30",
+   "title": "< TRACK > on LAUNCH and MIXER scrolls the view",
+   "status": "planned",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. Agent working on it."
+  },
+  {
+   "id": "B31",
+   "title": "Browser gamepad control: Home (BTN_MODE) = Shift by default, Shift + D-pad moves between tree and items",
+   "status": "planned",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. Agent working on it."
+  },
+  {
+   "id": "B32",
+   "title": "BROWSE fills the full middle area",
+   "status": "planned",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. Agent working on it."
+  },
+  {
+   "id": "B33",
+   "title": "On-screen keyboard: fix typing, Backspace instead of Delete",
+   "status": "planned",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner issues 2026-12-03. Agent working on it."
+  },
+  {
+   "id": "B34",
+   "title": "Changing the audio output blocks the UI about 1.4 s",
+   "status": "open",
+   "where": "fork",
+   "branches": [],
+   "upstream": [],
+   "areas": [
+    "area: audio-system"
+   ],
+   "note": "Owner issues 2026-12-03. Architectural: the output reopen runs on the window's thread (see B2, B4)."
   }
  ]
 }
