@@ -1034,11 +1034,14 @@ pub(crate) fn recent_name(recent: &[PathBuf], path: &Path) -> String {
     label
 }
 
-/// The recent projects with each file once: a path that leads to a file listed earlier (through
-/// a link, as the box's home folder and its user-data folder do) is left out.
+/// The recent projects with each file once, by the path it really has: a path that leads to a
+/// file listed earlier (through a link, as eitr-x's home folder and its user-data folder do) is
+/// left out, and each one that can be read is listed by its real path, so two files in one
+/// folder show as being in one folder ([`recent_name`]). Taking one off the list matches it by
+/// its real path too (the app's recent list).
 pub(crate) fn unique_recent(recent: Vec<PathBuf>) -> Vec<PathBuf> {
     let mut seen = std::collections::HashSet::new();
-    recent.into_iter().filter(|p| seen.insert(std::fs::canonicalize(p).unwrap_or_else(|_| p.clone()))).collect()
+    recent.into_iter().map(|p| std::fs::canonicalize(&p).unwrap_or(p)).filter(|p| seen.insert(p.clone())).collect()
 }
 
 /// What a template file is, by its extension.

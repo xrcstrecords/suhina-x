@@ -36,8 +36,8 @@ impl Recent {
     /// Puts `path` first and writes the list.
     pub fn add(&mut self, path: &Path) -> Result<(), String> {
         let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-        let same = |p: &PathBuf| p.to_string_lossy().eq_ignore_ascii_case(&path.to_string_lossy());
-        self.paths.retain(|p| !same(p));
+        let real = real(&path);
+        self.paths.retain(|p| !same(p, &path, &real));
         self.paths.insert(0, path);
         self.paths.truncate(KEPT);
         self.write()
@@ -46,7 +46,8 @@ impl Recent {
     /// Takes `path` off the list and writes it.
     pub fn remove(&mut self, path: &Path) -> Result<(), String> {
         let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-        self.paths.retain(|p| !p.to_string_lossy().eq_ignore_ascii_case(&path.to_string_lossy()));
+        let real = real(&path);
+        self.paths.retain(|p| !same(p, &path, &real));
         self.write()
     }
 
@@ -63,6 +64,18 @@ impl Recent {
     pub fn existing(&self) -> Vec<PathBuf> {
         self.paths.iter().filter(|p| p.is_file()).cloned().collect()
     }
+}
+
+/// `path` as it really is (links followed), where it can be read.
+fn real(path: &Path) -> Option<PathBuf> {
+    std::fs::canonicalize(path).ok()
+}
+
+/// Whether the listed `p` is the file `path` (whose real path is `real`): the same path in any
+/// case, or a path that leads to the same file (the project dialogs list each by its real path).
+fn same(p: &Path, path: &Path, real: &Option<PathBuf>) -> bool {
+    p.to_string_lossy().eq_ignore_ascii_case(&path.to_string_lossy())
+        || real.as_ref().is_some_and(|real| self::real(p).as_ref() == Some(real))
 }
 
 /// The projects in the templates folder, Suhina projects and Live Sets, by name.
@@ -113,6 +126,27 @@ mod tests {
         assert_eq!(again.remove(&songs[11]), Ok(()));
         let read = Recent::load(Some(dir.join("recent.txt")));
         assert_eq!(read.existing().get(1), Some(&songs[10]));
+        let _clean = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A file listed through a linked folder is one entry, and taking it off by its real path
+    /// takes the linked one off (eitr-x: Documents/Suhina/Projects links to the user data).
+    #[cfg(unix)]
+    #[test]
+    fn a_file_through_a_link_is_one_entry() {
+        let dir = std::env::temp_dir().join(format!("suhina-recent-link-{}", std::process::id()));
+        let _fresh = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("real")).unwrap_or_default();
+        let _ = std::os::unix::fs::symlink(dir.join("real"), dir.join("link"));
+        let song = dir.join("real/song.suhina");
+        std::fs::write(&song, "x").unwrap_or_default();
+        let mut recent = Recent::load(Some(dir.join("recent.txt")));
+        assert_eq!(recent.add(&dir.join("link/song.suhina")), Ok(()));
+        assert_eq!(recent.add(&song), Ok(()));
+        assert_eq!(recent.existing(), [song.clone()]);
+        assert_eq!(recent.add(&dir.join("link/song.suhina")), Ok(()));
+        assert_eq!(recent.remove(&std::fs::canonicalize(&song).unwrap_or(song)), Ok(()));
+        assert!(recent.existing().is_empty());
         let _clean = std::fs::remove_dir_all(&dir);
     }
 
