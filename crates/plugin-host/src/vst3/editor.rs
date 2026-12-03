@@ -151,7 +151,9 @@ impl Editor {
         let mut rect = ViewRect { left: 0, top: 0, right: 800, bottom: 600 };
         // SAFETY: a live view filling a rectangle.
         let _ = unsafe { view.getSize(&mut rect) };
-        let size = size_of(&rect);
+        let mut size = size_of(&rect);
+        // The size at 1, which a scale that fits a larger window is worked out from.
+        let base = size;
         // SAFETY: a live view.
         let resizable = unsafe { view.canResize() } == kResultTrue && mode == window::Mode::Floating;
         let window = Window::open_as(mode, title, size, resizable)?;
@@ -169,7 +171,38 @@ impl Editor {
             let _ = unsafe { view.setFrame(std::ptr::null_mut()) };
             return Err("the plug-in's editor did not open".into());
         }
-        Ok(Self { view, frame, window, size, resizable, resized: None, base: size, scale: 1.0 })
+        // The content scale the host is set to (`SUHINA_EDITOR_SCALE`), once the view is attached
+        // (JUCE answered 2 x 1 when asked its size after a scale given before): a view that takes
+        // it asks its frame for its new size, and its window follows.
+        let wanted = window::editor_scale();
+        let mut scale = 1.0;
+        if wanted > 1.01
+            && let Some(support) = view.cast::<IPlugViewContentScaleSupport>()
+            // SAFETY: a live interface of the live, attached view.
+            && unsafe { support.setContentScaleFactor(wanted as f32) } == kResultOk
+        {
+            scale = wanted;
+            let mut rect = ViewRect { left: 0, top: 0, right: 0, bottom: 0 };
+            // SAFETY: a live view filling a rectangle.
+            if unsafe { view.getSize(&mut rect) } == kResultOk {
+                let scaled = size_of(&rect);
+                // A size the scale can give (not a view still settling), else the base scaled.
+                let sane = |got: u32, at_one: u32| f64::from(got) >= f64::from(at_one) * 0.9;
+                let scaled = if sane(scaled.width, base.width) && sane(scaled.height, base.height) {
+                    scaled
+                } else {
+                    Size {
+                        width: (f64::from(base.width) * wanted).round() as u32,
+                        height: (f64::from(base.height) * wanted).round() as u32,
+                    }
+                };
+                if scaled != size {
+                    window::resize(window.id(), scaled);
+                    size = scaled;
+                }
+            }
+        }
+        Ok(Self { view, frame, window, size, resizable, resized: None, base, scale })
     }
 
     pub(crate) fn size(&self) -> Size {

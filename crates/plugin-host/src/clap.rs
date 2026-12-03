@@ -632,6 +632,10 @@ impl ClapPlugin {
             return Err("the plug-in's editor does not run on this system".into());
         }
         gui.create(&handle, GUI).map_err(|_| "the plug-in's editor did not open")?;
+        // The content scale the host is set to (`SUHINA_EDITOR_SCALE`), before the size is asked
+        // (`gui.set_scale`): an editor that takes it answers with its size at that scale.
+        let wanted = crate::window::editor_scale();
+        let scale = if wanted > 1.01 && gui.set_scale(&handle, wanted).is_ok() { wanted } else { 1.0 };
         let size = gui
             .get_size(&handle)
             .map(|s| crate::window::Size { width: s.width.clamp(1, 16_384), height: s.height.clamp(1, 16_384) })
@@ -651,7 +655,12 @@ impl ClapPlugin {
             return Err("the plug-in's editor did not open".into());
         }
         let _ = gui.show(&handle);
-        self.editor = Some(ClapEditor { window, size, resizable, resized: None, base: size, scale: 1.0 });
+        // The size at 1, which a scale that fits a larger window is worked out from.
+        let base = crate::window::Size {
+            width: ((f64::from(size.width) / scale).round() as u32).max(1),
+            height: ((f64::from(size.height) / scale).round() as u32).max(1),
+        };
+        self.editor = Some(ClapEditor { window, size, resizable, resized: None, base, scale });
         Ok(size)
     }
 

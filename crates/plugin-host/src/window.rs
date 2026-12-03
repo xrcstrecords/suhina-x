@@ -389,6 +389,17 @@ pub(crate) fn fit_aspect(base: Size, room: Size) -> Size {
     }
 }
 
+/// The content scale every editor opens at: `SUHINA_EDITOR_SCALE` (1 to 4), for a screen whose
+/// pixels are too small for an editor drawn at 1 (a 7" panel at 1920 by 1080); 1 when unset.
+pub(crate) fn editor_scale() -> f64 {
+    scale_from(std::env::var("SUHINA_EDITOR_SCALE").ok().as_deref())
+}
+
+/// [`editor_scale`] from the variable's value.
+fn scale_from(value: Option<&str>) -> f64 {
+    value.and_then(|v| v.trim().parse::<f64>().ok()).filter(|s| s.is_finite()).map_or(1.0, |s| s.clamp(1.0, 4.0))
+}
+
 /// How much `base` may grow (or must shrink) to fit in `room`, its shape kept.
 pub(crate) fn content_scale(base: Size, room: Size) -> f64 {
     if base.width == 0 || base.height == 0 || room.width == 0 || room.height == 0 {
@@ -433,6 +444,17 @@ mod fit_tests {
         assert_eq!(fit_aspect(wide, screen), Size { width: 1920, height: 768 });
         // Nothing known about the editor: the room as it is.
         assert_eq!(fit_aspect(Size { width: 0, height: 0 }, screen), screen);
+    }
+
+    #[test]
+    fn the_editor_scale_is_the_variable_s_value_from_1_to_4() {
+        assert_eq!(scale_from(None), 1.0);
+        assert_eq!(scale_from(Some("2")), 2.0);
+        assert_eq!(scale_from(Some(" 1.5 ")), 1.5);
+        assert_eq!(scale_from(Some("0.5")), 1.0);
+        assert_eq!(scale_from(Some("9")), 4.0);
+        assert_eq!(scale_from(Some("NaN")), 1.0);
+        assert_eq!(scale_from(Some("big")), 1.0);
     }
 }
 
