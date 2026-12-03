@@ -725,6 +725,8 @@ impl ClapPlugin {
         if let Some(size) = wanted {
             let size = crate::window::Size { width: size.width.clamp(1, 16_384), height: size.height.clamp(1, 16_384) };
             crate::window::resize(editor.window.id(), size);
+            // A window that keeps its size (maximised) keeps the editor in its middle.
+            crate::window::centre_content(editor.window.id(), size);
             editor.size = size;
             editor.resized = Some(size);
         } else {
@@ -737,6 +739,12 @@ impl ClapPlugin {
                 let mut content = editor.base;
                 if let Some(gui) = gui {
                     if editor.resizable {
+                        // Drawn at the set content scale (less when its layout would not fit),
+                        // so its words and controls grow with the room, not only its canvas.
+                        let scale = crate::window::resizable_scale(editor.base, now);
+                        if (scale - editor.scale).abs() > 0.01 && gui.set_scale(&handle, scale).is_ok() {
+                            editor.scale = scale;
+                        }
                         let fit = crate::window::fit_aspect(editor.base, now);
                         let asked = GuiSize { width: fit.width, height: fit.height };
                         let fitted = gui.adjust_size(&handle, asked).unwrap_or(asked);

@@ -395,6 +395,19 @@ pub(crate) fn editor_scale() -> f64 {
     scale_from(std::env::var("SUHINA_EDITOR_SCALE").ok().as_deref())
 }
 
+/// The content scale a resizable editor of `base` (its size at 1) is drawn at in a window of
+/// inside `room`: [`editor_scale`], less when its whole base layout would not fit at that scale
+/// (a large editor on a small screen), never under 1.
+pub(crate) fn resizable_scale(base: Size, room: Size) -> f64 {
+    capped_scale(editor_scale(), base, room)
+}
+
+/// [`resizable_scale`] for a set scale `wanted`.
+fn capped_scale(wanted: f64, base: Size, room: Size) -> f64 {
+    let fits = content_scale(base, room);
+    if fits.is_finite() && fits > 0.0 { wanted.min(fits).max(1.0) } else { 1.0 }
+}
+
 /// [`editor_scale`] from the variable's value.
 fn scale_from(value: Option<&str>) -> f64 {
     value.and_then(|v| v.trim().parse::<f64>().ok()).filter(|s| s.is_finite()).map_or(1.0, |s| s.clamp(1.0, 4.0))
@@ -455,6 +468,18 @@ mod fit_tests {
         assert_eq!(scale_from(Some("9")), 4.0);
         assert_eq!(scale_from(Some("NaN")), 1.0);
         assert_eq!(scale_from(Some("big")), 1.0);
+    }
+
+    #[test]
+    fn a_resizable_editor_takes_the_set_scale_while_its_layout_fits() {
+        let screen = Size { width: 1920, height: 1010 };
+        // DecentSampler (812 x 375) fits 2.36 times: the set 2 is kept.
+        assert_eq!(capped_scale(2.0, Size { width: 812, height: 375 }, screen), 2.0);
+        // A large editor fits 1.5 times: 1.5, so its layout is not cut.
+        assert_eq!(capped_scale(2.0, Size { width: 1280, height: 640 }, screen), 1.5);
+        // One larger than the screen: never under 1; nothing set: 1.
+        assert_eq!(capped_scale(2.0, Size { width: 2400, height: 1400 }, screen), 1.0);
+        assert_eq!(capped_scale(1.0, Size { width: 812, height: 375 }, screen), 1.0);
     }
 }
 

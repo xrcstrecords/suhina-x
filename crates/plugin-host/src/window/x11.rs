@@ -309,8 +309,14 @@ pub(crate) fn centre_content(id: WindowId, content: Size) {
             return;
         }
         let Ok(Ok(tree)) = open.connection.query_tree(open.window).map(|c| c.reply()) else { return };
-        let x = i32::try_from(open.size.width.saturating_sub(content.width) / 2).unwrap_or(0);
-        let y = i32::try_from(open.size.height.saturating_sub(content.height) / 2).unwrap_or(0);
+        // The window's size as the server has it: a size the plug-in asked for (`resize`) that
+        // the window manager refused (a maximised window) is not what the window has.
+        let inside = match open.connection.get_geometry(open.window).map(|c| c.reply()) {
+            Ok(Ok(g)) => Size { width: u32::from(g.width), height: u32::from(g.height) },
+            _ => open.size,
+        };
+        let x = i32::try_from(inside.width.saturating_sub(content.width) / 2).unwrap_or(0);
+        let y = i32::try_from(inside.height.saturating_sub(content.height) / 2).unwrap_or(0);
         for child in tree.children {
             let _ = open.connection.configure_window(child, &ConfigureWindowAux::new().x(x).y(y));
         }

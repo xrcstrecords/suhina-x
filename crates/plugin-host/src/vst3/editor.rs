@@ -102,6 +102,9 @@ impl IPlugFrameTrait for Frame {
         window::resize(self.window, size_of(rect));
         // SAFETY: a live view, told its new size as the SDK asks after a resize.
         unsafe { view.onSize(rect) };
+        // A window that keeps its size (maximised) keeps the view in its middle: a view that
+        // answers a content scale later than it was given asks for its new size here.
+        window::centre_content(self.window, size_of(rect));
         kResultOk
     }
 }
@@ -123,7 +126,7 @@ pub(crate) struct Editor {
     resized: Option<Size>,
     /// The size the editor opened at: its shape, which a larger window keeps.
     base: Size,
-    /// The content scale last given a fixed view (1 until a larger window asked for one).
+    /// The content scale last given the view (1 until a larger window or a set scale asked for one).
     scale: f64,
 }
 
@@ -257,6 +260,9 @@ impl Editor {
             // for a content scale that fits (`IPlugViewContentScaleSupport`). Either way the
             // view is centred in the window.
             let content = if self.resizable {
+                // Drawn at the set content scale (less when its layout would not fit), so
+                // its words and controls grow with the room, not only its canvas.
+                let _ = self.scale_to(window::resizable_scale(self.base, now));
                 let fit = window::fit_aspect(self.base, now);
                 let mut rect = ViewRect {
                     left: 0,
@@ -279,7 +285,7 @@ impl Editor {
         window::take_close_request(self.window.id())
     }
 
-    /// Gives a fixed view the content scale `scale` once (a view that answers it asks its frame
+    /// Gives the view the content scale `scale` once (a view that answers it asks its frame
     /// for the new size); the view's size after.
     fn scale_to(&mut self, scale: f64) -> Size {
         if (scale - self.scale).abs() > 0.01
