@@ -24,13 +24,14 @@
   {
    "id": "macros",
    "title": "Device groups: macros that move parameters of the devices inside a group",
-   "status": "upstream proposed",
+   "status": "upstream draft",
    "where": "fork",
    "branches": [
     "feature/device-group-macros"
    ],
    "upstream": [
-    1776
+    1776,
+    1782
    ],
    "areas": [
     "area: devices"
@@ -464,7 +465,7 @@
    "areas": [
     "area: audio-system"
    ],
-   "note": "Owner issues 2026-12-03. EITR.main a34d8881. Not measured yet. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b."
+   "note": "Owner issues 2026-12-03. EITR.main a34d8881. Not measured yet. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b. 2026-12-03 evening: agent measuring xruns at 64/128 with 2 OsTIrus."
   },
   {
    "id": "B16",
@@ -510,14 +511,14 @@
   {
    "id": "B19",
    "title": "Jade 2.2.28 VST3 crashes at start",
-   "status": "partial",
+   "status": "in progress",
    "where": "eitr",
    "branches": [],
    "upstream": [],
    "areas": [
     "area: plug-ins"
    ],
-   "note": "Owner issues 2026-12-03. Installed on eitr-x; crashes at start in its PatchManager. Needs a TUS build."
+   "note": "Owner issues 2026-12-03. Installed on eitr-x; crashes at start in its PatchManager. Needs a TUS build. 2026-12-03 evening: agent building from source (as X-Table)."
   },
   {
    "id": "B20",
@@ -534,19 +535,19 @@
   {
    "id": "B21",
    "title": "Vial editor crashes under Mesa",
-   "status": "partial",
+   "status": "built",
    "where": "eitr",
    "branches": [],
    "upstream": [],
    "areas": [
     "area: plug-ins"
    ],
-   "note": "Owner issues 2026-12-03. Editor shaders fail to link under Mesa. Owner to decide: drop Vial or dig further."
+   "note": "Owner issues 2026-12-03. Cause: the aarch64 Vial build uses GLES shaders that Mesa desktop GL rejects. Owner chose X-Table instead (B39); Vial moved to disabled/."
   },
   {
    "id": "B22",
    "title": "DecentSampler editor: touch and scaling",
-   "status": "partial",
+   "status": "in progress",
    "where": "fork",
    "branches": [
     "suhina/editor-scale-wip"
@@ -555,7 +556,7 @@
    "areas": [
     "area: plug-ins"
    ],
-   "note": "Owner issues 2026-12-03. Touch works; scaling WIP on suhina/editor-scale-wip."
+   "note": "Owner issues 2026-12-03. Touch works; scaling WIP on suhina/editor-scale-wip. 2026-12-03 evening: agent finishing scaling and touch on the editor."
   },
   {
    "id": "B23",
@@ -714,14 +715,14 @@
   {
    "id": "B34",
    "title": "Changing the audio output blocks the UI about 1.4 s",
-   "status": "open",
+   "status": "backlog",
    "where": "fork",
    "branches": [],
    "upstream": [],
    "areas": [
     "area: audio-system"
    ],
-   "note": "Owner issues 2026-12-03. Architectural: the output reopen runs on the window's thread (see B2, B4)."
+   "note": "Owner issues 2026-12-03. Architectural: the output reopen runs on the window's thread (see B2, B4). Owner 2026-12-03: dropped for now."
   },
   {
    "id": "B35",
@@ -758,6 +759,32 @@
     "area: control"
    ],
    "note": "Owner note on S8 (2026-12-03). EITR.main 0d970473: each button sends only its own command to eitr-bt, greyed when it would do nothing. Only the wiring is checked (demo backend), not a real connect. Hand test S31."
+  },
+  {
+   "id": "B38",
+   "title": "Macros: bigger knobs filling the group tile, tablet-size map submenus, name and value on separate lines",
+   "status": "fixed (to test)",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet"
+   ],
+   "upstream": [],
+   "areas": [
+    "area: tablet-mode"
+   ],
+   "note": "Owner 2026-12-03. Landed: suhina/tablet 4644e116, 9a0ddd07, 10d6c8c0. On eitr-x build 2026.12.03.5 and Mac app Suhina-x 2026.12.03.5.app."
+  },
+  {
+   "id": "B39",
+   "title": "X-Table VST3 with Vital's editor (X11, desktop GL) replaces Vial on eitr-x",
+   "status": "fixed (to test)",
+   "where": "eitr",
+   "branches": [],
+   "upstream": [],
+   "areas": [
+    "area: plug-ins"
+   ],
+   "note": "Owner 2026-12-03. EITR.main 41584f60, f2f5c40f, 82d3790f, d5e93ac1. Editor opens from EDITOR, draws, touch, presets. CPU of one core: 15-20% editor closed, 37-48% open."
   }
  ]
 }

@@ -337,6 +337,21 @@
           ],
           "pass": "Both show the number.",
           "report": "Here: pass or fail, and in the note the step numbers that failed with what you saw."
+        },
+        {
+          "id": "S33",
+          "item": "B38, B39 (bigger macros; X-Table instead of Vial), on build 2026.12.03.5",
+          "title": "Macros big and readable; X-Table opens its editor and plays",
+          "where": "eitr-x, Suhina slot, build 2026.12.03.5 (About).",
+          "steps": [
+            "On a track with a device group, open the DEVICE page: the 8 macro knobs fill the group tile height.",
+            "Check each macro shows its name and value on separate lines, not cut to 'MACR...'.",
+            "Long-press a device parameter, open Map to macro > submenu: items are tablet size.",
+            "Put X-Table on a MIDI track, tap EDITOR: Vital's window draws, knobs move by touch, a preset loads, notes play.",
+            "Close the editor and watch the CPU pill while playing."
+          ],
+          "pass": "Macros readable and mappable from the submenu; X-Table editor works and plays without crackles with the editor closed.",
+          "report": "Here: pass or fail per step, and the CPU number with the X-Table editor open and closed."
         }
       ]
     }
