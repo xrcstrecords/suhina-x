@@ -352,6 +352,24 @@
           ],
           "pass": "Every step as written.",
           "report": "Here: pass or fail, and in the note the step numbers that failed with what you saw."
+        },
+        {
+          "id": "S21",
+          "item": "Macros (draft PR #1782) in tablet mode",
+          "title": "Group macros: group a device, map parameters, play them from the group and the deck",
+          "where": "eitr-x, Suhina 54e4a1a4 or later (tablet context menus), tablet mode, a new Untitled project with one MIDI track and a synth on it.",
+          "steps": [
+            "DEVICE page: long-press the synth, choose Group. The synth now sits inside a group.",
+            "Long-press one synth parameter (e.g. cutoff), choose Map to macro > Macro 1. The menu is tablet size and the parameter shows a dot.",
+            "Map a second parameter to Macro 1 and a third to Macro 2.",
+            "The group panel shows its row of 8 macro knobs; Macro 1 and 2 are lit, the others dim.",
+            "Turn Macro 1 while a note plays: both mapped parameters move and you hear it. Dragging a mapped parameter itself does nothing.",
+            "Middle bar KNOBS: the deck knobs are the group's macros; turning knob 1 does the same as step 5.",
+            "Long-press a mapped parameter, choose Unmap from Macro 1: the dot goes, the parameter keeps its value and can be dragged again.",
+            "Save the project, close it, open it again: the remaining mappings and macro values are back."
+          ],
+          "pass": "Every step as written.",
+          "report": "Here: pass or fail, and in the note the step numbers that failed with what you saw."
         }
       ]
     }
