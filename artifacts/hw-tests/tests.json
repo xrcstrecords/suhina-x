@@ -166,17 +166,19 @@
         {
           "id": "S21",
           "item": "Macros (draft PR #1782) in tablet mode",
-          "title": "Group macros: group a device, map parameters, play them from the group and the deck",
-          "where": "eitr-x, Suhina 54e4a1a4 or later (tablet context menus), tablet mode, a new Untitled project with one MIDI track and a synth on it.",
+          "title": "Group macros: map by menu and by moving (MAP), configure a plug-in's shown parameters, device tiles",
+          "where": "eitr-x, Suhina 2026.12.03.1 or later, tablet mode, a new Untitled project with one MIDI track, a synth (OsTIrus or another VST3 plug-in) and one built-in effect after it.",
           "steps": [
-            "DEVICE page: long-press the synth, choose Group. The synth now sits inside a group.",
-            "Long-press one synth parameter (e.g. cutoff), choose Map to macro > Macro 1. The menu is tablet size and the parameter shows a dot.",
-            "Map a second parameter to Macro 1 and a third to Macro 2.",
-            "The group panel shows its row of 8 macro knobs; Macro 1 and 2 are lit, the others dim.",
-            "Turn Macro 1 while a note plays: both mapped parameters move and you hear it. Dragging a mapped parameter itself does nothing.",
-            "Middle bar KNOBS: the deck knobs are the group's macros; turning knob 1 does the same as step 5.",
-            "Long-press a mapped parameter, choose Unmap from Macro 1: the dot goes, the parameter keeps its value and can be dragged again.",
-            "Save the project, close it, open it again: the remaining mappings and macro values are back."
+            "DEVICE page: the devices are tiles that fill the page height. Swipe left/right inside a tile: its parameter pages change (dots under it). Swipe on the page outside the knobs: the chain scrolls (DEVICES a-b / n at the foot). A swipe never moves a knob.",
+            "Long-press the synth's header, choose Group. The group tile shows 8 macro knobs with a MAP button under each.",
+            "Long-press one synth parameter, choose Map to macro > Macro 1: the menu is tablet size, the parameter shows a dot.",
+            "Tap MAP under Macro 2: the page says MOVE A PARAMETER TO MAP TO MACRO 2. Tap MAP again: it cancels. Tap it once more and turn a knob of the synth tile: it is mapped to Macro 2 (the knob itself did not move).",
+            "Tap MAP under Macro 3, tap EDITOR on the synth tile and move a parameter in the plug-in's own window: it is mapped to Macro 3.",
+            "Turn Macro 1, 2 and 3 while a note plays: the mapped parameters move and you hear it. Middle bar KNOBS: the deck knobs are the group's macros.",
+            "Synth tile: tap CONFIGURE, move three parameters in the plug-in's window, tap CONFIGURE again. The synth tile and the deck KNOBS (with the synth selected) show those three, in that order.",
+            "Long-press one of them: Move left / Move right / Remove from shown work.",
+            "Fold the group (its fold button): the group is one compact tile, its devices hidden. Unfold: each device is folded or open as before.",
+            "Save the project under a scratch name, close it, open it again: mappings, macro values, the shown list and the folds are back."
           ],
           "pass": "Every step as written.",
           "report": "Here: pass or fail, and in the note the step numbers that failed with what you saw."
