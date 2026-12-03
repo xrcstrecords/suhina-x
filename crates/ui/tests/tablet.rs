@@ -533,6 +533,20 @@ fn render_the_menu_page_a_settings_page_and_the_start_screen() {
     }
     let mut h = rendered(&mut renderer, false, false);
     shot(&mut h, "start");
+    // Context menus at tablet mode's size: a track's and a clip's on the Launcher, a clip's on the
+    // Arranger.
+    let mut h = rendered(&mut renderer, true, false);
+    for (label, name) in [("Track Bass", "context-track"), ("Select Walk on Bass (scene 2)", "context-clip")] {
+        let at = h.get_by_label(label).rect().center();
+        right_click(&mut h, at);
+        shot(&mut h, name);
+        key(&mut h, egui::Key::Escape);
+    }
+    h.get_by_label("ARRANGE").click();
+    h.run_steps(3);
+    let at = h.get_all_by_label_contains("Walk").next().unwrap().rect().center();
+    right_click(&mut h, at);
+    shot(&mut h, "context-arranger-clip");
 }
 
 /// The window at the tablet's size drawn by the GPU, tablet mode on; with a project open or at
@@ -845,4 +859,55 @@ fn the_device_page_s_add_device_button_opens_the_browser() {
     h.get_by_label("+ DEVICE").click();
     h.run_steps(2);
     assert!(h.state().settings().browser_open, "a second tap leaves the browser open");
+}
+
+/// A right click (a long press on the touch screen) at `pos`.
+fn right_click(h: &mut Harness<'static, App>, pos: egui::Pos2) {
+    h.hover_at(pos);
+    h.step();
+    for pressed in [true, false] {
+        h.input_mut().events.push(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Secondary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.step();
+    }
+    h.run_steps(4);
+}
+
+/// The open egui menu or list's layer, its zoom and where it shows on the screen.
+fn open_menu(h: &Harness<'static, App>) -> (egui::LayerId, f32, egui::Rect) {
+    let layers = h.ctx.memory(|m| m.areas().visible_layer_ids());
+    let menu = layers.into_iter().find(|l| egui::Popup::is_id_open(&h.ctx, l.id)).expect("a menu open");
+    let transform = h.ctx.layer_transform_to_global(menu).unwrap_or_default();
+    let rect = h.ctx.memory(|m| m.area_rect(menu.id)).expect("the menu's rect");
+    (menu, transform.scaling, transform * rect)
+}
+
+/// The owner (12-03): context menus in tablet mode were drawn at the mouse interface's size. A
+/// clip's and a track's menu on the Launcher, and a clip's on the Arranger, come up zoomed as the
+/// dialogs are, next to where they were opened and whole on the screen; a submenu takes the same
+/// zoom, not twice it.
+#[test]
+fn context_menus_take_tablet_mode_s_size() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    let screen = h.ctx.content_rect();
+    let check = |h: &mut Harness<'static, App>, label: &str| {
+        let at = h.get_all_by_label_contains(label).next().unwrap_or_else(|| panic!("{label}")).rect().center();
+        right_click(h, at);
+        let (_, zoom, shown) = open_menu(h);
+        assert!((zoom - suhina_ui::kit::dialog::TABLET_ZOOM).abs() < 0.01, "{label}: zoom {zoom}");
+        assert!(screen.expand(1.0).contains_rect(shown), "{label}: on the screen: {shown:?}");
+        assert!(shown.expand(shown.width()).contains(at), "{label}: near where it opened: {shown:?} {at:?}");
+        key(h, egui::Key::Escape);
+        h.run_steps(2);
+    };
+    check(&mut h, "Select Walk on Bass (scene 2)");
+    check(&mut h, "Track Bass");
+    h.get_by_label("ARRANGE").click();
+    h.run_steps(3);
+    check(&mut h, "Walk");
 }

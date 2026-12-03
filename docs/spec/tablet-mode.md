@@ -238,6 +238,11 @@ it, cut to that or left out: the two never lie over each other.
 The drop-down lists, menus and tooltips that a zoomed part (a page of Settings, a dialog, the
 clip page's column) opens come up zoomed as well, hanging from what opened them and moved in so
 none of them is past an edge of the screen; quick add's list stays in the middle of the screen.
+The context menus and drop-down lists opened from a page drawn at its own size (a right click or
+long press on a track, a clip, a device, a browser row; a drop-down on the device page) come up
+zoomed as the dialogs are (2.2 times), round the point they hang from and kept on the screen, so
+their rows are as big for fingers as the ones above; a submenu takes the zoom of its menu, never
+twice it.
 While the keyboard on the screen is up, they and the dialogs sit above it.
 
 ## Keyboard

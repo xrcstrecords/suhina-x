@@ -4590,7 +4590,9 @@ impl App {
         } else {
             self.page.audio_pending = None;
         }
-        // The lists and dialogs zoomed with tablet mode, kept on the screen and above its keyboard.
+        // The menus opened over tablet mode's pages zoomed for fingers, then the lists and dialogs
+        // zoomed with tablet mode kept on the screen and above its keyboard.
+        self.tablet_zoom_menus(ui.ctx());
         self.tablet_refit(ui.ctx());
         // Tablet mode's keyboard over the deck while a text field has the keys.
         self.tablet_keyboard(ui.ctx());

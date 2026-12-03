@@ -79,6 +79,10 @@ pub(super) struct TabletUi {
     /// The layers of the menus and lists opened from a zoomed part (the browser, the settings
     /// sheet), zoomed with it ([`App::tablet_zoomed`]).
     pub zoomed_layers: std::collections::HashMap<egui::LayerId, egui::emath::TSTransform>,
+    /// The context menus and lists opened from a page drawn at its own size (a track's, a
+    /// clip's, a device's menu), zoomed by [`App::tablet_zoom_menus`]: they keep their zoom,
+    /// not the page's.
+    pub menu_layers: std::collections::HashSet<egui::LayerId>,
     /// The keyboard on the screen, while a text field has the keys.
     pub keyboard: super::tablet_keyboard::KeyboardState,
     /// What the top of the mixer's strips shows.
@@ -136,6 +140,7 @@ impl Default for TabletUi {
             page_rect: Rect::NOTHING,
             dragging: None,
             zoomed_layers: std::collections::HashMap::new(),
+            menu_layers: std::collections::HashSet::new(),
             keyboard: super::tablet_keyboard::KeyboardState::default(),
             mixer_mode: super::tablet_mixer::MixerMode::Mix,
             bank: 0,
@@ -642,13 +647,52 @@ impl App {
     /// before its size is known, then again): each frame, their zoom follows where they hang from.
     fn follow_popups(&mut self, ctx: &egui::Context) {
         for (layer, transform) in &mut self.tablet.zoomed_layers {
+            // A menu zoomed over a page at its own size keeps its zoom ([`App::tablet_zoom_menus`]):
+            // the page under it, its opener, is drawn at 1.
+            let menu = self.tablet.menu_layers.contains(layer);
             if egui::Popup::is_id_open(ctx, layer.id) {
-                let follows = opened_transform(ctx, *layer, transform.scaling, *transform);
+                let follows = match egui::AreaState::load(ctx, layer.id).filter(|_| menu) {
+                    Some(state) => state.pivot_pos.map_or(*transform, |pivot| {
+                        popup_transform(state.rect(), pivot, transform.scaling, ctx.content_rect())
+                    }),
+                    None => opened_transform(ctx, *layer, transform.scaling, *transform),
+                };
                 if follows != *transform {
                     *transform = follows;
                     ctx.set_transform_layer(*layer, follows);
                 }
             }
+        }
+    }
+
+    /// At the end of a frame, while tablet mode shows: every egui menu or list open over a page
+    /// drawn at its own size (a context menu on a track, a clip, a device, a browser row, a
+    /// drop-down) zoomed [`DIALOG_ZOOM`] times round the point it hangs from, so its rows are as
+    /// big for fingers as those of the menus opened from a zoomed part. A submenu takes the zoom
+    /// of the menu it opens from. Menus opened from a zoomed part are left to it (already in
+    /// `zoomed_layers`), so none is zoomed twice; [`App::tablet_refit`] keeps them on the screen.
+    pub(super) fn tablet_zoom_menus(&mut self, ctx: &egui::Context) {
+        if !self.tablet_shows() {
+            return;
+        }
+        let declared = crate::kit::floating::declared(ctx);
+        let open = ctx.memory(|m| m.areas().visible_layer_ids());
+        for layer in open {
+            if layer.order == egui::Order::Background
+                || self.tablet.zoomed_layers.contains_key(&layer)
+                || declared.contains_key(&layer.id)
+                || !egui::Popup::is_id_open(ctx, layer.id)
+            {
+                continue;
+            }
+            let Some(state) = egui::AreaState::load(ctx, layer.id) else { continue };
+            let Some(pivot) = state.pivot_pos else { continue };
+            // Hanging from a zoomed menu (a submenu): that menu's zoom; else tablet mode's.
+            let zoom = opener_zoom(ctx, layer, &state).filter(|zoom| *zoom > 1.0).unwrap_or(DIALOG_ZOOM);
+            let transform = popup_transform(state.rect(), pivot, zoom, ctx.content_rect());
+            ctx.set_transform_layer(layer, transform);
+            self.tablet.zoomed_layers.insert(layer, transform);
+            self.tablet.menu_layers.insert(layer);
         }
     }
 
@@ -717,7 +761,13 @@ impl App {
                 // egui's own lists, menus and tooltips: zoomed round the point they hang from.
                 _ => match egui::AreaState::load(ctx, layer.id).filter(|state| state.pivot_pos.is_some()) {
                     Some(state) => {
-                        let zoom = opener_zoom(ctx, *layer, &state).unwrap_or(base.scaling);
+                        // A menu zoomed over a page at its own size keeps its zoom: its opener
+                        // is drawn at 1.
+                        let zoom = if self.tablet.menu_layers.contains(layer) {
+                            base.scaling
+                        } else {
+                            opener_zoom(ctx, *layer, &state).unwrap_or(base.scaling)
+                        };
                         popup_transform(rect, state.pivot_pos.unwrap_or(rect.min), zoom, room)
                     }
                     None => fit_zoomed(rect, base.scaling, screen, room, false),
@@ -730,6 +780,7 @@ impl App {
     /// Out of tablet mode, the menus and lists once zoomed with a part of it are drawn as they
     /// are again.
     pub(super) fn tablet_unzoom(&mut self, ctx: &egui::Context) {
+        self.tablet.menu_layers.clear();
         for (layer, _) in self.tablet.zoomed_layers.drain() {
             ctx.set_transform_layer(layer, egui::emath::TSTransform::IDENTITY);
         }
