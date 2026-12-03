@@ -1,6 +1,6 @@
 {
   "title": "Suhina hand tests",
-  "updated": "2026-12-03",
+  "updated": "2026-12-04",
   "intro": "Hand tests that only the owner can do. The upstream ones decide when our draft pull requests can be marked ready; the eitr-x ones check the fork on the box. Tick pass, fail or skip, add a note, then press Copy report and paste it to Claude.",
   "groups": [
     {
@@ -339,7 +339,7 @@
           "id": "S35",
           "item": "B41 / PR #1775 review fixes",
           "title": "MIDI routing after the review fixes: same-block, mute, deleted route",
-          "where": "eitr-x, Suhina slot, build from the 2026-12-04 morning report (About).",
+          "where": "eitr-x, Suhina slot, build 2026.12.03.10 (About).",
           "steps": [
             "Track A with a clip, MIDI To = track B (an instrument). Play: B sounds in time with A, at buffer 64 and 128.",
             "Mute A: B goes silent.",
@@ -353,7 +353,7 @@
           "id": "S36",
           "item": "B41 / PR #1782 review fixes",
           "title": "Macros: mapped controls held everywhere, per-axis unmap, randomize leaves mapped params",
-          "where": "eitr-x, Suhina slot, build from the 2026-12-04 morning report (About).",
+          "where": "eitr-x, Suhina slot, build 2026.12.03.10 (About).",
           "steps": [
             "Map an EQ band's frequency to a macro: dragging the band moves only its gain; the mapped control shows the macro's value, greyed.",
             "Map only Y of an X/Y control: its menu names each axis; unmap Y.",

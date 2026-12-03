@@ -1,6 +1,6 @@
 {
  "_about": "Fork-only work of suhina-x, kept by hand from the (untracked) HANDOFF.md. The generator reads it; branch state, upstream issue and PR state and overlaps are filled in live. status: built | in progress | upstream draft | upstream proposed | candidate | backlog | open | fixed (to test) | partial | planned. where: 'fork' = this repository, 'eitr' = EITR.main slot integration.",
- "updated": "2026-12-03",
+ "updated": "2026-12-04",
  "items": [
   {
    "id": "midi-to",
@@ -816,7 +816,7 @@
     "area: devices",
     "area: audio-system"
    ],
-   "note": "2026-12-03 night: #1775 six bot points fixed, ready again (head 05076d2b); #1782 five points fixed, still draft (a5803787). Ported to suhina/tablet 096ed9f5..21dce6c8."
+   "note": "2026-12-03 night: #1775 six bot points fixed, ready again (head 05076d2b); #1782 five points fixed, still draft (a5803787). Ported to suhina/tablet 096ed9f5..21dce6c8. On eitr-x build 2026.12.03.10 (a94b1a67) and Mac app Suhina-x 2026.12.03.10.app."
   }
  ]
 }
