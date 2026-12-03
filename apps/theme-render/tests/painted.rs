@@ -125,6 +125,7 @@ macro_rules! theme_tests {
 // (light), the glass material, and the three themes drawn from their own artwork.
 theme_tests! {
     eitr_dotted => "eitr-dotted",
+    eitr_solid => "eitr-solid",
     nord => "nord",
     suhina_blocks => "suhina-blocks",
     suhina_glass => "suhina-glass",

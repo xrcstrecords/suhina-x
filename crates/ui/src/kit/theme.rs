@@ -288,7 +288,7 @@ macro_rules! folder {
 /// The themes that come with Suhina, Suhina Studio first. Nord and Catppuccin
 /// are popular open palettes (MIT, their licenses in `themes/licenses/`), mapped onto Suhina's
 /// tokens.
-const BUILT_IN_FOLDERS: [BuiltInFolder; 11] = [
+const BUILT_IN_FOLDERS: [BuiltInFolder; 12] = [
     folder!("suhina-studio": "theme.json", "theme.css", "thumbnail.svg", "variants/blue.json", "variants/darker.json", "variants/darkest.json", "variants/forest.json", "variants/light.json"),
     folder!("suhina-light": "theme.json", "theme.css", "thumbnail.svg"),
     folder!("high-contrast": "theme.json", "theme.css", "thumbnail.svg", "variants/light.json"),
@@ -299,6 +299,7 @@ const BUILT_IN_FOLDERS: [BuiltInFolder; 11] = [
     folder!("suhina-sheet": "theme.json", "theme.css", "thumbnail.svg", "assets/folder.svg", "assets/arm.svg", "assets/button.svg", "assets/cue.svg", "assets/fader.cap.svg", "assets/fader.rail.svg", "assets/knob.body.svg", "assets/knob.pointer.svg", "assets/meter.svg", "assets/play.svg", "assets/record.svg", "assets/solo.svg", "assets/stop.svg", "assets/track.audio.svg", "assets/track.body.svg", "assets/track.midi.svg", "assets/track.name.svg"),
     folder!("suhina-meadow": "theme.json", "theme.css", "thumbnail.svg", "background.png", "assets/folder.svg", "assets/arm.svg", "assets/button.svg", "assets/cue.svg", "assets/fader.cap.svg", "assets/fader.rail.svg", "assets/knob.body.svg", "assets/knob.pointer.svg", "assets/meter.svg", "assets/play.svg", "assets/record.svg", "assets/solo.svg", "assets/stop.svg", "assets/track.audio.svg", "assets/track.body.svg", "assets/track.midi.svg", "assets/track.name.svg"),
     folder!("eitr-dotted": "theme.json", "theme.css", "thumbnail.svg"),
+    folder!("eitr-solid": "theme.json", "theme.css", "thumbnail.svg"),
     folder!("suhina-blocks": "theme.json", "theme.css", "thumbnail.svg", "assets/folder.svg", "assets/arm.svg", "assets/button.svg", "assets/cue.svg", "assets/fader.cap.svg", "assets/fader.rail.svg", "assets/knob.body.svg", "assets/knob.pointer.svg", "assets/meter.svg", "assets/play.svg", "assets/record.svg", "assets/solo.svg", "assets/stop.svg", "assets/track.audio.svg", "assets/track.body.svg", "assets/track.midi.svg", "assets/track.name.svg"),
 ];
 

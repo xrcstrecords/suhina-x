@@ -290,7 +290,7 @@ fn a_color_change_such_as_the_window_s_opacity_reaches_the_root_visuals() {
 /// them, and with its sheet taken away is the palette's too.
 #[test]
 fn with_no_rule_the_root_visuals_are_the_palettes_in_every_built_in_theme() {
-    let with_rules = ["suhina-sheet", "suhina-meadow", "suhina-blocks", "eitr-dotted"];
+    let with_rules = ["suhina-sheet", "suhina-meadow", "suhina-blocks", "eitr-dotted", "eitr-solid"];
     let mut themes: Vec<(String, theme::Theme)> =
         theme::built_in_themes().into_iter().map(|(id, theme)| (id.to_owned(), theme)).collect();
     themes.extend(theme::built_in_variants());

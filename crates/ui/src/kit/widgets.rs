@@ -1906,7 +1906,9 @@ pub fn knob_lit(
 }
 
 /// A knob drawn as a ring of dots with a needle, where the sheet gives `knob-ring` a dotted border
-/// (`knob-ring { border-style: dotted; }`) and the theme no body artwork: 13 square dots round
+/// (`knob-ring { border-style: dotted; }`), or as a solid arc where it gives a solid one with a
+/// color (`knob-ring { border-style: solid; border-color: ...; }`), and the theme no body
+/// artwork: 13 square dots (or the arc) round
 /// 270°, lit up to `position` in `lit` (the knob's `accent-color`), the others in `knob-ring`'s
 /// `border-color`, and a needle from the center in `knob-pointer`'s `color`. `false` when the
 /// sheet does not ask for it, so the caller draws its own knob.
@@ -1921,21 +1923,39 @@ fn dotted_knob(
     use suhina_style::{property::Property, value::Value};
     // Looked up, not entered: a knob drawn natively adds no element to the tree for its ring.
     let Some(style) = super::element::KNOB_RING.look().style().cloned() else { return false };
-    if style.value(Property::BorderStyle) != Value::Keyword("dotted") {
-        return false;
-    }
+    // `solid` counts only with an authored `border-color`: `solid` is every element's initial
+    // border style, so a sheet without a `knob-ring` rule keeps its own knob.
+    let solid = match style.value(Property::BorderStyle) {
+        Value::Keyword("dotted") => false,
+        Value::Keyword("solid") if style.authored.border => true,
+        _ => return false,
+    };
     let unlit = style.border;
-    let shape = super::native_css::dot_shape(&style);
-    const DOTS: usize = 13;
     let position = position.clamp(0.0, 1.0);
     let value = -135.0 + 270.0 * position;
     let dot = (size * 0.08).max(1.5);
-    for index in 0..DOTS {
-        let degrees = -135.0 + 270.0 * index as f32 / (DOTS - 1) as f32;
+    let radius = size * 0.38;
+    let at = |degrees: f32| {
         let angle = degrees.to_radians();
-        let at = center + Vec2::new(angle.sin(), -angle.cos()) * size * 0.38;
-        let color = if degrees <= value + 0.1 { lit } else { unlit };
-        super::native_css::dot(painter, at, dot, color, shape);
+        center + Vec2::new(angle.sin(), -angle.cos()) * radius
+    };
+    if solid {
+        // The same ring as one solid line, as wide as a dot: unlit round 270°, lit up to the value.
+        let arc = |from: f32, to: f32, color: Color32| {
+            let steps = (((to - from) / 270.0) * 48.0).ceil().max(1.0) as usize;
+            let points: Vec<Pos2> = (0..=steps).map(|i| at(from + (to - from) * i as f32 / steps as f32)).collect();
+            painter.add(egui::Shape::line(points, Stroke::new(dot, color)));
+        };
+        arc(-135.0, 135.0, unlit);
+        arc(-135.0, value, lit);
+    } else {
+        let shape = super::native_css::dot_shape(&style);
+        const DOTS: usize = 13;
+        for index in 0..DOTS {
+            let degrees = -135.0 + 270.0 * index as f32 / (DOTS - 1) as f32;
+            let color = if degrees <= value + 0.1 { lit } else { unlit };
+            super::native_css::dot(painter, at(degrees), dot, color, shape);
+        }
     }
     let angle = value.to_radians();
     let tip = center + Vec2::new(angle.sin(), -angle.cos()) * size * 0.22;

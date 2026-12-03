@@ -1,6 +1,6 @@
 ---
 description: Tablet mode, a touch frame of pages, a top bar, a middle bar and a deck around Suhina's own views, and the EITR Dotted theme
-read_when: tablet mode, touch screen, deck, pads, chords, project key, tablet mixer, multitouch, keys, menu grid, project sheet, EITR Dotted, device fold
+read_when: tablet mode, touch screen, deck, pads, chords, project key, tablet mixer, multitouch, keys, menu grid, project sheet, EITR Dotted, EITR Solid, device fold
 type: spec
 status: draft
 last_verified: 2026-12-01
@@ -13,6 +13,7 @@ covers:
   - crates/ui/src/app/tablet_sheets.rs
   - crates/ui/src/settings/tablet_settings.rs
   - crates/ui/themes/eitr-dotted/theme.css
+  - crates/ui/themes/eitr-solid/theme.css
 ---
 
 # Tablet mode
@@ -307,6 +308,11 @@ sharp square on the pixel grid, as EITR's own panels draw them: the dotted outli
 rows with square corners, a knob's dots and a meter's. Other themes' dots are round (the initial
 value). With the scale highlighted, the scale's rows are a clear blue on the black
 (`piano-row[kind="scale"]`, the root's brighter `piano-row[kind="root"]`).
+The built-in theme **EITR Solid** is EITR Dotted with every dotted line drawn solid
+(`border-style: solid` where EITR Dotted says `dotted`, nothing else changed): its knobs' rings are
+one solid arc, lit up to the value (`knob-ring { border-style: solid; border-color: ...; }`; a
+solid ring needs the `border-color`, as `solid` is every element's initial border style), and its
+meters stay columns of dots. A test keeps its rules equal to EITR Dotted's with `dotted` swapped.
 
 ## Not yet
 

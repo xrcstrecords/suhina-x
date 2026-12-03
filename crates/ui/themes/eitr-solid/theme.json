@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "name": "EITR Solid",
+  "author": "The Suhina contributors",
+  "description": "EITR Dotted with every dotted line drawn solid: a black ground with outlines in each track's color, a white fill on what is on, in Chakra Petch: made for tablet mode on a touch screen.",
+  "swatch": "var(--window-background)",
+  "color-scheme": "dark"
+}

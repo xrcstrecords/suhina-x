@@ -668,3 +668,29 @@ fn a_themes_colors_are_suhina_studios_with_its_own_over_them() {
     }
     assert_eq!(theme.color("not-a-token"), Color32::TRANSPARENT);
 }
+
+/// EITR Solid is EITR Dotted with every dotted line drawn solid: its rules are EITR Dotted's with
+/// `dotted` swapped for `solid`, nothing else, and it comes with Suhina under its own name.
+#[test]
+fn eitr_solid_is_eitr_dotted_with_solid_lines() {
+    fn rules(css: &str) -> String {
+        let mut out = String::new();
+        let mut rest = css;
+        while let Some(start) = rest.find("/*") {
+            out.push_str(&rest[..start]);
+            rest = rest[start..].find("*/").map_or("", |end| &rest[start + end + 2..]);
+        }
+        out.push_str(rest);
+        out.lines().map(str::trim_end).filter(|line| !line.trim().is_empty()).collect::<Vec<_>>().join("\n")
+    }
+    let dotted = rules(include_str!("../../themes/eitr-dotted/theme.css"));
+    let solid = rules(include_str!("../../themes/eitr-solid/theme.css"));
+    assert!(dotted.contains("dotted"));
+    assert!(!solid.contains("dotted"), "a dotted line left in EITR Solid");
+    let expected = dotted.replace("dotted", "solid").replace("label: \"Dotted lines\"", "label: \"Lines\"");
+    assert_eq!(solid, expected);
+    let themes = built_in_themes();
+    let name = |id: &str| themes.iter().find(|(key, _)| *key == id).map(|(_, theme)| theme.name.clone());
+    assert_eq!(name("eitr-dotted").as_deref(), Some("EITR Dotted"));
+    assert_eq!(name("eitr-solid").as_deref(), Some("EITR Solid"));
+}
