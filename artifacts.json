@@ -13,8 +13,8 @@
   "sync": "Rebuild from live upstream (gh + git fetch upstream next), publish to the URL, artifacts stamp masterplan; fork-items.json follows HANDOFF.md",
   "nudge": true,
   "published": {
-   "commit": "7b64ede1",
-   "at": "2026-12-03T00:49:51+01:00",
+   "commit": "38ddc753",
+   "at": "2026-12-03T01:41:06+01:00",
    "host": "XMBP14"
   }
  },
