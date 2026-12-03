@@ -673,7 +673,9 @@ fn move_selection(state: &mut BrowserState, step: isize) {
         let item = row.item.clone();
         state.anchor = Some(next);
         state.select(vec![item]);
-        state.scroll = state.scroll.min(next as f32 * ROW).max(next as f32 * ROW - ROW * 8.0);
+        // Kept in view: the list shows `list_view` points (eight rows before it was drawn).
+        let view = if state.list_view > ROW { state.list_view } else { ROW * 9.0 };
+        state.scroll = state.scroll.min(next as f32 * ROW).max((next + 1) as f32 * ROW - view);
     }
 }
 
@@ -1237,6 +1239,8 @@ fn results_view(
     // Scrolling with the wheel over the list.
     let content = rows.len() as f32 * ROW;
     let max_scroll = (content - area.height()).max(0.0);
+    // How much of the list shows, for the keys to keep the selected row in view.
+    state.list_view = area.height();
     if ui.rect_contains_pointer(area) {
         let wheel = ui.input(|i| i.smooth_scroll_delta.y);
         state.scroll -= wheel;

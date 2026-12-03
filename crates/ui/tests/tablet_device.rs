@@ -169,6 +169,24 @@ fn a_long_press_on_a_parameter_opens_its_menu_with_map_to_macro() {
     assert_eq!(before, None, "holding the knob still did not move it");
 }
 
+/// A long press on a tile's name opens the device's own menu: Group, Remove device and the rest.
+#[test]
+fn a_long_press_on_a_tiles_name_opens_the_device_menu() {
+    let mut renderer = engine();
+    let mut h = device_page(&mut renderer, false);
+    let at = h.get_by_label("Device Compressor").rect().center();
+    finger(&mut h, egui::TouchPhase::Start, at);
+    h.step();
+    for _ in 0..5 {
+        finger(&mut h, egui::TouchPhase::Move, at);
+        h.step();
+    }
+    finger(&mut h, egui::TouchPhase::End, at);
+    h.run_steps(2);
+    assert!(h.query_by_label_contains("Group").is_some(), "the device's menu offers Group");
+    assert!(h.query_by_label_contains("Remove device").is_some());
+}
+
 #[test]
 fn a_swipe_turns_a_tiles_pages_and_the_chain_without_moving_a_knob() {
     let mut renderer = engine();

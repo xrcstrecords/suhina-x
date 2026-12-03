@@ -406,6 +406,8 @@ pub struct BrowserState {
     /// A row of the list was pressed last, not anything outside the browser: the arrow keys move
     /// through the list.
     pub list_focused: bool,
+    /// The height of the list as the last frame drew it.
+    pub(crate) list_view: f32,
     /// Tablet mode's D-pad is on the sidebar (the places and the library's kinds), not the list:
     /// Shift and Left or Right move between them.
     pub side_focused: bool,
@@ -531,6 +533,7 @@ impl Default for BrowserState {
             select_search: false,
             search_focused: false,
             list_focused: false,
+            list_view: 0.0,
             side_focused: false,
             side_step: None,
             side_rows: Vec::new(),

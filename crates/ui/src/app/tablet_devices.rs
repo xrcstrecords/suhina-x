@@ -453,8 +453,10 @@ fn dots(painter: &egui::Painter, rect: Rect, count: usize, lit: std::ops::Range<
     let ink = el::LABEL.enter().color();
     let dim = detail_view::hint_ink();
     let step = 16.0_f32;
-    let shown = count.min(32);
     let text_width = 9.0 * words.len() as f32;
+    // More pages than fit the row: the words alone ("3/37") say where it is.
+    let room = ((rect.width() - text_width - 8.0) / step).floor().max(0.0) as usize;
+    let shown = if count > room { 0 } else { count };
     let width = step * shown as f32 + text_width;
     let mut x = rect.center().x - width / 2.0 + step / 2.0;
     for i in 0..shown {
@@ -527,6 +529,33 @@ fn draw_tile(
     }
     let name_rect = Rect::from_min_max(Pos2::new(power.right() + 8.0, header.top()), Pos2::new(right, header.bottom()));
     widgets::text_in(painter, name_rect, Align2::LEFT_CENTER, &device.name.to_uppercase(), font(), ink);
+    // A long press (or a right click) on the name: the device's menu, as the device panel has it
+    // (group, fold, remove, presets, and for a plug-in Configure).
+    let named = ui.interact(name_rect, Id::unique(("tile-name", track.0, &device.at)), Sense::click());
+    named.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Device {}", device.name)));
+    egui::Popup::context_menu(&named).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        crate::interaction::menus::device_menu(
+            ui,
+            track,
+            &device.at,
+            device.group.as_ref().map(|g| g.branches.len()),
+            device.is_builtin,
+            &device.name,
+            device.sidechain.as_ref(),
+            actions,
+        );
+        if device.plugin.is_some() {
+            let shown = device.macros.shown.as_ref().is_some_and(|s| !s.is_empty());
+            crate::kit::menu::separator(ui);
+            if crate::kit::menu::entry(ui, "Show every parameter", None, shown).clicked() {
+                actions.push(Action::new(
+                    "device.setShownParams",
+                    json!({ "track": track.0, "device": device.at.value(), "ids": [] }),
+                ));
+                ui.close();
+            }
+        }
+    });
 
     let group = device.group.as_ref();
     let body = body_of(rect, group.is_some());
