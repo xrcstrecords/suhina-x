@@ -309,6 +309,9 @@ pub struct Session {
     /// The same moves wherever the plug-in is, inside device groups too (track, the device's
     /// path, parameter id): what macro learn and Configure listen to.
     pub(crate) moved: Vec<(suhina_model::TrackId, Vec<usize>, u32)>,
+    /// The plug-in parameters a macro maps whose editor moves the last frame sent back, with the
+    /// value each reported (`devices::macro_restores`).
+    pub(crate) macro_restored: Vec<(u64, u32, f64)>,
     /// When the project was last backed up and where (`backup.rs`).
     pub(crate) backup: backup::SessionBackups,
     pub(crate) live: live_input::LiveInput,
@@ -384,6 +387,7 @@ impl Session {
             sync: player_sync::PlayerSync::default(),
             touched: Vec::new(),
             moved: Vec::new(),
+            macro_restored: Vec::new(),
             backup: backup::SessionBackups::default(),
             live: live_input::LiveInput::default(),
             take_solo: None,
