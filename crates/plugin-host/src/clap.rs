@@ -115,7 +115,10 @@ struct ClapEditor {
     resized: Option<crate::window::Size>,
     /// The size the editor opened at: its shape, which a larger window keeps.
     base: crate::window::Size,
-    /// The content scale last given a fixed editor (1 until a larger window asked for one).
+    /// The smallest size a resizable editor takes at 1 (its base when it does not say): the
+    /// layout a set content scale must still fit in the window.
+    least: crate::window::Size,
+    /// The content scale last given the editor (1 until a larger window or a set scale asked).
     scale: f64,
 }
 
@@ -660,7 +663,16 @@ impl ClapPlugin {
             width: ((f64::from(size.width) / scale).round() as u32).max(1),
             height: ((f64::from(size.height) / scale).round() as u32).max(1),
         };
-        self.editor = Some(ClapEditor { window, size, resizable, resized: None, base, scale });
+        // The smallest size it takes, at 1: a plug-in may open at the size it was given last.
+        let least = if resizable {
+            gui.adjust_size(&handle, GuiSize { width: 1, height: 1 }).map_or(base, |got| crate::window::Size {
+                width: ((f64::from(got.width) / scale).round() as u32).clamp(1, base.width),
+                height: ((f64::from(got.height) / scale).round() as u32).clamp(1, base.height),
+            })
+        } else {
+            base
+        };
+        self.editor = Some(ClapEditor { window, size, resizable, resized: None, base, least, scale });
         Ok(size)
     }
 
@@ -741,7 +753,7 @@ impl ClapPlugin {
                     if editor.resizable {
                         // Drawn at the set content scale (less when its layout would not fit),
                         // so its words and controls grow with the room, not only its canvas.
-                        let scale = crate::window::resizable_scale(editor.base, now);
+                        let scale = crate::window::resizable_scale(editor.least, now);
                         if (scale - editor.scale).abs() > 0.01 && gui.set_scale(&handle, scale).is_ok() {
                             editor.scale = scale;
                         }

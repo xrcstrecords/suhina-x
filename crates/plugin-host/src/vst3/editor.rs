@@ -109,6 +109,19 @@ impl IPlugFrameTrait for Frame {
     }
 }
 
+/// The smallest size a resizable `view` takes (it constrains a 1 by 1 rectangle), at most
+/// `base`; `base` when it does not answer. A plug-in remembers the size it was given last
+/// (DecentSampler), so the size it opens at may be a whole screen.
+fn least_size(view: &ComPtr<IPlugView>, base: Size) -> Size {
+    let mut rect = ViewRect { left: 0, top: 0, right: 1, bottom: 1 };
+    // SAFETY: a live view, asked which size it takes for a rectangle.
+    if unsafe { view.checkSizeConstraint(&mut rect) } != kResultOk {
+        return base;
+    }
+    let least = size_of(&rect);
+    Size { width: least.width.min(base.width), height: least.height.min(base.height) }
+}
+
 fn size_of(rect: &ViewRect) -> Size {
     let span = |from: i32, to: i32| u32::try_from(to.saturating_sub(from)).unwrap_or(0).clamp(1, 16_384);
     Size { width: span(rect.left, rect.right), height: span(rect.top, rect.bottom) }
@@ -126,6 +139,9 @@ pub(crate) struct Editor {
     resized: Option<Size>,
     /// The size the editor opened at: its shape, which a larger window keeps.
     base: Size,
+    /// The smallest size a resizable view takes at 1 (its base when it does not say): the
+    /// layout a set content scale must still fit in the window.
+    least: Size,
     /// The content scale last given the view (1 until a larger window or a set scale asked for one).
     scale: f64,
 }
@@ -159,6 +175,7 @@ impl Editor {
         let base = size;
         // SAFETY: a live view.
         let resizable = unsafe { view.canResize() } == kResultTrue && mode == window::Mode::Floating;
+        let least = if resizable { least_size(&view, base) } else { base };
         let window = Window::open_as(mode, title, size, resizable)?;
         let frame = ComWrapper::new(Frame {
             window: window.id(),
@@ -205,7 +222,7 @@ impl Editor {
                 }
             }
         }
-        Ok(Self { view, frame, window, size, resizable, resized: None, base, scale })
+        Ok(Self { view, frame, window, size, resizable, resized: None, base, least, scale })
     }
 
     pub(crate) fn size(&self) -> Size {
@@ -262,7 +279,7 @@ impl Editor {
             let content = if self.resizable {
                 // Drawn at the set content scale (less when its layout would not fit), so
                 // its words and controls grow with the room, not only its canvas.
-                let _ = self.scale_to(window::resizable_scale(self.base, now));
+                let _ = self.scale_to(window::resizable_scale(self.least, now));
                 let fit = window::fit_aspect(self.base, now);
                 let mut rect = ViewRect {
                     left: 0,
