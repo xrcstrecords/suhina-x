@@ -695,14 +695,27 @@ impl App {
             if layer.order == egui::Order::Background
                 || self.tablet.zoomed_layers.contains_key(&layer)
                 || declared.contains_key(&layer.id)
-                || !egui::Popup::is_id_open(ctx, layer.id)
             {
                 continue;
             }
             let Some(state) = egui::AreaState::load(ctx, layer.id) else { continue };
             let Some(pivot) = state.pivot_pos else { continue };
-            // Hanging from a zoomed menu (a submenu): that menu's zoom; else tablet mode's.
-            let zoom = opener_zoom(ctx, layer, &state).filter(|zoom| *zoom > 1.0).unwrap_or(DIALOG_ZOOM);
+            // Hanging from a zoomed menu (a submenu): that menu's zoom; else tablet mode's. egui
+            // keeps a submenu open in its menu's state, not as an open popup, so a submenu is
+            // known by the zoomed menu it hangs from, beside its corner (egui puts it at the
+            // right of its entry, or at the left where it would not fit). The menu's zoom is the one this app gave
+            // it: in the middle of a frame egui has none for it yet.
+            let opened = [Vec2::new(-2.0, 0.0), Vec2::new(2.0, 0.0)]
+                .into_iter()
+                .filter_map(|side| ctx.layer_id_at(pivot + side).filter(|menu| *menu != layer))
+                .find_map(|menu| self.tablet.zoomed_layers.get(&menu))
+                .map(|transform| transform.scaling)
+                .filter(|zoom| *zoom > 1.0);
+            if opened.is_none() && !egui::Popup::is_id_open(ctx, layer.id) {
+                continue;
+            }
+            let zoom =
+                opened.or_else(|| opener_zoom(ctx, layer, &state).filter(|zoom| *zoom > 1.0)).unwrap_or(DIALOG_ZOOM);
             let zoom = menu_zoom(zoom, state.rect(), ctx.content_rect());
             let transform = popup_transform(state.rect(), pivot, zoom, ctx.content_rect());
             ctx.set_transform_layer(layer, transform);

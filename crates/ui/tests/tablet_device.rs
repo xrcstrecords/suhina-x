@@ -175,6 +175,42 @@ fn a_long_press_on_a_parameter_opens_its_menu_with_map_to_macro() {
 }
 
 /// A long press on a tile's name opens the device's own menu: Group, Remove device and the rest.
+/// The owner (12-03): a parameter's long-press menu came up big, but its submenu Map to macro ▸
+/// Macro 1 … 8 at the mouse interface's size. Every menu open, the submenu too, is zoomed as the
+/// first one is, and shows whole on the screen.
+#[test]
+fn a_submenu_takes_its_menus_tablet_size() {
+    let mut renderer = engine();
+    let mut h = device_page_of(&mut renderer, false, 760.0);
+    let screen = h.ctx.content_rect();
+    let at = h.get_all_by_label("Drive").next().expect("Drive").rect().center();
+    finger(&mut h, egui::TouchPhase::Start, at);
+    h.step();
+    for _ in 0..5 {
+        finger(&mut h, egui::TouchPhase::Move, at);
+        h.step();
+    }
+    finger(&mut h, egui::TouchPhase::End, at);
+    h.run_steps(3);
+    let entry = h.get_all_by_label("Map to macro").last().expect("Map to macro").rect().center();
+    h.hover_at(entry);
+    h.run_steps(4);
+    assert!(h.get_all_by_label("Macro 8").count() >= 2, "the submenu is open");
+    let layers = h.ctx.memory(|m| m.areas().visible_layer_ids());
+    let menus: Vec<_> = layers
+        .into_iter()
+        .filter(|l| l.order != egui::Order::Background)
+        .filter_map(|l| Some((l, h.ctx.memory(|m| m.area_rect(l.id))?)))
+        .filter(|(l, _)| l.order == egui::Order::Foreground || l.order == egui::Order::Tooltip)
+        .collect();
+    assert!(menus.len() >= 2, "the menu and its submenu: {menus:?}");
+    for (layer, rect) in menus {
+        let t = h.ctx.layer_transform_to_global(layer).unwrap_or_default();
+        assert!(t.scaling > 1.5, "{layer:?} zoomed for fingers: {}", t.scaling);
+        assert!(screen.expand(1.0).contains_rect(t * rect), "{layer:?} on the screen: {:?}", t * rect);
+    }
+}
+
 #[test]
 fn a_long_press_on_a_tiles_name_opens_the_device_menu() {
     let mut renderer = engine();
