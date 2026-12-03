@@ -167,7 +167,7 @@
           "id": "S21",
           "item": "Macros (draft PR #1782) in tablet mode",
           "title": "Group macros: map by menu and by moving (MAP), configure a plug-in's shown parameters, device tiles",
-          "where": "eitr-x, Suhina 2026.12.03.1 or later, tablet mode, a new Untitled project with one MIDI track, a synth (OsTIrus or another VST3 plug-in) and one built-in effect after it.",
+          "where": "eitr-x, Suhina 2026.12.03.3 or later, tablet mode, a new Untitled project with one MIDI track, a synth (OsTIrus or another VST3 plug-in) and one built-in effect after it.",
           "steps": [
             "DEVICE page: the devices are tiles that fill the page height. Swipe left/right inside a tile: its parameter pages change (dots under it). Swipe on the page outside the knobs: the chain scrolls (DEVICES a-b / n at the foot). A swipe never moves a knob.",
             "Long-press the synth's header, choose Group. The group tile shows 8 macro knobs with a MAP button under each.",
