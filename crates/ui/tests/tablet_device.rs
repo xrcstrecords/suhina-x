@@ -45,16 +45,18 @@ fn engine() -> Renderer {
 
 /// The window at the tablet's 1920 by 1080, tablet mode on, on the DEVICE page; `gpu` draws it.
 fn device_page(renderer: &mut Renderer, gpu: bool) -> Harness<'static, App> {
+    device_page_of(renderer, gpu, if gpu { 880.0 } else { 1080.0 })
+}
+
+/// [`device_page`] in a window `height` tall.
+fn device_page_of(renderer: &mut Renderer, gpu: bool, height: f32) -> Harness<'static, App> {
     let mut session = Session::new(project());
     session.attach_player(suhina_session::Player::new(renderer.controller(), None));
     let mut app = App::new();
     app.set_browser_open(false);
     app.set_session(session, &[]);
-    let builder = Harness::builder()
-        .allow_missing_glyphs()
-        .with_size((1920.0, if gpu { 880.0 } else { 1080.0 }))
-        .with_step_dt(0.25)
-        .with_max_steps(4);
+    let builder =
+        Harness::builder().allow_missing_glyphs().with_size((1920.0, height)).with_step_dt(0.25).with_max_steps(4);
     let builder = if gpu { builder.wgpu() } else { builder };
     let mut h = builder.build_ui_state(|ui, app: &mut App| app.ui(ui), app);
     theme::install(&h.ctx);
@@ -245,6 +247,24 @@ fn map_then_a_turned_knob_maps_it_to_the_macro_and_a_second_tap_cancels() {
     let drive = h.get_by_label("Drive").rect().center();
     drag(&mut h, drive, drive - egui::vec2(0.0, 80.0), 4);
     assert_eq!(group_of(&project_of(&h)).macros.iter().map(|m| m.mappings.len()).sum::<usize>(), 1);
+}
+
+/// On a short page (the deck and its rows under it, as on eitr-x) a macro's knob still takes its
+/// cell's height, and its MAP sits inside the knob's cell, big enough for a finger.
+#[test]
+fn a_short_pages_macros_are_big_knobs_with_map_in_their_foot() {
+    let mut renderer = engine();
+    let mut h = device_page_of(&mut renderer, false, 760.0);
+    h.get_by_label("Device Overdrive").click();
+    h.run_steps(2);
+    let knob = h.get_by_label("Macro 1").rect();
+    let map = h.get_by_label("MAP Macro 1 of Crush").rect();
+    assert!(knob.height() >= 125.0, "a big macro knob: {knob:?}");
+    assert!(knob.contains_rect(map), "MAP in the knob's cell: {map:?} {knob:?}");
+    assert!(map.height() >= 30.0 && map.width() >= 64.0, "MAP a finger hits: {map:?}");
+    h.get_by_label("MAP Macro 1 of Crush").click();
+    h.run_steps(2);
+    assert!(h.query_by_label_contains("MOVE A PARAMETER TO MAP TO MACRO 1").is_some(), "MAP still answers");
 }
 
 /// MAP answers a finger's tap as it does a click (on eitr-x it did not at first).

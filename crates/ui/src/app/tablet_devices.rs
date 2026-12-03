@@ -32,6 +32,8 @@ const GAP: f32 = 10.0;
 const FOOT: f32 = 34.0;
 /// A folded device's tile.
 const FOLDED: f32 = 72.0;
+/// The room one group branch's button takes in a tile's header.
+const BRANCH_W: f32 = 104.0;
 /// How far a finger goes before it counts, in points: up or down for a knob, sideways for a
 /// swipe (which must also go at least twice as far sideways as up or down).
 pub(crate) const KNOB_START: f32 = 12.0;
@@ -509,6 +511,19 @@ fn draw_tile(
         ));
     }
     let mut right = header.right();
+    // A group's branches go to the right of its header when they fit there, so its macros get
+    // the tile's whole height; else they take a row at its foot.
+    let branches_up = device.group.as_ref().is_some_and(|g| {
+        let want = BRANCH_W * g.branches.len().max(1) as f32;
+        want <= header.width() * 0.6
+    });
+    if let (Some(group), true) = (device.group.as_ref(), branches_up) {
+        let want = BRANCH_W * group.branches.len().max(1) as f32;
+        let row =
+            Rect::from_min_max(Pos2::new(right - want, header.top() + 4.0), Pos2::new(right, header.bottom() - 4.0));
+        branch_buttons(ui, row, track, device, group);
+        right = row.left() - 6.0;
+    }
     if device.plugin.is_some() {
         let configuring = learn.configures(track, &device.at.0);
         for (word, on) in [("EDITOR", false), ("CONFIGURE", configuring)] {
@@ -558,13 +573,23 @@ fn draw_tile(
     });
 
     let group = device.group.as_ref();
-    let body = body_of(rect, group.is_some());
+    let body = body_of(rect, group.is_some() && !branches_up);
     let dots_rect = Rect::from_min_max(
         Pos2::new(content.left(), rect.bottom() - DOTS),
         Pos2::new(content.right(), rect.bottom() - 2.0),
     );
     match group {
-        Some(group) => group_body(ui, painter, body, rect, track, device, group, learn, turning, actions),
+        Some(group) => {
+            group_body(ui, painter, body, track, device, group, learn, turning, actions);
+            if !branches_up {
+                let row = Rect::from_min_max(
+                    Pos2::new(rect.left() + 10.0, body.bottom() + 6.0),
+                    Pos2::new(rect.right() - 10.0, rect.bottom() - DOTS - 4.0),
+                );
+                branch_buttons(ui, row, track, device, group);
+            }
+            dots(painter, dots_rect, 1, 0..1, "MACROS");
+        }
         None => {
             let parameters = tile_parameters(device);
             let count = pages(parameters.len());
@@ -652,14 +677,13 @@ fn parameter_knob(
     });
 }
 
-/// A group's tile body: its eight macros, each a knob with a MAP button under it, and its
-/// branches along its foot (a tap shows a branch's devices after the group).
+/// A group's tile body: its eight macros, each a knob as tall as its cell with a MAP button in
+/// the open foot of its ring.
 #[allow(clippy::too_many_arguments)]
 fn group_body(
     ui: &Ui,
     painter: &egui::Painter,
     body: Rect,
-    rect: Rect,
     track: TrackId,
     device: &DeviceBox,
     group: &GroupBox,
@@ -675,56 +699,42 @@ fn group_body(
             Some((knob, travel)) if knob == slot => travel,
             _ => m.value,
         };
-        // Short cells (a page with the deck and its rows, as on eitr-x) take a smaller MAP and words.
-        let compact = cell.height() < 190.0;
-        let (map_h, value_h, name_h) = if compact { (36.0, 0.0, 22.0) } else { (48.0, 26.0, 26.0) };
-        let knob_area = Rect::from_min_max(cell.min, Pos2::new(cell.max.x, cell.max.y - map_h - 4.0));
+        // The knob takes the cell's whole height under one line of words (its name left, its
+        // value right); MAP sits in the gap at the foot of the knob's ring, so even the short cells
+        // of a page with the deck and its rows (as on eitr-x) get a big knob.
+        let name_h = if cell.height() < 190.0 { 24.0 } else { 28.0 };
         let id = Id::unique(("tile-macro", track.0, &device.at, slot));
-        let response = ui.interact(knob_area.shrink(4.0), id, Sense::click());
+        let response = ui.interact(cell.shrink(4.0), id, Sense::click());
         response.widget_info(|| {
             let mut info = egui::WidgetInfo::labeled(egui::Role::Slider, true, &m.name);
             info.value = Some(travel);
             info
         });
-        let name_rect = Rect::from_min_size(cell.min + Vec2::new(4.0, 2.0), Vec2::new(cell.width() - 8.0, name_h));
-        widgets::text_in(painter, name_rect, Align2::CENTER_CENTER, &m.name.to_uppercase(), font(), label.color());
-        // Compact: the value goes right of MAP, the knob takes the rest.
-        let value_rect = if compact {
-            Rect::from_min_max(
-                Pos2::new(cell.left() + cell.width() * 0.55, cell.bottom() - map_h),
-                Pos2::new(cell.right() - 4.0, cell.bottom() - 4.0),
-            )
-        } else {
-            Rect::from_min_max(
-                Pos2::new(cell.left(), knob_area.bottom() - value_h),
-                Pos2::new(cell.right(), knob_area.bottom()),
-            )
+        let words = Rect::from_min_size(cell.min + Vec2::new(8.0, 2.0), Vec2::new(cell.width() - 16.0, name_h));
+        // Its value, and how many parameters it maps once it maps some.
+        let value = match m.mappings {
+            0 => format!("{:.0}%", travel * 100.0),
+            n => format!("{:.0}% · {n}", travel * 100.0),
         };
-        let room = Rect::from_min_max(
-            Pos2::new(cell.left(), name_rect.bottom()),
-            Pos2::new(cell.right(), if compact { knob_area.bottom() } else { value_rect.top() }),
-        );
-        let size = (room.height() - 2.0).min(cell.width() - 16.0).max(16.0);
+        let value_w = 9.0 * value.len() as f32 + 8.0;
+        let name_rect = Rect::from_min_max(words.min, Pos2::new(words.right() - value_w, words.bottom()));
+        let value_rect = Rect::from_min_max(Pos2::new(words.right() - value_w, words.top()), words.max);
+        widgets::text_in(painter, name_rect, Align2::LEFT_CENTER, &m.name.to_uppercase(), font(), label.color());
+        widgets::text_in(painter, value_rect, Align2::RIGHT_CENTER, &value, font(), label.color());
+        let room =
+            Rect::from_min_max(Pos2::new(cell.left(), words.bottom()), Pos2::new(cell.right(), cell.bottom() - 4.0));
+        let size = room.height().min(cell.width() - 8.0).max(16.0);
+        let center = Pos2::new(room.center().x, room.bottom() - size * 0.5);
         let _knob = el::KNOB.attribute("kind", "deck").enter();
         let ink = if m.mappings > 0 { egui::Color32::WHITE } else { detail_view::hint_ink() };
-        widgets::knob(painter, room.center(), size, travel as f32, ink, Some(&response));
-        let mapped = if m.mappings == 1 { "1 param".to_owned() } else { format!("{} params", m.mappings) };
-        widgets::text_in(
-            painter,
-            value_rect,
-            Align2::CENTER_CENTER,
-            &if compact { format!("{:.0}%", travel * 100.0) } else { format!("{:.0}%  {mapped}", travel * 100.0) },
-            font(),
-            label.color(),
-        );
+        widgets::knob(painter, center, size, travel as f32, ink, Some(&response));
+        drop(_knob);
+        // MAP: in the ring's open foot (the ring spans 270 degrees), wide enough for a finger.
         let learning = learn.learns(track, &device.at.0, number);
-        let map_rect = Rect::from_min_max(
-            Pos2::new(cell.left() + 10.0, cell.bottom() - map_h),
-            Pos2::new(
-                if compact { cell.left() + cell.width() * 0.55 - 4.0 } else { cell.right() - 10.0 },
-                cell.bottom() - 4.0,
-            ),
-        );
+        let map_w = (size * 0.62).clamp(64.0, cell.width() - 16.0);
+        let map_h = (size * 0.24).clamp(30.0, 44.0);
+        let map_rect =
+            Rect::from_center_size(Pos2::new(center.x, room.bottom() - map_h * 0.5), Vec2::new(map_w, map_h));
         let name = format!("MAP Macro {number} of {}", device.name);
         if tile_button(ui, map_rect, "MAP", &name, (&device.at, track.0), learning).clicked() {
             actions.push(Action::new(
@@ -733,12 +743,11 @@ fn group_body(
             ));
         }
     }
-    // The branches: a tap shows one's devices after the group.
+}
+
+/// A group's branches as buttons along `row`: a tap shows one's devices after the group.
+fn branch_buttons(ui: &Ui, row: Rect, track: TrackId, device: &DeviceBox, group: &GroupBox) {
     let shown = tiles::shown_branch(ui, track, &device.at, group.branches.len());
-    let row = Rect::from_min_max(
-        Pos2::new(rect.left() + 10.0, body.bottom() + 6.0),
-        Pos2::new(rect.right() - 10.0, rect.bottom() - DOTS - 4.0),
-    );
     let count = group.branches.len().max(1);
     let w = (row.width() / count as f32).min(200.0);
     for (index, branch) in group.branches.iter().enumerate() {
@@ -751,9 +760,6 @@ fn group_body(
             ui.data_mut(|d| d.insert_temp(Id::unique(("group-branch", track.0, &device.at)), index));
         }
     }
-    let dots_rect =
-        Rect::from_min_max(Pos2::new(rect.left(), rect.bottom() - DOTS), Pos2::new(rect.right(), rect.bottom() - 2.0));
-    dots(painter, dots_rect, 1, 0..1, "MACROS");
 }
 
 #[cfg(test)]

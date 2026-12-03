@@ -153,8 +153,10 @@ draws its dialogs.
   then eight of its parameters as big knobs in two rows of four, a page of them, and the page as
   dots and `n/m` at its foot. A switch is a button. A plug-in shows its configured parameters when
   it has some, else every parameter it lists, once it runs. A group's tile shows its eight macros,
-  each with its value, how many parameters it maps and a **MAP** button under it (`device-groups.md`
-  › Macro learn), and its branches as buttons along its foot: a tap shows that branch's devices.
+  each a knob as tall as its cell with its name and value (and, once it maps some, how many
+  parameters it maps: `40% · 2`) above it and a **MAP** button in the open foot of its ring
+  (`device-groups.md` › Macro learn), and its branches as buttons at the right of its header (along
+  its foot when they do not fit there): a tap shows that branch's devices.
   - A finger that goes up or down from a knob by 12 points turns it (a full turn is 260 points;
     SHIFT ten times finer). A finger that goes sideways by 40 points, at least twice as far as up
     or down, is a **swipe**, and nothing it went down on moves. A swipe on a device's tile turns
