@@ -3260,7 +3260,7 @@ pub(crate) fn show(
                 crate::detail::macro_map::mark(&painter, bounds, colors().accent);
             }
             if let Some(first) = bound.first() {
-                crate::detail::macro_map::menu(&response, track, &targets, first, actions);
+                crate::detail::macro_map::menu(&response, track, at, &targets, first, actions);
             }
         }
         // Both axes are one undo gesture, including a single click or a keyboard step.

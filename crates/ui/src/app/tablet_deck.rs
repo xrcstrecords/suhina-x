@@ -35,15 +35,19 @@ pub(super) struct DeckKnob {
     /// The device's index on the track, and the parameter's id.
     pub device: usize,
     pub param: String,
+    /// A plug-in's parameter: its own range, which the knob's travel spans (it is set by value).
+    pub range: Option<(f64, f64)>,
 }
 
 /// The eight knobs for `track`'s chain: the macros of its first device group, or else the first
-/// eight parameters of the device `selected` (the first device when none is) when it is one of
-/// Suhina's own.
+/// eight parameters of the device `selected` (the first device when none is): one of Suhina's
+/// own, or a plug-in, whose `listed` parameters it shows: those it is configured to show, in
+/// their order (`Device::shown_params`), or the first it lists.
 pub(super) fn deck_knobs(
     project: &suhina_engine::model::Project,
     track: TrackId,
     selected: Option<usize>,
+    listed: Option<&[suhina_plugins::ParamInfo]>,
 ) -> Vec<DeckKnob> {
     use suhina_engine::model::DeviceKind;
     let Some(channel) = project.channel_of_track(track) else { return Vec::new() };
@@ -67,12 +71,38 @@ pub(super) fn deck_knobs(
                     normalized: value_of(device, &id).unwrap_or(0.0).clamp(0.0, 1.0),
                     device: index,
                     param: id,
+                    range: None,
                 }
             })
             .collect();
     }
     let index = selected.filter(|i| *i < channel.devices.len()).unwrap_or(0);
     let Some(device) = channel.devices.get(index) else { return Vec::new() };
+    if let (DeviceKind::Clap { .. } | DeviceKind::Vst3 { .. } | DeviceKind::Vst2 { .. }, Some(list)) =
+        (&device.kind, listed)
+    {
+        let usable = |p: &&suhina_plugins::ParamInfo| !p.hidden && !p.read_only && p.min < p.max;
+        let shown = device.shown_params();
+        let chosen: Vec<&suhina_plugins::ParamInfo> = if shown.is_empty() {
+            list.iter().filter(usable).take(8).collect()
+        } else {
+            shown.iter().filter_map(|id| list.iter().find(|p| p.id.to_string() == *id)).filter(usable).take(8).collect()
+        };
+        return chosen
+            .into_iter()
+            .map(|p| {
+                let id = p.id.to_string();
+                let value = value_of(device, &id).unwrap_or(p.value).clamp(p.min, p.max);
+                DeckKnob {
+                    label: if p.name.is_empty() { id.clone() } else { p.name.clone() },
+                    normalized: (value - p.min) / (p.max - p.min),
+                    device: index,
+                    param: id,
+                    range: Some((p.min, p.max)),
+                }
+            })
+            .collect();
+    }
     let DeviceKind::Builtin(id) = &device.kind else { return Vec::new() };
     let Some(info) = suhina_device_registry::info(id) else { return Vec::new() };
     info.params
@@ -88,6 +118,7 @@ pub(super) fn deck_knobs(
                 normalized: p.to_normalized(value),
                 device: index,
                 param: p.id.to_string(),
+                range: None,
             }
         })
         .collect()
@@ -534,7 +565,13 @@ impl App {
             return;
         };
         let selected = self.selected_device.as_ref().filter(|(t, _)| *t == track).and_then(|(_, at)| at.index());
-        let knobs = self.session().map_or_else(Vec::new, |s| deck_knobs(s.project(), track, selected));
+        // A plug-in's parameters, as it listed them, for its knobs' ranges.
+        let listed = self.projects.session_mut(None).ok().and_then(|session| {
+            let index = selected.unwrap_or(0);
+            session.plugin_report_at(track, &[index]).and_then(|r| r.params)
+        });
+        let knobs =
+            self.session().map_or_else(Vec::new, |s| deck_knobs(s.project(), track, selected, listed.as_deref()));
         if knobs.is_empty() {
             Self::deck_hint(ui, rect, "No macros or parameters on this track's device");
             return;
@@ -560,16 +597,18 @@ impl App {
                 let travel = if self.tablet.shift { DRAG_TRAVEL * 10.0 } else { DRAG_TRAVEL };
                 shown = (shown - f64::from(response.drag_delta().y / travel)).clamp(0.0, 1.0);
                 self.tablet.dragging = Some((id, shown));
-                actions.push(Action::new(
-                    "device.setParam",
-                    json!({
-                        "track": track.0,
-                        "device": knob.device,
-                        "param": knob.param,
-                        "normalized": shown,
-                        "gesture": crate::interaction::commands::gesture(format_args!("deck:{}:{}", knob.device, knob.param)),
-                    }),
-                ));
+                let mut params = json!({
+                    "track": track.0,
+                    "device": knob.device,
+                    "param": knob.param,
+                    "gesture": crate::interaction::commands::gesture(format_args!("deck:{}:{}", knob.device, knob.param)),
+                });
+                // A plug-in's parameter goes by its value in its own range; Suhina's by its travel.
+                match knob.range {
+                    Some((min, max)) => params["value"] = json!(min + (max - min) * shown),
+                    None => params["normalized"] = json!(shown),
+                }
+                actions.push(Action::new("device.setParam", params));
             } else if response.drag_stopped() {
                 self.tablet.dragging = None;
             }

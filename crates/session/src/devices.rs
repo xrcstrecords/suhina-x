@@ -1509,6 +1509,22 @@ pub(crate) fn set_collapsed(session: &mut Session, params: &Value) -> Result<Val
     Ok(json!({ "device": path_value(&path), "collapsed": collapsed }))
 }
 
+/// `device.setShownParams {track, device, ids}`: the parameters a plug-in device shows, in order
+/// (docs/spec/device-groups.md › Configure). Only what Suhina shows: one undo step, saved with the
+/// project, the plug-in and its values left as they are. An empty list shows them all again.
+pub(crate) fn set_shown_params(session: &mut Session, params: &Value) -> Result<Value, CommandError> {
+    let ids: Vec<String> =
+        Args::new(params).texts("ids", suhina_model::MAX_SHOWN_PARAMS)?.into_iter().map(str::to_owned).collect();
+    let channel = device_channel(session, params)?;
+    let path = device_path(&channel.devices, params, "device")?;
+    let device = device_at_mut(&mut channel.devices, &path).ok_or("the device is missing")?;
+    if !is_plugin(&device.kind) {
+        return Err("only a plug-in device chooses the parameters it shows".into());
+    }
+    device.set_shown_params(&ids);
+    Ok(json!({ "device": path_value(&path), "ids": device.shown_params() }))
+}
+
 /// `device.setEnabledMany {track, devices, enabled}`: several devices of a track on or off, one
 /// undo step (0 or an on/off button with several devices picked, #948).
 pub(crate) fn set_enabled_many(session: &mut Session, params: &Value) -> Result<Value, CommandError> {

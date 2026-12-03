@@ -940,6 +940,7 @@ pub(super) fn device_box(
 ) -> DeviceBox {
     let report = matches!(d.kind, DeviceKind::Clap { .. } | DeviceKind::Vst3 { .. } | DeviceKind::Vst2 { .. })
         .then(|| plugins(id, path));
+    let hosted = report.is_some();
     DeviceBox {
         index: path.last().copied().unwrap_or(0),
         at: DeviceAt(path.to_vec()),
@@ -1045,16 +1046,29 @@ pub(super) fn device_box(
         },
         plugin: report.map(PluginBox::from_report),
         sidechain: None,
-        macros: crate::detail::macro_map::MacroTargets::default(),
+        // A plug-in's configured parameters: its menus offer to remove and move them.
+        macros: crate::detail::macro_map::MacroTargets {
+            shown: hosted.then(|| d.shown_params()),
+            ..Default::default()
+        },
     }
 }
 
 /// A plug-in's parameters as its generated list draws them: every one it shows and lets be
 /// changed, in its order, with the value the project keeps for it or the one it listed, and its
 /// own text for that value. A switch is a toggle; a stepped parameter moves in its steps.
+///
+/// A plug-in configured to show some of its parameters (`Device::shown_params`,
+/// docs/spec/device-groups.md › Configure) lists those, in their order, and no others.
 pub(super) fn plugin_graph(d: &suhina_engine::model::Device, list: &[suhina_plugins::ParamInfo]) -> GraphBox {
-    let parameters = list
-        .iter()
+    let shown = d.shown_params();
+    let chosen: Vec<&suhina_plugins::ParamInfo> = if shown.is_empty() {
+        list.iter().collect()
+    } else {
+        shown.iter().filter_map(|id| list.iter().find(|p| p.id.to_string() == *id)).collect()
+    };
+    let parameters = chosen
+        .into_iter()
         .filter(|p| !p.hidden && !p.read_only && p.min < p.max)
         .take(suhina_device_sdk::MAX_PARAMETERS)
         .map(|p| {

@@ -45,7 +45,7 @@ fn the_knobs_are_a_device_groups_macros_first() {
     let mut group = Device::new("Group", DeviceKind::Group(Box::default()));
     group.params.push(DeviceParam::new("macro.2", 0.75));
     channel.devices.insert(0, group);
-    let knobs = deck_knobs(&project, track, None);
+    let knobs = deck_knobs(&project, track, None, None);
     assert_eq!(knobs.len(), 8);
     assert_eq!(knobs[1].param, "macro.2");
     assert_eq!(knobs[1].normalized, 0.75);

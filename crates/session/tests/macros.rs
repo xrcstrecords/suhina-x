@@ -269,3 +269,39 @@ fn macro_edits_are_undone_saved_and_read_back() {
     run(&mut s, "edit.undo", json!({})).unwrap();
     assert_eq!(s.project(), &before);
 }
+
+/// A plug-in's configured parameters (docs/spec/device-groups.md › Configure): chosen in order,
+/// one undo step, kept in the file, cleared by an empty list; refused on a built-in device.
+#[test]
+fn a_plug_ins_shown_parameters_are_set_saved_and_undone() {
+    let s = session();
+    let mut group = devices(&s)[0].as_group().cloned().unwrap();
+    group.branches[0]
+        .devices
+        .push(Device::new("Verb", DeviceKind::Vst3 { id: "ABCDEF0123456789ABCDEF0123456789".into() }));
+    let mut project = s.project().clone();
+    project.channels[0].devices[0].kind = DeviceKind::Group(Box::new(group));
+    let mut s = Session::new(project);
+    let before = s.project().clone();
+    let set =
+        run(&mut s, "device.setShownParams", json!({ "track": 1, "device": "0/0/2", "ids": ["7", "3", "7", " "] }));
+    assert_eq!(set.unwrap()["ids"], json!(["7", "3"]), "in order, each once, no empty ids");
+    let verb = || device_at(devices(&s), &[0, 0, 2]).unwrap().shown_params();
+    assert_eq!(verb(), ["7", "3"]);
+    let refused = run(&mut s, "device.setShownParams", json!({ "track": 1, "device": "0/0/0", "ids": ["drive"] }));
+    assert!(refused.is_err(), "{refused:?}");
+
+    let dir = std::env::temp_dir().join(format!("suhina-shown-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("shown.suhina");
+    run(&mut s, "project.save", json!({ "path": path.display().to_string() })).unwrap();
+    let (opened, _) = Session::open(&path).unwrap();
+    assert_eq!(device_at(devices(&opened), &[0, 0, 2]).unwrap().shown_params(), ["7", "3"]);
+    let _ = std::fs::remove_dir_all(&dir);
+
+    run(&mut s, "device.setShownParams", json!({ "track": 1, "device": "0/0/2", "ids": [] })).unwrap();
+    assert!(device_at(devices(&s), &[0, 0, 2]).unwrap().shown_params().is_empty());
+    run(&mut s, "edit.undo", json!({})).unwrap();
+    run(&mut s, "edit.undo", json!({})).unwrap();
+    assert_eq!(s.project(), &before);
+}

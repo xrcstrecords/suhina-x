@@ -43,6 +43,9 @@ pub struct MacroTargets {
     pub group: Option<(Value, String, Vec<String>)>,
     /// The device's parameters a macro maps, of this group or one around it.
     pub mapped: Vec<Mapped>,
+    /// For a plug-in: the parameters it shows, in order (its configured parameters,
+    /// `device.setShownParams`), empty while it shows them all. `None` for any other device.
+    pub shown: Option<Vec<String>>,
 }
 
 impl MacroTargets {
@@ -53,7 +56,21 @@ impl MacroTargets {
 
     /// Whether there is anything to offer or mark: the device sits in a group.
     pub fn any(&self) -> bool {
-        self.group.is_some() || !self.mapped.is_empty()
+        self.group.is_some() || !self.mapped.is_empty() || self.shown.as_ref().is_some_and(|s| !s.is_empty())
+    }
+
+    /// The shown list with `param` moved `by` places (-1 left, 1 right), or taken out (`by` 0);
+    /// `None` when it is not in the list or cannot move that way.
+    pub fn shown_edited(&self, param: &str, by: isize) -> Option<Vec<String>> {
+        let mut shown = self.shown.clone()?;
+        let at = shown.iter().position(|p| p == param)?;
+        if by == 0 {
+            shown.remove(at);
+            return Some(shown);
+        }
+        let to = at.checked_add_signed(by).filter(|to| *to < shown.len())?;
+        shown.swap(at, to);
+        Some(shown)
     }
 }
 
@@ -87,10 +104,12 @@ pub(crate) fn mark(painter: &egui::Painter, bounds: Rect, accent: Color32) {
 }
 
 /// The menu a right-click (a long press on a touch screen) on parameter `param`'s control
-/// opens: **Map to macro ▸ Macro 1 … 8**, or for a mapped one **Unmap from** its macro.
+/// opens: **Map to macro ▸ Macro 1 … 8**, or for a mapped one **Unmap from** its macro; for a
+/// plug-in's configured parameter, **Remove from shown** and **Move left** / **Move right**.
 pub(crate) fn menu(
     response: &egui::Response,
     track: TrackId,
+    at: &DeviceAt,
     targets: &MacroTargets,
     param: &str,
     actions: &mut Vec<Action>,
@@ -98,13 +117,14 @@ pub(crate) fn menu(
     if !targets.any() {
         return;
     }
-    response.context_menu(|ui| menu_items(ui, track, targets, param, actions));
+    response.context_menu(|ui| menu_items(ui, track, at, targets, param, actions));
 }
 
 /// The entries of [`menu`], in `ui`.
 pub(crate) fn menu_items(
     ui: &mut egui::Ui,
     track: TrackId,
+    at: &DeviceAt,
     targets: &MacroTargets,
     param: &str,
     actions: &mut Vec<Action>,
@@ -130,21 +150,42 @@ pub(crate) fn menu_items(
             }
         });
     }
+    if targets.shown_edited(param, 0).is_some() {
+        for (word, by) in [("Remove from shown", 0), ("Move left", -1), ("Move right", 1)] {
+            let edited = targets.shown_edited(param, by);
+            if menu::entry(ui, word, None, edited.is_some()).clicked()
+                && let Some(ids) = edited
+            {
+                actions.push(Action::new(
+                    "device.setShownParams",
+                    json!({ "track": track.0, "device": at.value(), "ids": ids }),
+                ));
+                ui.close();
+            }
+        }
+    }
 }
 
-/// What macro learn is doing, for the panels to light their MAP
-/// (`docs/spec/device-groups.md` › Macro learn). The window keeps it and
+/// What macro learn and a plug-in's Configure are doing, for the panels to light their MAP and
+/// CONFIGURE (`docs/spec/device-groups.md` › Macro learn, › Configure). The window keeps it and
 /// publishes it each frame ([`set_learn`]).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Learn {
     /// The macro waiting for a parameter to move: the track, the group's path, the macro (1 … 8).
     pub learning: Option<(TrackId, Vec<usize>, usize)>,
+    /// The plug-in whose touched parameters join its shown list: the track and its path.
+    pub configuring: Option<(TrackId, Vec<usize>)>,
 }
 
 impl Learn {
     /// Whether macro `number` of the group at `group` on `track` is waiting for a parameter.
     pub fn learns(&self, track: TrackId, group: &[usize], number: usize) -> bool {
         self.learning.as_ref().is_some_and(|(t, g, n)| *t == track && g == group && *n == number)
+    }
+
+    /// Whether the plug-in at `at` on `track` is being configured.
+    pub fn configures(&self, track: TrackId, at: &[usize]) -> bool {
+        self.configuring.as_ref().is_some_and(|(t, d)| *t == track && d == at)
     }
 
     /// The line that says what learn waits for, while it waits.
@@ -188,7 +229,7 @@ mod tests {
 
     #[test]
     fn learn_maps_a_parameter_inside_its_group_only() {
-        let learn = Learn { learning: Some((TrackId(1), vec![0], 3)) };
+        let learn = Learn { learning: Some((TrackId(1), vec![0], 3)), configuring: None };
         // A device in the group's branch 0, at any depth, relative to the group.
         let mapping = learn.mapping_for(TrackId(1), &[0, 0, 1], "drive").unwrap();
         assert_eq!(mapping["target"], "0/1");
@@ -201,5 +242,15 @@ mod tests {
         assert!(learn.mapping_for(TrackId(2), &[0, 0, 1], "drive").is_none());
         assert!(learn.hint().unwrap().contains("Macro 3"));
         assert!(Learn::default().mapping_for(TrackId(1), &[0, 0, 0], "drive").is_none());
+    }
+
+    #[test]
+    fn a_shown_parameter_moves_and_goes() {
+        let targets = MacroTargets { shown: Some(vec!["1".into(), "2".into(), "3".into()]), ..Default::default() };
+        assert_eq!(targets.shown_edited("2", 0).unwrap(), ["1", "3"]);
+        assert_eq!(targets.shown_edited("2", -1).unwrap(), ["2", "1", "3"]);
+        assert_eq!(targets.shown_edited("3", 1), None, "the last moves no further right");
+        assert_eq!(targets.shown_edited("9", 0), None);
+        assert!(targets.any());
     }
 }

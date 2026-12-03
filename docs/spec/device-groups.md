@@ -208,6 +208,23 @@ A macro can be mapped by moving the parameter instead of choosing it from a menu
 - Learning is a state of the window, not of the project: it is not saved and not undone; the
   mapping it makes is one undo step like any `macro.map`.
 
+### Configure
+
+A plug-in can list hundreds of parameters. Its **configured parameters** are the ones Suhina
+shows for it, in an order the user chooses, as a performer picks a few controls of a synth.
+
+- A plug-in device has a **CONFIGURE** toggle (tablet mode: on its tile; the mouse interface:
+  **Configure** in its right-click menu). While it is on, every parameter changed in the plug-in's
+  own window joins the end of the device's list, once.
+- A configured parameter's menu (a long press, or a right-click) has **Remove from shown**, **Move
+  left** and **Move right**; the device's menu has **Show every parameter**, which empties the list.
+- The list is the device's (`device.setShownParams {track, device, ids}`, ids as
+  `device.setParam` takes them, at most 128, one undo step) and is saved with the project as the
+  device's `suhina/shown_params` extension (one id per line), so the file format does not change.
+  An empty list shows every parameter, as before.
+- What shows a plug-in's parameters uses the list when it has one: its generated panel, tablet
+  mode's tiles and the deck's KNOBS. Automation and macros reach every parameter either way.
+
 ### Plug-ins and built-in devices inside a group
 
 Nothing about a device changes when it moves into a group.

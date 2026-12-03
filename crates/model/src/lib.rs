@@ -557,6 +557,9 @@ impl TapPoint {
 /// Maximum persisted manual slice boundaries per source.
 pub const MAX_SAMPLE_SLICES: usize = 4096;
 
+/// Most parameters a device shows when they are chosen ([`Device::shown_params`]).
+pub const MAX_SHOWN_PARAMS: usize = 128;
+
 impl Device {
     /// Whether an imported hosted device is known to generate notes' audio, even before
     /// an installed plugin is available. Used to keep missing instruments silent.
@@ -582,6 +585,38 @@ impl Device {
     pub fn mark_missing_instrument(&mut self) {
         if matches!(self.kind, DeviceKind::Foreign { .. }) {
             self.instrument = true;
+        }
+    }
+
+    /// The parameters a plug-in device shows in Suhina, in their order (its *configured*
+    /// parameters, `docs/spec/device-groups.md` › Configure): the ids `device.setParam` takes.
+    /// Empty when it shows every parameter it lists. Kept as the `suhina/shown_params`
+    /// extension, one id per line, so the file format does not change.
+    pub fn shown_params(&self) -> Vec<String> {
+        let Some(found) = self.extensions.0.iter().find(|e| e.format == "suhina" && e.key == "shown_params") else {
+            return Vec::new();
+        };
+        String::from_utf8_lossy(&found.data)
+            .lines()
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+            .take(MAX_SHOWN_PARAMS)
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// Sets the parameters it shows ([`Self::shown_params`]); an empty list shows them all.
+    pub fn set_shown_params(&mut self, ids: &[String]) {
+        self.extensions.0.retain(|e| !(e.format == "suhina" && e.key == "shown_params"));
+        let mut kept: Vec<&str> = Vec::new();
+        for id in ids.iter().map(|id| id.trim()).filter(|id| !id.is_empty() && !id.contains('\n')) {
+            if !kept.contains(&id) && kept.len() < MAX_SHOWN_PARAMS {
+                kept.push(id);
+            }
+        }
+        if !kept.is_empty() {
+            let data = kept.join("\n").into_bytes();
+            self.extensions.0.push(Extension { format: "suhina".into(), key: "shown_params".into(), data });
         }
     }
 

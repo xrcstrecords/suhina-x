@@ -1,11 +1,13 @@
 // Copyright (C) 2026 The Suhina contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Macro learn (`docs/spec/device-groups.md` › Macro learn). A macro's MAP waits for the next
-//! parameter that moves inside its group, in Suhina's own panels or in a plug-in's own window,
-//! and maps it. The window keeps what it waits for ([`Learn`]) and publishes it for the panels
-//! every frame.
+//! Macro learn and a plug-in's Configure (`docs/spec/device-groups.md` › Macro learn,
+//! › Configure). A macro's MAP waits for the next parameter that moves inside its group, in
+//! Suhina's own panels or in a plug-in's own window, and maps it; a plug-in's CONFIGURE adds each
+//! parameter touched in its window to the parameters it shows. The window keeps what each waits
+//! for ([`Learn`]) and publishes it for the panels every frame.
 
+use serde_json::json;
 use suhina_engine::model::TrackId;
 
 use super::App;
@@ -16,8 +18,9 @@ use crate::kit::widgets::Action;
 
 impl App {
     /// `macro.learn {track, device, macro}`: macro `macro` of the group at `device` waits for the
-    /// next parameter that moves inside the group; asked again, it stops waiting. Returns whether
-    /// `action` was one.
+    /// next parameter that moves inside the group; asked again, it stops waiting.
+    /// `device.configure {track, device}`: the plug-in at `device` adds the parameters touched
+    /// in its window to those it shows; asked again, it stops. Returns whether `action` was one.
     pub(super) fn learn_action(&mut self, action: &Action) -> bool {
         let track = action.params["track"].as_u64().and_then(|n| u32::try_from(n).ok()).map(TrackId);
         let device = DeviceAt::parse(&action.params["device"]);
@@ -31,6 +34,18 @@ impl App {
                 } else {
                     self.learn.learning = Some((track, device.0, number));
                     self.status = Status::Hint(self.learn.hint().unwrap_or_default());
+                }
+                true
+            }
+            "device.configure" => {
+                let (Some(track), Some(device)) = (track, device) else { return true };
+                if self.learn.configures(track, &device.0) {
+                    self.learn.configuring = None;
+                    self.status = Status::Hint("Configure off".into());
+                } else {
+                    self.learn.configuring = Some((track, device.0));
+                    self.status =
+                        Status::Hint("Configure: touch parameters in the plug-in's window to show them here".into());
                 }
                 true
             }
@@ -53,7 +68,8 @@ impl App {
     }
 
     /// The parameters moved in plug-ins' own windows since the last frame: the first inside a
-    /// learning macro's group is mapped to it.
+    /// learning macro's group is mapped to it, and those of the plug-in being configured join
+    /// the parameters it shows, in the order touched.
     pub(super) fn learn_from_plugins(&mut self) {
         if self.learn == Learn::default() {
             // Nothing listens: the moves are dropped so none is taken in later.
@@ -71,23 +87,43 @@ impl App {
                 self.learn.learning = None;
                 run.push(Action::new("macro.map", mapping));
             }
+            if self.learn.configures(track, &path) {
+                let device =
+                    session.project().channel_of_track(track).and_then(|c| suhina_model_device(&c.devices, &path));
+                if let Some(mut shown) = device.map(suhina_engine::model::Device::shown_params)
+                    && !shown.contains(&param)
+                {
+                    shown.push(param);
+                    run.push(Action::new(
+                        "device.setShownParams",
+                        json!({ "track": track.0, "device": DeviceAt(path.clone()).value(), "ids": shown }),
+                    ));
+                }
+            }
         }
         for action in run {
             self.run(&action);
         }
     }
 
-    /// Publishes learn for this frame's panels; a learn whose track or group is gone stops.
+    /// Publishes learn and Configure for this frame's panels; a learn or Configure whose track
+    /// or device is gone stops.
     pub(super) fn publish_learn(&mut self, ctx: &egui::Context) {
-        let learning = self.session().is_none_or(|session| {
+        let (learning, configuring) = self.session().map_or((true, true), |session| {
             let project = session.project();
             let alive = |track: TrackId, path: &[usize]| {
                 project.channel_of_track(track).and_then(|c| suhina_model_device(&c.devices, path)).is_some()
             };
-            self.learn.learning.as_ref().is_none_or(|(t, g, _)| alive(*t, g))
+            (
+                self.learn.learning.as_ref().is_none_or(|(t, g, _)| alive(*t, g)),
+                self.learn.configuring.as_ref().is_none_or(|(t, d)| alive(*t, d)),
+            )
         });
         if !learning {
             self.learn.learning = None;
+        }
+        if !configuring {
+            self.learn.configuring = None;
         }
         macro_map::set_learn(ctx, &self.learn);
     }

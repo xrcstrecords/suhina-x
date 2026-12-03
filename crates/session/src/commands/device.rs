@@ -242,6 +242,22 @@ pub(super) static COMMANDS: &[CommandSpec] = &[
         policy: Policy::UNHEARD,
     },
     CommandSpec {
+        id: "device.setShownParams",
+        label: "Choose the parameters a plug-in device shows in Suhina, in order (its configured parameters): its panel, tablet mode's tiles and the deck's knobs show these; an empty list shows every parameter",
+        params: &[
+            DEVICE_TRACK,
+            DEVICE,
+            param(
+                "ids",
+                ParamType::Texts,
+                "parameter ids, as device.setParam takes them, in the order shown; at most 128, empty for all",
+            ),
+        ],
+        kind: CommandKind::EDIT,
+        run: devices::set_shown_params,
+        policy: Policy::UNHEARD,
+    },
+    CommandSpec {
         id: "device.setKey",
         label: "Make a device read another track's signal as its key (sidechain): a compressor or a plug-in with a sidechain input ducks to it; source \"none\" removes the key",
         params: &[

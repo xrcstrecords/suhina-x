@@ -1772,6 +1772,23 @@ fn device_panel(
             device.sidechain.as_ref(),
             actions,
         );
+        // A plug-in's Configure: the parameters touched in its window join those it shows.
+        if device.plugin.is_some() {
+            let on = crate::detail::macro_map::learn(ui.ctx()).configures(track, &device.at.0);
+            let shown = device.macros.shown.as_ref().is_some_and(|s| !s.is_empty());
+            crate::kit::menu::separator(ui);
+            if crate::kit::menu::item(ui, "Configure", on).clicked() {
+                actions.push(Action::new("device.configure", json!({ "track": track.0, "device": device.at.value() })));
+                ui.close();
+            }
+            if crate::kit::menu::entry(ui, "Show every parameter", None, shown).clicked() {
+                actions.push(Action::new(
+                    "device.setShownParams",
+                    json!({ "track": track.0, "device": device.at.value(), "ids": [] }),
+                ));
+                ui.close();
+            }
+        }
     });
     // `device` styles every device's panel and `#device-compressor` (a built-in device's id)
     // one kind of them; `device-header` its header row. Everything inside (`device-control`,

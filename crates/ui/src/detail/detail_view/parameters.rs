@@ -152,7 +152,7 @@ pub(super) fn parameter_cell(
         if mapped {
             crate::detail::macro_map::mark(painter, slider_rect, crate::detail::device_canvas::colors().accent);
         }
-        crate::detail::macro_map::menu(response, track, targets, &parameter.id, actions);
+        crate::detail::macro_map::menu(response, track, at, targets, &parameter.id, actions);
     }
     if !mapped && response.as_ref().is_some_and(|r| r.changed() || r.drag_stopped()) {
         // Every frame of a drag, its last too, is one gesture; the window ends it on mouse up.

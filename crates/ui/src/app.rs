@@ -566,7 +566,7 @@ pub struct App {
     selected_device: Option<(TrackId, detail_view::DeviceAt)>,
     /// Tablet mode's page, sheets, deck and SHIFT (`docs/spec/tablet-mode.md`).
     tablet: tablet::TabletUi,
-    /// Macro learn (`docs/spec/device-groups.md` › Macro learn).
+    /// Macro learn and a plug-in's Configure (`docs/spec/device-groups.md` › Macro learn).
     learn: crate::detail::macro_map::Learn,
     /// A device panel was the last thing clicked (a click in the view clears it): Delete and the
     /// mute key act on the selected device then, even while a clip is selected too.
