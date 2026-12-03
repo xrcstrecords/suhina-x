@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use suhina_model::{
-    AutomationLane, AutomationPoint, Channel, ChannelId, Device, DeviceKind, DeviceParam, Project, Track, TrackId,
+    AutomationLane, AutomationPoint, Branch, Channel, ChannelId, Device, DeviceGroup, DeviceKind, DeviceParam, Project,
+    Track, TrackId,
 };
 
 use super::*;
@@ -205,6 +206,25 @@ fn a_parameter_moved_in_an_editor_is_reported_for_its_lanes() {
     assert!(touched_by_hand(&project, &[(key, 0, 0.5)], Some((false, 4.0)), &[]).is_empty());
     // A device the project no longer holds.
     assert!(touched_by_hand(&project, &[(key ^ 1, 0, 0.5)], None, &[]).is_empty());
+}
+
+/// Macro learn and Configure hear a parameter moved in a plug-in's editor wherever the plug-in
+/// sits: inside a device group too, by its path (docs/spec/device-groups.md › Macro learn).
+#[test]
+fn a_parameter_moved_in_a_grouped_plug_ins_editor_is_reported_by_its_path() {
+    let mut project = project();
+    project.tracks[0].channel = Some(ChannelId(1));
+    let plugin = project.channels[0].devices.remove(0);
+    let branch = Branch { devices: vec![plugin], ..Branch::new("A") };
+    project.channels[0].devices.insert(0, Device::group("Rack", DeviceGroup::with_branches(vec![branch])));
+    let key = suhina_engine::plugin_devices(&project)[0].key;
+    let edits = [(key, 5, 0.2), (key, 5, 0.3), (key, 2, 0.9)];
+    assert_eq!(
+        moved_by_hand(&project, &edits, None, &[]),
+        [(Some(TrackId(1)), vec![0, 0, 0], 5), (Some(TrackId(1)), vec![0, 0, 0], 2)]
+    );
+    // The lanes see none of them: a plug-in inside a group has no lane of its own.
+    assert!(touched_by_hand(&project, &edits, None, &[]).is_empty());
 }
 
 /// When a dragged point's preview ends, the plug-in goes back to what the project plays at the

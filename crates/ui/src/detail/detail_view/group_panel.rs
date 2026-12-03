@@ -85,6 +85,14 @@ fn macro_row(
         ));
         response
             .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{} {percent}", macro_.name)));
+        response.context_menu(|ui| {
+            let learning = crate::detail::macro_map::learn(ui.ctx()).learns(track, &device.at.0, number);
+            let word = if learning { "Cancel map" } else { "Map: move a parameter…" };
+            if crate::kit::menu::entry(ui, word, None, true).clicked() {
+                actions.push(Action::new("macro.learn", json!({ "track": track.0, "device": at, "macro": number })));
+                ui.close();
+            }
+        });
         let mut next = None;
         if response.double_clicked() {
             ui.data_mut(|d| d.remove::<f64>(draft_id));
@@ -132,6 +140,25 @@ fn macro_row(
             if used { look.color() } else { dim },
         );
     }
+}
+
+/// The group menu's **Map macro ▸ Macro 1 … 8** (`docs/spec/device-groups.md` › Macro learn):
+/// the macro chosen waits for the next parameter turned inside the group, in a panel or in a
+/// plug-in's own window; the one waiting is ticked, and choosing it again stops it.
+fn learn_menu(ui: &mut Ui, track: TrackId, device: &DeviceBox, group: &GroupBox, actions: &mut Vec<Action>) {
+    let learn = crate::detail::macro_map::learn(ui.ctx());
+    crate::kit::menu::submenu(ui, "Map macro", false, |ui| {
+        for (index, m) in group.macros.iter().enumerate() {
+            let on = learn.learns(track, &device.at.0, index + 1);
+            if crate::kit::menu::item(ui, &m.name, on).clicked() {
+                actions.push(Action::new(
+                    "macro.learn",
+                    json!({ "track": track.0, "device": device.at.value(), "macro": index + 1 }),
+                ));
+                ui.close();
+            }
+        }
+    });
 }
 
 /// A group's panel to the theme: a `device[kind="group"]`, `[selected]` while selected and
@@ -282,7 +309,9 @@ pub(super) fn group_panel(
             &device.name,
             None,
             actions,
-        )
+        );
+        // Macro learn with the mouse: the macro waits for the next parameter turned inside.
+        learn_menu(ui, track, device, group, actions);
     });
     // A `device` to the theme, `[kind="group"]`, as a device's panel is; `device-header` its header.
     let device_el = group_element(device, selected).enter();

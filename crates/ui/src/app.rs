@@ -29,6 +29,7 @@ mod menu_bar;
 pub mod menus;
 pub mod missing_files;
 pub mod name_clash_dialog;
+mod param_learn;
 mod plugin_host;
 pub mod project_dialog;
 pub mod project_file_dialog;
@@ -565,6 +566,8 @@ pub struct App {
     selected_device: Option<(TrackId, detail_view::DeviceAt)>,
     /// Tablet mode's page, sheets, deck and SHIFT (`docs/spec/tablet-mode.md`).
     tablet: tablet::TabletUi,
+    /// Macro learn (`docs/spec/device-groups.md` › Macro learn).
+    learn: crate::detail::macro_map::Learn,
     /// A device panel was the last thing clicked (a click in the view clears it): Delete and the
     /// mute key act on the selected device then, even while a clip is selected too.
     device_focus: bool,
@@ -917,6 +920,7 @@ impl App {
             clip_opened: false,
             selected_device: None,
             tablet: tablet::TabletUi::default(),
+            learn: crate::detail::macro_map::Learn::default(),
             device_focus: false,
             key_area: key_areas::KeyArea::Launcher,
             device_picks: Vec::new(),
@@ -3763,6 +3767,8 @@ impl App {
         self.poll_export(ui.ctx());
         self.frame_trace.mark("export");
         self.poll_plugins(ui.ctx());
+        self.learn_from_plugins();
+        self.publish_learn(ui.ctx());
         self.frame_trace.mark("plug-ins");
         // A surface program's View buttons reach the window as commands; run their window
         // actions now (the commands only queue them). A dialog holds the window's actions, as
@@ -4634,7 +4640,12 @@ impl App {
                 }
                 checked_ran = true;
             }
-            if self.window_action(action) {
+            if self.window_action(action) || self.learn_action(action) {
+                continue;
+            }
+            // While a macro learns, a parameter turned inside its group is mapped instead.
+            if let Some(mapping) = self.learned_from(action) {
+                self.run(&mapping);
                 continue;
             }
             if let Some(project) = closing

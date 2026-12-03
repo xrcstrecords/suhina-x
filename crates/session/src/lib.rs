@@ -306,6 +306,9 @@ pub struct Session {
     /// Plug-in parameters the user moved in a plug-in's own editor since the window last asked
     /// (track, device on the track's chain, parameter id), for its lanes to show them (#1205).
     pub(crate) touched: Vec<(suhina_model::TrackId, usize, u32)>,
+    /// The same moves wherever the plug-in is, inside device groups too (track, the device's
+    /// path, parameter id): what macro learn and Configure listen to.
+    pub(crate) moved: Vec<(suhina_model::TrackId, Vec<usize>, u32)>,
     /// When the project was last backed up and where (`backup.rs`).
     pub(crate) backup: backup::SessionBackups,
     pub(crate) live: live_input::LiveInput,
@@ -380,6 +383,7 @@ impl Session {
             device_files: device_files::DeviceFiles::default(),
             sync: player_sync::PlayerSync::default(),
             touched: Vec::new(),
+            moved: Vec::new(),
             backup: backup::SessionBackups::default(),
             live: live_input::LiveInput::default(),
             take_solo: None,
@@ -1379,6 +1383,14 @@ impl Session {
     /// is not one.
     pub fn take_touched_params(&mut self) -> Vec<(suhina_model::TrackId, usize, u32)> {
         std::mem::take(&mut self.touched)
+    }
+
+    /// The plug-in parameters the user moved in a plug-in's own editor since the last call, as
+    /// [`Self::take_touched_params`] but wherever the plug-in sits, inside device groups too
+    /// (track, the device's path, parameter id), in the order they were moved: what macro learn
+    /// and a plug-in's Configure listen to (`docs/spec/device-groups.md` › Macro learn).
+    pub fn take_moved_plugin_params(&mut self) -> Vec<(suhina_model::TrackId, Vec<usize>, u32)> {
+        std::mem::take(&mut self.moved)
     }
 
     /// The plug-in devices on the own chains of `tracks` (not inside a device group), for their

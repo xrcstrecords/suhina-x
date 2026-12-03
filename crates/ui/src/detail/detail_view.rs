@@ -1771,7 +1771,7 @@ fn device_panel(
             &device.name,
             device.sidechain.as_ref(),
             actions,
-        )
+        );
     });
     // `device` styles every device's panel and `#device-compressor` (a built-in device's id)
     // one kind of them; `device-header` its header row. Everything inside (`device-control`,

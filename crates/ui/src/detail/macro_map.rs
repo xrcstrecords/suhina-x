@@ -86,8 +86,8 @@ pub(crate) fn mark(painter: &egui::Painter, bounds: Rect, accent: Color32) {
     painter.circle_filled(at, radius, accent);
 }
 
-/// The menu a right-click on parameter `param`'s control opens: **Map to macro ▸ Macro 1 … 8**,
-/// or for a mapped one **Unmap from** its macro.
+/// The menu a right-click (a long press on a touch screen) on parameter `param`'s control
+/// opens: **Map to macro ▸ Macro 1 … 8**, or for a mapped one **Unmap from** its macro.
 pub(crate) fn menu(
     response: &egui::Response,
     track: TrackId,
@@ -98,27 +98,108 @@ pub(crate) fn menu(
     if !targets.any() {
         return;
     }
-    response.context_menu(|ui| {
-        if let Some(mapped) = targets.mapping(param) {
-            if menu::entry(ui, &format!("Unmap from {}", mapped.name), None, true).clicked() {
-                actions.push(Action::new(
-                    "macro.unmap",
-                    json!({ "track": track.0, "device": mapped.group, "macro": mapped.number, "target": mapped.target, "param": param }),
-                ));
-                ui.close();
-            }
-        } else if let Some((group, target, names)) = &targets.group {
-            menu::submenu(ui, "Map to macro", false, |ui| {
-                for (index, name) in names.iter().enumerate() {
-                    if menu::item(ui, name, false).clicked() {
-                        actions.push(Action::new(
-                            "macro.map",
-                            json!({ "track": track.0, "device": group, "macro": index + 1, "target": target, "param": param }),
-                        ));
-                        ui.close();
-                    }
-                }
-            });
+    response.context_menu(|ui| menu_items(ui, track, targets, param, actions));
+}
+
+/// The entries of [`menu`], in `ui`.
+pub(crate) fn menu_items(
+    ui: &mut egui::Ui,
+    track: TrackId,
+    targets: &MacroTargets,
+    param: &str,
+    actions: &mut Vec<Action>,
+) {
+    if let Some(mapped) = targets.mapping(param) {
+        if menu::entry(ui, &format!("Unmap from {}", mapped.name), None, true).clicked() {
+            actions.push(Action::new(
+                "macro.unmap",
+                json!({ "track": track.0, "device": mapped.group, "macro": mapped.number, "target": mapped.target, "param": param }),
+            ));
+            ui.close();
         }
-    });
+    } else if let Some((group, target, names)) = &targets.group {
+        menu::submenu(ui, "Map to macro", false, |ui| {
+            for (index, name) in names.iter().enumerate() {
+                if menu::item(ui, name, false).clicked() {
+                    actions.push(Action::new(
+                        "macro.map",
+                        json!({ "track": track.0, "device": group, "macro": index + 1, "target": target, "param": param }),
+                    ));
+                    ui.close();
+                }
+            }
+        });
+    }
+}
+
+/// What macro learn is doing, for the panels to light their MAP
+/// (`docs/spec/device-groups.md` › Macro learn). The window keeps it and
+/// publishes it each frame ([`set_learn`]).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Learn {
+    /// The macro waiting for a parameter to move: the track, the group's path, the macro (1 … 8).
+    pub learning: Option<(TrackId, Vec<usize>, usize)>,
+}
+
+impl Learn {
+    /// Whether macro `number` of the group at `group` on `track` is waiting for a parameter.
+    pub fn learns(&self, track: TrackId, group: &[usize], number: usize) -> bool {
+        self.learning.as_ref().is_some_and(|(t, g, n)| *t == track && g == group && *n == number)
+    }
+
+    /// The line that says what learn waits for, while it waits.
+    pub fn hint(&self) -> Option<String> {
+        let (_, _, number) = self.learning.as_ref()?;
+        Some(format!("Move a parameter to map to Macro {number} (tap MAP again to cancel)"))
+    }
+
+    /// The mapping a move of `param` of the device at `device` on `track` makes while a macro
+    /// learns: `macro.map`'s parameters. `None` when nothing learns, or the device is not inside
+    /// the learning group.
+    pub fn mapping_for(&self, track: TrackId, device: &[usize], param: &str) -> Option<serde_json::Value> {
+        let (t, group, number) = self.learning.as_ref()?;
+        if *t != track || device.len() <= group.len() || !device.starts_with(group) {
+            return None;
+        }
+        let target = device[group.len()..].iter().map(ToString::to_string).collect::<Vec<_>>().join("/");
+        Some(
+            json!({ "track": track.0, "device": DeviceAt(group.clone()).value(), "macro": number, "target": target, "param": param }),
+        )
+    }
+}
+
+fn learn_id() -> Id {
+    Id::unique("macro-learn")
+}
+
+/// Publishes what learn and Configure are doing for this frame's panels.
+pub(crate) fn set_learn(ctx: &egui::Context, learn: &Learn) {
+    ctx.data_mut(|d| d.insert_temp(learn_id(), Arc::new(learn.clone())));
+}
+
+/// What learn and Configure are doing ([`set_learn`]).
+pub(crate) fn learn(ctx: &egui::Context) -> Arc<Learn> {
+    ctx.data(|d| d.get_temp::<Arc<Learn>>(learn_id())).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn learn_maps_a_parameter_inside_its_group_only() {
+        let learn = Learn { learning: Some((TrackId(1), vec![0], 3)) };
+        // A device in the group's branch 0, at any depth, relative to the group.
+        let mapping = learn.mapping_for(TrackId(1), &[0, 0, 1], "drive").unwrap();
+        assert_eq!(mapping["target"], "0/1");
+        assert_eq!(mapping["macro"], 3);
+        assert_eq!(mapping["device"], 0);
+        assert!(learn.mapping_for(TrackId(1), &[0, 1, 0, 2, 0], "x").is_some());
+        // The group itself, another device, another track: nothing.
+        assert!(learn.mapping_for(TrackId(1), &[0], "macro.1").is_none());
+        assert!(learn.mapping_for(TrackId(1), &[1], "drive").is_none());
+        assert!(learn.mapping_for(TrackId(2), &[0, 0, 1], "drive").is_none());
+        assert!(learn.hint().unwrap().contains("Macro 3"));
+        assert!(Learn::default().mapping_for(TrackId(1), &[0, 0, 0], "drive").is_none());
+    }
 }

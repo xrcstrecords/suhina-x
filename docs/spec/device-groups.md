@@ -189,6 +189,25 @@ Applying a macro:
   missing, or not running yet, is kept and does nothing. The macro's travel spans the plug-in's own
   range linearly, as `device.pluginParams` lists it.
 
+### Macro learn
+
+A macro can be mapped by moving the parameter instead of choosing it from a menu:
+
+- Each macro has a **MAP** toggle (tablet mode: a button under its knob; the mouse interface:
+  the macro knob's right-click **Map: move a parameter…**, or the group's menu **Map macro ▸
+  Macro N**). While it is on, the next parameter that moves inside the group, at any depth, is
+  mapped to that macro over its whole travel (`macro.map` with `min` 0 and `max` 1), and MAP goes
+  off. Only one macro learns at a time; turning on another's MAP moves the learn there.
+- "Moves" means either a control turned in Suhina's own device panel or tile (the turn is not
+  applied: it maps instead), or a parameter changed in the plug-in's own window, which the
+  plug-in host reports as a parameter change (the same report that keeps the project's values in
+  step with the editor). The plug-in's window may stay open the whole time.
+- While it waits, the page says **Move a parameter to map to Macro N**; a second tap on MAP
+  cancels. A parameter outside the group, or the group's own controls, does not end the wait.
+- A parameter mapped already is refused with the message `macro.map` gives, and the learn ends.
+- Learning is a state of the window, not of the project: it is not saved and not undone; the
+  mapping it makes is one undo step like any `macro.map`.
+
 ### Plug-ins and built-in devices inside a group
 
 Nothing about a device changes when it moves into a group.

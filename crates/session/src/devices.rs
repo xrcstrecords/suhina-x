@@ -2218,9 +2218,18 @@ pub(crate) fn keep_plugin_params_in_step(session: &mut Session) -> bool {
         edits.iter().filter_map(|(key, id, _)| Some((*key, *id, session.plugins.echo(*key, *id)?))).collect();
     let before = turns_lanes_off(&session.project, &edits, at, &stepped).then(|| session.project.clone());
     // The parameters moved by hand, for the window to show in their tracks' lanes.
-    for touched in touched_by_hand(&session.project, &edits, at, &stepped) {
-        if !session.touched.contains(&touched) && session.touched.len() < MAX_TOUCHED {
-            session.touched.push(touched);
+    for moved in moved_by_hand(&session.project, &edits, at, &stepped) {
+        if let (Some(track), [index]) = (moved.0, moved.1.as_slice()) {
+            let touched = (track, *index, moved.2);
+            if !session.touched.contains(&touched) && session.touched.len() < MAX_TOUCHED {
+                session.touched.push(touched);
+            }
+        }
+        if let Some(track) = moved.0 {
+            let moved = (track, moved.1, moved.2);
+            if !session.moved.contains(&moved) && session.moved.len() < MAX_TOUCHED {
+                session.moved.push(moved);
+            }
         }
     }
     let (changed, off) = take_in_param_edits(&mut session.project, &edits, at, &stepped);
@@ -2244,25 +2253,44 @@ const MAX_TOUCHED: usize = 64;
 /// reported back), by track, the device's place on the track's own chain and the parameter id,
 /// for their lanes to show them (#1205). A plug-in inside a device group, or on no track, has
 /// no lane of its own and is left out.
+#[cfg(test)]
 pub(crate) fn touched_by_hand(
     project: &Project,
     edits: &[(u64, u32, f64)],
     at: Option<(bool, f64)>,
     stepped: &[(u64, u32, Echo)],
 ) -> Vec<(suhina_model::TrackId, usize, u32)> {
+    moved_by_hand(project, edits, at, stepped)
+        .into_iter()
+        .filter_map(|(track, path, id)| match (track, path.as_slice()) {
+            (Some(track), [index]) => Some((track, *index, id)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The parameters of `edits` the user moved by hand, as [`touched_by_hand`] finds them, but
+/// wherever the plug-in sits: its track (`None` for the main channel's), its path through the
+/// device groups and the parameter id, each once, in the order moved.
+pub(crate) fn moved_by_hand(
+    project: &Project,
+    edits: &[(u64, u32, f64)],
+    at: Option<(bool, f64)>,
+    stepped: &[(u64, u32, Echo)],
+) -> Vec<(Option<suhina_model::TrackId>, Vec<usize>, u32)> {
     let devices = suhina_engine::plugin_devices(project);
-    let mut touched = Vec::new();
+    let mut moved = Vec::new();
     for (key, id, value) in edits {
         let Some(found) = devices.iter().find(|d| d.key == *key) else { continue };
-        let (Some(track), [index]) = (found.track, found.path.as_slice()) else { continue };
         let echo = plugin_device(project, &devices, *key)
             .and_then(|device| playing_lane(device, *id))
             .is_some_and(|lane| lane_sent(lane, *value, at, echo_of(stepped, *key, *id)));
-        if !echo && !touched.contains(&(track, *index, *id)) {
-            touched.push((track, *index, *id));
+        let entry = (found.track, found.path.clone(), *id);
+        if !echo && !moved.contains(&entry) {
+            moved.push(entry);
         }
     }
-    touched
+    moved
 }
 
 /// How a plug-in parameter plays its lane, for its reports to be matched with what the lane sent
