@@ -305,8 +305,9 @@ fn projects(ui: &mut Ui, area: Rect, state: &mut StartState, lists: &Lists, now:
                             || path.parent().map(|p| p.display().to_string()).unwrap_or_default(),
                             |saved| ago(now, saved),
                         );
-                        let label = format!("Open {}", stem(path));
-                        let response = row(ui, &painter, r, path, (&stem(path), &note), (&label, hint))
+                        let name = super::project_dialog::recent_name(&lists.recent, path);
+                        let label = format!("Open {name}");
+                        let response = row(ui, &painter, r, path, (&name, &note), (&label, hint))
                             .on_hover_text(path.display().to_string());
                         if response.clicked() {
                             choice = Some(StartChoice::Open(path.clone()));

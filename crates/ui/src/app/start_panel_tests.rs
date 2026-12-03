@@ -77,11 +77,9 @@ fn rows_of_the_same_name_open_their_own_project() {
     };
     let mut harness = panel(lists, Vec2::new(900.0, 600.0));
     harness.run();
-    for (at, path) in [(0, "a/Song.suhina"), (1, "b/Song.suhina")] {
-        let mut rows: Vec<_> = harness.query_all_by_label("Open Song").collect();
-        assert_eq!(rows.len(), 2);
-        rows.sort_by(|a, b| a.rect().top().total_cmp(&b.rect().top()));
-        rows[at].click();
+    // Told apart by their folders (UI crawl 12-02 #16).
+    for (label, path) in [("Open Song (a)", "a/Song.suhina"), ("Open Song (b)", "b/Song.suhina")] {
+        harness.get_by_label(label).click();
         harness.run();
         assert_eq!(harness.state().1, Some(StartChoice::Open(path.into())));
     }

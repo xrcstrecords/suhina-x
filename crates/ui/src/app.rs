@@ -2199,6 +2199,7 @@ impl App {
 
     /// The recent projects and the templates the project dialog and the start panel list.
     pub fn set_project_lists(&mut self, recent: Vec<PathBuf>, templates: Vec<PathBuf>) {
+        let recent = project_dialog::unique_recent(recent);
         let saved = recent.iter().map(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok()).collect();
         self.project_lists = Lists {
             recent,

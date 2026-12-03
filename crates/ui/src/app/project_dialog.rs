@@ -183,8 +183,9 @@ fn draw(
                 let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), LINE), Sense::hover());
                 let painter = ui.painter().clone();
                 let folder = path.parent().map(|p| p.display().to_string()).unwrap_or_default();
-                let label = format!("Recent {}", stem(path));
-                if row(ui, &painter, r, path, (&stem(path), &folder), (&label, note_ink)).clicked() {
+                let name = recent_name(&lists.recent, path);
+                let label = format!("Recent {name}");
+                if row(ui, &painter, r, path, (&name, &folder), (&label, note_ink)).clicked() {
                     choice = Some(Choice::Open(path.clone()));
                 }
             }
@@ -1003,6 +1004,41 @@ pub(crate) fn scrolled(ui: &mut Ui, rect: Rect, salt: &str, add: impl FnOnce(&mu
 
 pub(crate) fn stem(path: &Path) -> String {
     path.file_stem().map_or_else(|| path.display().to_string(), |s| s.to_string_lossy().into_owned())
+}
+
+/// The name a recent project is listed by: its file's stem, told apart from another recent
+/// project of the same stem by its extension (the same folder) or its folder (another one), so
+/// two rows never read the same ("Chic.suhina" and "Chic.als", "Chic (Live)" and "Chic (Demo)").
+pub(crate) fn recent_name(recent: &[PathBuf], path: &Path) -> String {
+    let name = stem(path);
+    let same: Vec<&PathBuf> = recent.iter().filter(|p| p.as_path() != path && stem(p) == name).collect();
+    if same.is_empty() {
+        return name;
+    }
+    let folder = path.parent();
+    let mut label = if same.iter().any(|p| p.parent() == folder) {
+        path.file_name().map_or(name, |n| n.to_string_lossy().into_owned())
+    } else {
+        name
+    };
+    if same.iter().any(|p| p.parent() != folder) {
+        let shown = folder.and_then(Path::file_name).map(|f| f.to_string_lossy().into_owned());
+        let clash = same
+            .iter()
+            .any(|p| p.parent() != folder && p.parent().and_then(Path::file_name) == folder.and_then(Path::file_name));
+        let shown = if clash { folder.map(|f| f.display().to_string()) } else { shown };
+        if let Some(shown) = shown {
+            label = format!("{label} ({shown})");
+        }
+    }
+    label
+}
+
+/// The recent projects with each file once: a path that leads to a file listed earlier (through
+/// a link, as the box's home folder and its user-data folder do) is left out.
+pub(crate) fn unique_recent(recent: Vec<PathBuf>) -> Vec<PathBuf> {
+    let mut seen = std::collections::HashSet::new();
+    recent.into_iter().filter(|p| seen.insert(std::fs::canonicalize(p).unwrap_or_else(|_| p.clone()))).collect()
 }
 
 /// What a template file is, by its extension.

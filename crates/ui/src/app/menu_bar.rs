@@ -39,7 +39,7 @@ impl App {
             .take(RECENT_IN_MENU)
             .enumerate()
             .map(|(index, path)| {
-                let name = path.file_stem().map_or_else(|| path.display().to_string(), |s| s.to_string_lossy().into());
+                let name = super::project_dialog::recent_name(&self.project_lists.recent, path);
                 Item::new(format!("menu.recent.{index}"), name).hint(path.display().to_string()).into()
             })
             .collect();

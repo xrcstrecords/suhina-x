@@ -61,14 +61,15 @@ fn rows_of_the_same_name_open_their_own_project() {
     };
     let mut harness = dialog(lists);
     harness.run();
+    // The recent ones are told apart by their folders (UI crawl 12-02 #16).
     for (label, at, choice) in [
-        ("Recent Song", 0, Choice::Open("a/Song.suhina".into())),
-        ("Recent Song", 1, Choice::Open("b/Song.suhina".into())),
+        ("Recent Song (a)", 0, Choice::Open("a/Song.suhina".into())),
+        ("Recent Song (b)", 0, Choice::Open("b/Song.suhina".into())),
         ("Template Song", 0, Choice::NewFromTemplate("templates/Song.suhina".into())),
         ("Template Song", 1, Choice::NewFromTemplate("templates/Song.als".into())),
     ] {
         let mut rows: Vec<_> = harness.query_all_by_label(label).collect();
-        assert_eq!(rows.len(), 2, "{label}");
+        assert_eq!(rows.len(), if label.starts_with("Recent") { 1 } else { 2 }, "{label}");
         rows.sort_by(|a, b| a.rect().top().total_cmp(&b.rect().top()));
         rows[at].click();
         harness.run();
@@ -158,4 +159,18 @@ fn the_offer_of_a_backup_opens_shows_or_ignores_it() {
         harness.run();
         assert_eq!(*harness.state(), Some(choice), "{label}");
     }
+}
+
+#[test]
+fn recent_projects_of_one_name_are_told_apart() {
+    let recent: Vec<PathBuf> =
+        ["/p/Chic.suhina", "/p/Chic.als", "/live/Chic.suhina", "/p/Snow.suhina"].iter().map(PathBuf::from).collect();
+    let names: Vec<String> = recent.iter().map(|p| recent_name(&recent, p)).collect();
+    assert_eq!(names, ["Chic.suhina (p)", "Chic.als (p)", "Chic (live)", "Snow"]);
+}
+
+#[test]
+fn a_recent_project_is_listed_once() {
+    let recent: Vec<PathBuf> = ["/x/A.suhina", "/x/B.suhina", "/x/A.suhina"].iter().map(PathBuf::from).collect();
+    assert_eq!(unique_recent(recent), [PathBuf::from("/x/A.suhina"), PathBuf::from("/x/B.suhina")]);
 }
