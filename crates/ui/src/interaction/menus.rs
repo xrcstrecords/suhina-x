@@ -56,23 +56,12 @@ pub struct MidiTo<'a> {
 /// is refused because its own MIDI output leads back to `track`.
 /// Each is named as its lane is: its `#` read as its number (`# MIDI` is `2 MIDI`).
 pub fn midi_targets(project: &suhina_engine::model::Project, track: TrackId) -> Vec<(TrackId, String, bool)> {
-    use suhina_engine::model::ChannelRole;
-    let mut number = 0;
-    let mut targets = Vec::new();
-    for t in &project.tracks {
-        // Numbered as the lanes are: every track but the main one and the returns.
-        let role = t.channel.and_then(|id| project.channel(id)).map(|c| c.role);
-        match role {
-            Some(ChannelRole::Master) => continue,
-            Some(ChannelRole::Effect) => {}
-            _ => number += 1,
-        }
-        if t.id != track && t.content.notes && !t.folder {
-            let name = suhina_engine::model::names::shown_with_number(&t.name, number);
-            targets.push((t.id, name, project.midi_route_cycles(track, t.id)));
-        }
-    }
-    targets
+    project
+        .tracks
+        .iter()
+        .filter(|t| t.id != track && t.content.notes && !t.folder)
+        .map(|t| (t.id, project.shown_track_name(t.id), project.midi_route_cycles(track, t.id)))
+        .collect()
 }
 
 /// How a track's MIDI To reads: "No output", the port, or the track's name, with the channel.
@@ -91,7 +80,7 @@ pub fn midi_output_text(output: &suhina_engine::model::MidiOutput, tracks: &[(Tr
     }
 }
 
-/// The choices of a track's MIDI To: none, each other track (greyed when it would send the
+/// The choices of a track's MIDI To: none, each other track (grayed when it would send the
 /// notes back round), each output port (and the one chosen, if it is not there now); then
 /// every channel or one. A pick runs `track.setMidiOutput`.
 pub fn midi_output_choices(ui: &mut Ui, track: TrackId, to: MidiTo<'_>, actions: &mut Vec<Action>) {
