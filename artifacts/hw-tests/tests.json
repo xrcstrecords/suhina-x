@@ -320,6 +320,20 @@
           ],
           "pass": "Macros readable and mappable from the submenu; X-Table editor works and plays without crackles with the editor closed.",
           "report": "Here: pass or fail per step, and the CPU number with the X-Table editor open and closed."
+        },
+        {
+          "id": "S34",
+          "item": "B22 DecentSampler editor: touch and scaling",
+          "title": "Plug-in editors drawn twice as big, taps work",
+          "where": "eitr-x, Suhina slot, build with B22 (EDITOR_SCALE=2 in the slot).",
+          "steps": [
+            "Put DecentSampler on a MIDI track and open its editor (DEVICE > EDITOR).",
+            "With a finger: tap FILE..., then Browse Presets..., then FILE BROWSER; open EITR and double-tap an instrument.",
+            "With a finger: tap the preset arrows < >, drag a slider, play the on-screen keys.",
+            "Close it (X on the title bar). Open X-Table's editor and OsTIrus' editor the same way and tap a tab in each."
+          ],
+          "pass": "DecentSampler fills the screen with words and keys big enough to read and tap; every tap and drag reacts. X-Table and OsTIrus open whole (nothing cut) and centred, and take taps as before.",
+          "report": "Here: pass or fail, and which tap or plug-in did not react."
         }
       ]
     }
