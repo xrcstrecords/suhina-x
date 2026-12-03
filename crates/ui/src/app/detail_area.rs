@@ -985,6 +985,13 @@ impl App {
                 let (rest, picked) = detail_view::show_clip_column(ui, &editor, info, stacked, None, actions);
                 detail_view::show_ara_editor(ui, rest, chain, device, actions, &mut places);
                 picked
+            } else if let (Some(crate::settings::tablet_settings::Page::Device), detail_view::Detail::Devices(chain)) =
+                (tablet_page, &shown)
+            {
+                // Tablet mode's DEVICE page: the chain as tiles as tall as the page.
+                let area = ui.available_rect_before_wrap();
+                ui.allocate_rect(area, egui::Sense::hover());
+                super::tablet_devices::show(ui, area, chain, &picks, actions)
             } else if stacked {
                 detail_view::show_stack(ui, &shown, &picks, actions, &mut places)
             } else {

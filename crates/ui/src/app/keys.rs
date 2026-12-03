@@ -93,6 +93,8 @@ impl App {
             || self.theme_import.is_some()
             || !self.agent_asks.is_empty()
             || self.updates.open
+            // Tablet mode asks how to open a project in a dialog (`open_prompt_dialog`), not a bar.
+            || (self.open_prompt.is_some() && self.tablet_zooms())
     }
 
     /// Runs the actions whose keys were pressed (the keymap), unless a text field has the
@@ -139,7 +141,12 @@ impl App {
         // With the computer keyboard on, its keys play notes and run no shortcut (#944).
         self.typing_keys(ui);
         // A row of the browser pressed last: the arrows move through its list.
-        if self.browser_part > 0.001 {
+        if self.tablet_shows() && self.settings.browser_open {
+            // Tablet mode: the D-pad works the browser while it is open (Escape closes it at the top).
+            if crate::browser::browser_view::tablet_keys(ui, &mut self.browser) {
+                self.toggle_browser();
+            }
+        } else if self.browser_part > 0.001 {
             crate::browser::browser_view::list_keys(ui, &mut self.browser);
         }
         // The piano roll's right-click menu holds the keys while it is open: Escape closes it,

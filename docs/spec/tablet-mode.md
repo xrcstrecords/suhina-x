@@ -146,13 +146,32 @@ draws its dialogs.
   `GRID >` (`pianoRoll.gridNarrow`, `gridWiden`). With no MIDI clip open (the page says "No
   clip selected") the menus and the grid are greyed, the grid value reads `-`. The wheel and a pinch zoom and scroll the note editor as in the
   mouse interface.
-- **Device**: the detail area over the whole page, showing the track's chain left to right and
-  nothing else (no follow action). FOLD
-  DEVICE folds the selected device to a narrow bar (`device[kind="folded"]`; the window action
-  `device.fold`), and a tap on the bar unfolds it. EDITOR opens the plug-in's own window
-  (`view.plugin`), which fills the screen scaled to fit; a double tap on a plug-in's panel does the
-  same (`device.openEditor`). + DEVICE opens the browser (`view.browser`), as the mixer's
-  + DEVICE does; it stays open if it already is.
+- **Device**: the track's chain as **tiles**, each as tall as the page, side by side (about three
+  at 1920 points), nothing else (no follow action). After a group's tile come the devices of its
+  shown branch, nested groups the same way. A device's tile has its on switch, its name and, for a
+  plug-in, EDITOR (its own window) and CONFIGURE (`device-groups.md` › Configure) in its header,
+  then eight of its parameters as big knobs in two rows of four, a page of them, and the page as
+  dots and `n/m` at its foot. A switch is a button. A plug-in shows its configured parameters when
+  it has some, else every parameter it lists, once it runs. A group's tile shows its eight macros,
+  each with its value, how many parameters it maps and a **MAP** button under it (`device-groups.md`
+  › Macro learn), and its branches as buttons along its foot: a tap shows that branch's devices.
+  - A finger that goes up or down from a knob by 12 points turns it (a full turn is 260 points;
+    SHIFT ten times finer). A finger that goes sideways by 40 points, at least twice as far as up
+    or down, is a **swipe**, and nothing it went down on moves. A swipe on a device's tile turns
+    its pages; on its last page (or first, going back), on a group's tile or anywhere else on the
+    page, it moves along the chain one tile at a time. The foot of the page shows a dot for each
+    tile, those in view filled, and `DEVICES 1-3 / 5`. A device picked some other way (`< DEVICE`,
+    `DEVICE >`, the mixer) comes into view.
+  - A long press on a knob (a right-click with the mouse) opens its menu: Map to macro ▸ Macro
+    1 … 8 of the group around it, or Unmap from its macro; for a configured parameter, Remove from
+    shown, Move left and Move right. A mapped parameter is marked with a dot and its own turns
+    send nothing. While a macro learns, the page's row says **Move a parameter to map to Macro N**.
+  - A tap on a tile picks its device. FOLD DEVICE folds the selected device to a narrow bar
+    (`device[kind="folded"]`; the window action `device.fold`), and a tap on the bar unfolds it;
+    a folded group hides the devices inside it. EDITOR opens the selected plug-in's own window
+    (`view.plugin`; the first running plug-in when the selection is none), which fills the screen
+    scaled to fit. + DEVICE opens the browser (`view.browser`), as the mixer's + DEVICE does; it
+    stays open if it already is.
 
 ## Deck
 
@@ -175,7 +194,8 @@ do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
   such as `ii D` or `V7 G`, and holds its chord while it is held.
 - **KNOBS**: eight knobs: the macros of the track's first device group, or else the first eight
   continuous parameters of the selected device of Suhina's own (`device.setParam` with
-  `normalized`).
+  `normalized`), or of a plug-in on the track: its configured parameters in their order, or the
+  first eight it lists (`device.setParam` with `value`, the knob spanning its own range).
 - **MUTE**: a pad for each track, lit while the track sounds (`track.setMute`).
 - **MIX**: a fader and a meter for each track (`track.setVolume`; a double tap sets 0 dB), eight
   at a time; with more tracks, `< BANK` and `BANK >` on its right move by eight (the mixer page's
@@ -186,8 +206,8 @@ do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
 
 ## Sheets
 
-- **Browser**: BROWSE opens the browser over four fifths of the page's width and its whole
-  height, down over the middle bar and the deck, the same browser
+- **Browser**: BROWSE opens the browser over the whole middle area: the page's whole width,
+  from the top bar down to the middle bar, the middle bar and the deck staying in view. The same browser
   with every function it has, zoomed so its words are as high on the screen as the theme's
   `tablet-browser { font-size }` says, in the screen's own pixels at any interface scale (EITR
   Dotted: 37 px, a 14 pt file dialog at double scale; 1.9 times its size where a theme sets
@@ -220,6 +240,10 @@ do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
   the folder is refused). DELETE asks first, "Close *Song* and delete …/Song.suhina?", and only
   its Delete button deletes (`project.delete` with `confirm`: the project closes and its file is
   deleted; its backups are kept); Enter, Escape and Cancel delete nothing.
+- The project sheet is worked from the keys as well: the arrows move the outline over its buttons,
+  the open projects, the lists' rows and NO KEY, to the nearest one in their direction; Enter
+  (the gamepad's A) presses the one outlined; Escape (the gamepad's X or Back) closes the sheet. The questions
+  its buttons ask (Save as, Rename, Delete) are dialogs, worked as the dialogs below are.
 
 ## The project key
 
@@ -251,15 +275,22 @@ their rows are as big for fingers as the ones above; a submenu takes the zoom of
 twice it.
 While the keyboard on the screen is up, they and the dialogs sit above it.
 
+The question how to open a project while one is open (Settings › On open: Ask) is such a
+dialog in tablet mode, not the bar over the page: "Open *name*", Cancel, In place of
+*project* and In a new tab, as big as the other dialogs. In every dialog Left and Right (the
+D-pad) move the lit button along its buttons, and Enter (A) presses the one lit; Escape cancels.
+
 ## Keyboard
 
 While a text field has the keys (a name to save, the browser's search, a field of Settings), a
 keyboard (`keyboard`, its keys `keyboard-key[kind]`) comes up over the deck: the digits and
-DELETE, the letters, OK (Enter: it answers the field as Enter does), SHIFT for the next capital,
+BACKSPACE (it deletes the character before the cursor), the letters, OK (Enter: it answers the field as Enter does), SHIFT for the next capital,
 `-`, `.` and `_`, HIDE, SPACE and the arrows that move the cursor. A key types into the field the
 frame after its press, as the system's keys do; HIDE lets go of the field and the keyboard stays
 away until another field takes the keys. A touch screen under X11 gets no keyboard from the
-system, so tablet mode brings its own.
+system, so tablet mode brings its own. A tap on a key counts even when the finger's release is the
+only thing the frame sees of it (a touch screen sends no pointer position once the finger
+lifts): the field gets the keys back and the key types.
 
 ## Touch
 
@@ -275,6 +306,8 @@ Arrangement still pinch to zoom.
 ## Keys
 
 Tablet mode works from the arrows, Enter, Escape and Shift (held while down) as well as by touch.
+On eitr-x the gamepad sends them (EITR's suhina-padkeys): the D-pad the arrows, A Enter, X and
+Back Escape, B a right click, and the Home button Shift while it is held (the X panel's Shift button).
 In tablet mode:
 
 - the arrows move what is selected: the strip on the mixer (Left and Right, the bank following;
@@ -299,6 +332,16 @@ In tablet mode:
 - Escape closes the keyboard, a pill's list or the sheet over the page (the plug-in manager goes
   back to its page, a page of Settings or a menu's items to the icons), and leaves the clip page
   for the page it was opened from;
+- with the browser open, Up and Down move through the focused column: the list (its rows, and
+  their preview) or the sidebar (its places and kinds, each shown as it is reached). Shift with
+  Left goes to the sidebar, Shift with Right back to the list; plain Left and Right in the list
+  close and open folders. Enter (A) on the sidebar goes to the list; in the list it opens a
+  folder or loads the row onto the selected track, as a double tap does. Escape (X or Back) goes up to
+  the folder the row is in, and at the top closes the browser. The row or place the keys are on
+  shows outlined and is kept in view;
+- on LAUNCH and MIXER, < TRACK and TRACK > (and any other change of the selected track) keep it
+  in view: when it leaves the eight columns or strips shown, the Launcher scrolls and the
+  mixer's bank (the deck's BANK) moves to the eight that hold it;
 - a right click opens the item's menu as in the mouse interface.
 
 The item the keys are on shows an outline (`tablet-focus`, EITR Dotted: a thick white one) while

@@ -406,6 +406,13 @@ pub struct BrowserState {
     /// A row of the list was pressed last, not anything outside the browser: the arrow keys move
     /// through the list.
     pub list_focused: bool,
+    /// Tablet mode's D-pad is on the sidebar (the places and the library's kinds), not the list:
+    /// Shift and Left or Right move between them.
+    pub side_focused: bool,
+    /// A step through the sidebar's rows asked by the D-pad, done as the sidebar is drawn.
+    pub(crate) side_step: Option<isize>,
+    /// The sidebar's rows as the last frame drew them: what each shows, in order.
+    pub(crate) side_rows: Vec<crate::browser::browser_view::SideRow>,
     /// Enter was pressed in the focused list: the selected row opens or is added, as a
     /// double-click on it does, when the list is drawn next.
     pub activate: bool,
@@ -524,6 +531,9 @@ impl Default for BrowserState {
             select_search: false,
             search_focused: false,
             list_focused: false,
+            side_focused: false,
+            side_step: None,
+            side_rows: Vec::new(),
             activate: false,
             stop_preview: false,
             new_folder: None,

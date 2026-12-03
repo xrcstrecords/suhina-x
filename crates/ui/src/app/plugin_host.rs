@@ -107,20 +107,29 @@ impl App {
         // The first running plug-in in the chain is the one the key toggles. (Now that the
         // device panel selects a device, the panel's pick can stand in its place; that comes
         // with the device selection (#554).)
+        // The selected device when it is a running plug-in (one inside a device group too),
+        // else the first running plug-in in the chain.
+        let picked = self.selected_device.as_ref().filter(|(t, _)| *t == track).map(|(_, at)| at.0.clone());
         let target = {
             let Ok(session) = self.projects.session_mut(None) else { return };
-            let chain = session.project().channel_of_track(track).map_or(0, |c| c.devices.len());
-            (0..chain)
-                .filter_map(|index| Some((index, session.plugin_report(track, index)?)))
-                .find(|(_, report)| report.status == PluginStatus::Running)
-                .map(|(index, report)| (index, report.editor_open))
+            let running = |report: &suhina_session::PluginReport| report.status == PluginStatus::Running;
+            let chosen = picked
+                .and_then(|path| session.plugin_report_at(track, &path).filter(running).map(|r| (path, r.editor_open)));
+            chosen.or_else(|| {
+                let chain = session.project().channel_of_track(track).map_or(0, |c| c.devices.len());
+                (0..chain)
+                    .filter_map(|index| Some((index, session.plugin_report(track, index)?)))
+                    .find(|(_, report)| running(report))
+                    .map(|(index, report)| (vec![index], report.editor_open))
+            })
         };
-        let Some((index, open)) = target else {
+        let Some((path, open)) = target else {
             self.status = Status::Hint("The selected track has no running plug-in".into());
             return;
         };
         let command = if open { "device.closeEditor" } else { "device.openEditor" };
-        self.run(&Action::new(command, json!({ "track": track.0, "device": index })));
+        let device = crate::detail::detail_view::DeviceAt(path).value();
+        self.run(&Action::new(command, json!({ "track": track.0, "device": device })));
     }
 
     /// Remembers a plug-in a command just added, when Settings say its editor opens by itself:

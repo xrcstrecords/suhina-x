@@ -38,6 +38,12 @@ pub use self::clip_panel::{find_tempo_key, tempo_candidates_key};
 use self::clip_properties::*;
 pub use self::expanded::*;
 use self::group_panel::*;
+/// What tablet mode's DEVICE page (`app::tablet_devices`) draws its tiles with.
+pub(crate) mod tiles {
+    pub(crate) use super::folded_bar;
+    pub(crate) use super::group_panel::{flattened, inside_group_mark, shown_branch};
+    pub(crate) use super::parameters::value_text;
+}
 pub use self::midi_panel::MidiTools;
 #[cfg(test)]
 pub(crate) use self::midi_panel::{ToolsSpacing, tools_spacing};
@@ -140,7 +146,7 @@ fn chain_row(
     let mut picked = Picked::default();
     // A group's panel, then the devices of its shown branch, in the row as the chain's own.
     let mut entries = Vec::new();
-    flattened(ui, chain.track, &chain.devices, &mut entries);
+    flattened(ui, chain.track, &chain.devices, &chain.collapsed, &mut entries);
     let limited: Vec<Option<DeviceBox>> = entries.iter().map(|d| limited_list(ui, chain.track, d)).collect();
     let entries: Vec<&DeviceBox> = entries.iter().zip(&limited).map(|(d, l)| l.as_ref().unwrap_or(d)).collect();
     // Each panel's width and height first, so the scroll knows how wide the chain is, and whether
@@ -1012,7 +1018,14 @@ pub const FOLDED_WIDTH: f32 = 36.0;
 
 /// A folded device: a bar as tall as the row, `device[kind="folded"]` with its name up its
 /// length; a tap unfolds it.
-fn folded_bar(ui: &Ui, painter: &egui::Painter, rect: Rect, track: TrackId, device: &DeviceBox, lit: bool) -> bool {
+pub(crate) fn folded_bar(
+    ui: &Ui,
+    painter: &egui::Painter,
+    rect: Rect,
+    track: TrackId,
+    device: &DeviceBox,
+    lit: bool,
+) -> bool {
     let id = device_fold_id(ui.ctx(), track, &device.at).with("bar");
     let response = ui.interact(rect, id, Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Unfold {}", device.name)));
@@ -1373,7 +1386,7 @@ fn chain_stack_in(
     let mut picked = Picked::default();
     let mut y = area.top();
     let mut entries = Vec::new();
-    flattened(ui, chain.track, &chain.devices, &mut entries);
+    flattened(ui, chain.track, &chain.devices, &chain.collapsed, &mut entries);
     let limited: Vec<Option<DeviceBox>> = entries.iter().map(|d| limited_list(ui, chain.track, d)).collect();
     let entries: Vec<&DeviceBox> = entries.iter().zip(&limited).map(|(d, l)| l.as_ref().unwrap_or(d)).collect();
     for device in entries {

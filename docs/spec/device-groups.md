@@ -225,6 +225,13 @@ shows for it, in an order the user chooses, as a performer picks a few controls 
 - What shows a plug-in's parameters uses the list when it has one: its generated panel, tablet
   mode's tiles and the deck's KNOBS. Automation and macros reach every parameter either way.
 
+### Folding
+
+A device folds to a thin strip (`device.setCollapsed`, saved with the project), and in tablet mode
+to a bar (FOLD DEVICE). A folded group is one compact tile: the devices inside it, nested groups
+included, are not drawn while it is folded. Each keeps its own fold state, so unfolding the group
+shows them folded or open as they were. This holds in the mouse interface and in tablet mode.
+
 ### Plug-ins and built-in devices inside a group
 
 Nothing about a device changes when it moves into a group.

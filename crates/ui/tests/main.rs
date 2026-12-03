@@ -43,6 +43,8 @@ mod settings_window;
 mod short_panes;
 mod slot_launch;
 mod tablet;
+mod tablet_device;
+mod tablet_pad;
 mod temp_dir;
 mod track_color;
 mod waveforms;

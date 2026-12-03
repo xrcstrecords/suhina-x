@@ -39,6 +39,7 @@ pub mod splash;
 pub mod start_panel;
 mod tablet;
 mod tablet_deck;
+mod tablet_devices;
 mod tablet_icons;
 mod tablet_keyboard;
 mod tablet_mixer;
@@ -4059,7 +4060,7 @@ impl App {
             if let Some(rect) = region(Region::Notice) {
                 let style = crate::kit::element::NOTICE_BAR.enter();
                 let inside = style.paint(ui.painter(), rect).content;
-                if self.open_prompt.is_some() {
+                if self.open_prompt.is_some() && !self.tablet_zooms() {
                     in_region(ui, inside, |ui| self.open_prompt_bar(ui));
                 } else if self.zip_prompt.is_some() {
                     in_region(ui, inside, |ui| self.zip_prompt_bar(ui));
@@ -4073,6 +4074,12 @@ impl App {
             if let Some(panel) = region(Region::Browser) {
                 over_view(ui, "panel-browser", panel, main, |ui| {
                     self.browser_panel(ui, room, panel, main, layout.browser_follows);
+                });
+            } else if self.tablet_shows() && self.settings.browser_open {
+                // Tablet mode: the browser fills the page between the top bar and the middle bar.
+                let panel = self.tablet_browser_rect(main);
+                over_view(ui, "panel-browser", panel, main, |ui| {
+                    self.browser_panel(ui, room, panel, main, false);
                 });
             }
             self.frame_trace.mark("browser");
@@ -4600,6 +4607,10 @@ impl App {
         // zoomed with tablet mode kept on the screen and above its keyboard.
         self.tablet_zoom_menus(ui.ctx());
         self.tablet_refit(ui.ctx());
+        // Tablet mode asks how to open a project in a dialog of its size, not in the notice bar.
+        if self.tablet_zooms() {
+            self.open_prompt_dialog(ui.ctx());
+        }
         // Tablet mode's keyboard over the deck while a text field has the keys.
         self.tablet_keyboard(ui.ctx());
         self.update_title(ui.ctx());

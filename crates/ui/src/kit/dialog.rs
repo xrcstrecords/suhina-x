@@ -9,7 +9,7 @@
 //! buttons stand in a `dialog-actions` row along the bottom of what it holds, laid out by the
 //! sheet (`justify-content`, `gap`).
 
-use egui::{Align2, Painter, Pos2, Rect, Ui, Vec2};
+use egui::{Align2, Key, Painter, Pos2, Rect, Ui, Vec2};
 
 use super::element::{DIALOG, DIALOG_ACTIONS, DIALOG_TITLE, Entered};
 use super::native_css::row::{self, Bar, Item};
@@ -213,6 +213,11 @@ pub fn actions(ui: &Ui, painter: &Painter, content: Rect, actions: &[Action<'_>]
     let laid = row::row(&Bar::of(&element, bar.size()), &items);
     let fallback = if laid.is_none() { at_the_end(bar, actions) } else { Vec::new() };
     let mut clicked = None;
+    // In tablet mode the D-pad (the arrows) moves the lit button and Enter (A) presses it.
+    let keyed = if tablet(ui.ctx()) { key_focus(ui, actions) } else { None };
+    if let Some((focus, true)) = keyed {
+        clicked = Some(focus);
+    }
     for (index, action) in actions.iter().enumerate() {
         let place = match &laid {
             Some(laid) => laid.at(index, bar.min),
@@ -221,8 +226,8 @@ pub fn actions(ui: &Ui, painter: &Painter, content: Rect, actions: &[Action<'_>]
         let Some(rect) = place.filter(|_| !action.space) else { continue };
         let pressed = if tablet(ui.ctx()) {
             // In tablet mode the button that answers (the last) is the lit one.
-            let last = actions.iter().rposition(|a| !a.space) == Some(index);
-            tablet_button(ui, painter, rect, action, last)
+            let lit = keyed.map_or_else(|| actions.iter().rposition(|a| !a.space) == Some(index), |(f, _)| f == index);
+            tablet_button(ui, painter, rect, action, lit)
         } else {
             widgets::button(ui, painter, rect, action.text, action.label)
         };
@@ -231,6 +236,38 @@ pub fn actions(ui: &Ui, painter: &Painter, content: Rect, actions: &[Action<'_>]
         }
     }
     clicked
+}
+
+/// In tablet mode, the button of a dialog's row the keys are on, and whether Enter pressed it
+/// this frame. It starts on the last (the one that answers); Left and Right move it along the
+/// buttons. Enter on the last is left to the dialog, which answers Enter itself; on another it
+/// is taken here, so the dialog does not answer it as well.
+fn key_focus(ui: &Ui, actions: &[Action<'_>]) -> Option<(usize, bool)> {
+    let buttons: Vec<usize> = actions.iter().enumerate().filter(|(_, a)| !a.space).map(|(i, _)| i).collect();
+    let last = *buttons.last()?;
+    let labels: Vec<&str> = actions.iter().map(|a| a.label).collect();
+    let id = egui::Id::unique(("dialog-key-focus", labels.join("|")));
+    let frame = ui.ctx().cumulative_pass_nr();
+    // A dialog shown again starts on its last button.
+    let kept = ui.ctx().data(|d| d.get_temp::<(usize, u64)>(id)).filter(|(_, seen)| *seen + 1 >= frame);
+    let mut focus = kept.map_or(last, |(f, _)| f);
+    let (left, right) = ui.input(|i| (i.key_pressed(Key::ArrowLeft), i.key_pressed(Key::ArrowRight)));
+    let at = buttons.iter().position(|b| *b == focus).unwrap_or(buttons.len() - 1);
+    if left {
+        focus = buttons[at.saturating_sub(1)];
+    } else if right {
+        focus = buttons[(at + 1).min(buttons.len() - 1)];
+    }
+    let mut pressed = false;
+    if focus != last {
+        ui.ctx().input_mut(|i| {
+            let before = i.events.len();
+            i.events.retain(|e| !matches!(e, egui::Event::Key { key: Key::Enter, pressed: true, .. }));
+            pressed = i.events.len() != before;
+        });
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(id, (focus, frame)));
+    Some((focus, pressed))
 }
 
 /// How far apart [`actions`] puts the buttons where the sheet lays out none: the user-agent

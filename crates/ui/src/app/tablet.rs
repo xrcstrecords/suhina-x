@@ -71,6 +71,15 @@ pub(super) struct TabletUi {
     pub touches: super::tablet_touch::Touches,
     /// `device.fold` asked to fold or unfold the selected device.
     pub fold_asked: bool,
+    /// The room between the top bar and the middle bar, as the last frame drew them: where the
+    /// browser goes, over the page's whole width.
+    pub browser_room: Rect,
+    /// The places of the items the keys reach on the sheet drawn now, and on the one drawn last.
+    pub nav_rects: Vec<Rect>,
+    pub sheet_rects: Vec<Rect>,
+    /// The track the Launcher and the mixer were last brought to: a new selection (`< TRACK`,
+    /// `TRACK >`, the keys) is brought into view by banks of eight.
+    pub followed: Option<TrackId>,
     /// The room the page had in the last frame: where the sheets go.
     pub page_rect: Rect,
     /// A deck knob or fader being dragged: its value as the drag left it, so the drag is smooth
@@ -137,6 +146,10 @@ impl Default for TabletUi {
             held: Vec::new(),
             touches: super::tablet_touch::Touches::default(),
             fold_asked: false,
+            browser_room: Rect::NOTHING,
+            nav_rects: Vec::new(),
+            sheet_rects: Vec::new(),
+            followed: None,
             page_rect: Rect::NOTHING,
             dragging: None,
             zoomed_layers: std::collections::HashMap::new(),
@@ -793,6 +806,35 @@ impl App {
         self.tablet.fold_asked = true;
     }
 
+    /// A newly selected track comes into view: the mixer's (and the deck's MIX) bank of eight
+    /// that holds it, and on the Launcher the columns from its bank's first once it is out of
+    /// view. Only a change of selection moves them, so `< BANK` and `BANK >` stay where they were
+    /// put while the selection does not change.
+    fn tablet_follow_track(&mut self) {
+        let track = self.tablet_track();
+        if !self.tablet_shows() || track == self.tablet.followed {
+            return;
+        }
+        self.tablet.followed = track;
+        let Some(track) = track else { return };
+        let Some(session) = self.session() else { return };
+        let grid = TrackGrid::build(session.project(), None);
+        let strips = super::tablet_mixer::strip_tracks(&grid);
+        if let Some(index) = strips.iter().position(|c| c.track == track) {
+            self.tablet.bank = index / super::tablet_mixer::BANK;
+        }
+        let columns: Vec<TrackId> = grid
+            .columns
+            .iter()
+            .filter(|c| c.kind != crate::interaction::grid::ColumnKind::Return)
+            .map(|c| c.track)
+            .collect();
+        if let Some(index) = columns.iter().position(|t| *t == track) {
+            let first = columns[index / super::tablet_mixer::BANK * super::tablet_mixer::BANK];
+            self.view.reveal_bank = Some((track, first));
+        }
+    }
+
     /// `track`'s place in the project's tracks, from 1; 0 for one that is not there.
     fn track_number(&self, track: TrackId) -> usize {
         self.session().and_then(|s| s.project().tracks.iter().position(|t| t.id == track)).map_or(0, |i| i + 1)
@@ -854,6 +896,7 @@ impl App {
             let folded = detail_view::device_folded(ctx, track, &at);
             detail_view::set_device_folded(ctx, track, &at, !folded);
         }
+        self.tablet_follow_track();
         // The arrows, Enter and Escape of the keyboard on the screen and the clip page, before
         // what the keyboard typed goes to its field.
         self.tablet.frame = ctx.cumulative_pass_nr();
@@ -948,6 +991,7 @@ impl App {
             .show(ui, |ui| {
                 let _tablet = el::TABLET.attribute("kind", page.id()).enter();
                 let bar = el::TABLET_BAR.attribute("kind", "top").enter();
+                self.tablet.browser_room.min.y = ui.max_rect().bottom();
                 let rect = bar.paint(ui.painter(), ui.max_rect()).content;
                 self.tablet_top_bar(ui, rect, grid, cpu, actions);
             });
@@ -972,6 +1016,7 @@ impl App {
             .show(ui, |ui| {
                 let _tablet = el::TABLET.attribute("kind", page.id()).enter();
                 let bar = el::TABLET_BAR.attribute("kind", "middle").enter();
+                self.tablet.browser_room.max.y = ui.max_rect().top();
                 let rect = bar.paint(ui.painter(), ui.max_rect()).content;
                 self.tablet_middle_bar(ui, rect, actions);
             });
@@ -1531,6 +1576,15 @@ impl App {
             && !self.settings.browser_open
         {
             self.do_action("view.browser", actions);
+        }
+        // While a macro learns, what it waits for, between the buttons.
+        if let Some(hint) = self.learn.hint() {
+            let room =
+                Rect::from_min_max(Pos2::new(row.left + 12.0, rect.top()), Pos2::new(row.right - 12.0, rect.bottom()));
+            let style = el::LABEL.attribute("kind", "hint").enter();
+            widgets::text_in(ui.painter(), room, Align2::CENTER_CENTER, &hint.to_uppercase(), font(), style.accent());
+            let said = ui.interact(room, Id::unique("tablet-learn-hint"), egui::Sense::hover());
+            said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, hint.to_uppercase()));
         }
     }
 }

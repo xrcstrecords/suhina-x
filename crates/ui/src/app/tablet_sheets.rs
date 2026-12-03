@@ -108,6 +108,7 @@ impl App {
                 }
             });
         self.tablet.sheet_items = self.tablet.nav_count;
+        self.tablet.sheet_rects = std::mem::take(&mut self.tablet.nav_rects);
         // The sheet over the page and the browser, under the menus its controls open.
         ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, id));
         if let Sheet::Settings(_) = sheet {
@@ -130,7 +131,9 @@ impl App {
             title.color(),
         );
         drop(title);
-        if button(ui, row.take_right(width_for(ui, "CLOSE")), "CLOSE", "tablet", false).clicked() {
+        let close = row.take_right(width_for(ui, "CLOSE"));
+        let close_entered = self.nav_item(ui, close);
+        if button(ui, close, "CLOSE", "tablet", false).clicked() || close_entered {
             self.tablet.sheet = Sheet::None;
         }
         if button(ui, row.take_right(width_for(ui, "TABLET MODE OFF")), "TABLET MODE OFF", "tablet", false).clicked() {
@@ -387,8 +390,9 @@ impl App {
             };
             let width = width_for(ui, words);
             let rect = row.take(width);
+            let entered = enabled && self.nav_item(ui, rect);
             let response = ui.add_enabled_ui(enabled, |ui| button_named(ui, rect, words, name, "tablet", false)).inner;
-            if response.clicked() {
+            if response.clicked() || entered {
                 self.tablet.sheet = Sheet::None;
                 match what {
                     "rename" => self.ask_rename_project(),
@@ -409,19 +413,14 @@ impl App {
                         if row.rest().width() < width {
                             continue;
                         }
+                        let place = row.take(width);
+                        let entered = item.enabled && self.nav_item(ui, place);
                         let response = ui
                             .add_enabled_ui(item.enabled, |ui| {
-                                button_named(
-                                    ui,
-                                    row.take(width),
-                                    &words,
-                                    &format!("Project {}", item.label),
-                                    "tablet",
-                                    false,
-                                )
+                                button_named(ui, place, &words, &format!("Project {}", item.label), "tablet", false)
                             })
                             .inner;
-                        if response.clicked() {
+                        if response.clicked() || entered {
                             let id = item.id.clone();
                             self.tablet.sheet = Sheet::None;
                             self.run_menu_item(&id, ui.ctx(), actions);
@@ -481,7 +480,8 @@ impl App {
             let style = el::LIST_ROW.attr(Selected, *active).response(&response).enter();
             let ink = widgets::hover_face(ui, ui.painter(), line, &style, &response, *active, 4.0);
             widgets::text_in(ui.painter(), line.shrink2(Vec2::new(12.0, 0.0)), Align2::LEFT_CENTER, name, font(), ink);
-            if response.clicked()
+            let entered = self.nav_item(ui, line);
+            if (response.clicked() || entered)
                 && let Some(id) = id
             {
                 actions.push(Action::new("project.switch", json!({ "project": id.0 })));
@@ -512,7 +512,8 @@ impl App {
                 let style = el::LIST_ROW.response(&response).enter();
                 let ink = widgets::hover_face(ui, ui.painter(), line, &style, &response, false, 4.0);
                 widgets::text_in(ui.painter(), words, Align2::LEFT_CENTER, text, font(), ink);
-                if response.clicked() {
+                let entered = *enabled && self.nav_item(ui, line);
+                if response.clicked() || entered {
                     let id = id.clone();
                     self.tablet.sheet = Sheet::None;
                     self.run_menu_item(&id, ui.ctx(), actions);
@@ -559,7 +560,9 @@ impl App {
         }
         let mut row = super::tablet::Row::new(off_row);
         let off = row.take(super::tablet::width_for(ui, "NO KEY"));
-        if super::tablet::button(ui, off, "NO KEY", "tablet", key.is_none()).clicked() && key.is_some() {
+        let off_entered = self.nav_item(ui, off);
+        if (super::tablet::button(ui, off, "NO KEY", "tablet", key.is_none()).clicked() || off_entered) && key.is_some()
+        {
             actions.push(Action::new("project.setDefaultScale", json!({ "off": true })));
         }
     }

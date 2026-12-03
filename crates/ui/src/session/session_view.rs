@@ -138,6 +138,9 @@ pub struct SessionViewState {
     /// A track to scroll into view on the next frame: one just added or selected from the
     /// keyboard (#918).
     pub reveal: Option<TrackId>,
+    /// Tablet mode: a track to keep in view by banks of eight (the track, then the first track
+    /// of its bank): once it is out of view, the view scrolls to start at its bank's first.
+    pub reveal_bank: Option<(TrackId, TrackId)>,
     /// A scene to scroll into view on the next frame: the row of a slot selected from the
     /// keyboard.
     pub reveal_scene: Option<usize>,
@@ -614,6 +617,21 @@ pub fn show(
                 break;
             }
             left += width;
+        }
+    }
+    if let Some((track, first)) = state.reveal_bank.take() {
+        let mut lefts = Vec::new();
+        let mut left = 0.0;
+        for column in grid.columns.iter().filter(|c| c.kind != ColumnKind::Return && !hidden.contains(&c.track)) {
+            let width = column_width(column) + 1.0;
+            lefts.push((column.track, left, width));
+            left += width;
+        }
+        let place = |t: TrackId| lefts.iter().find(|(c, ..)| *c == t).map(|(_, l, w)| (*l, *w));
+        if let (Some((left, width)), Some((bank_left, _))) = (place(track), place(first))
+            && (left < state.scroll.x || left + width > state.scroll.x + tracks_clip.width())
+        {
+            state.scroll.x = bank_left;
         }
     }
     if let Some(scene) = state.reveal_scene.take() {

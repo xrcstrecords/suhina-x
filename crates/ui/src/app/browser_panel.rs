@@ -22,9 +22,15 @@ impl App {
         }
     }
 
-    /// The browser's width in tablet mode: this share of the window.
-    pub(super) fn tablet_browser_width(room: f32) -> f32 {
-        room * TABLET_BROWSER_SHARE
+    /// Where tablet mode's browser goes: the page's whole width (`main`), from the top bar down
+    /// to the middle bar, as the last frame drew them; the whole of `main` before they were drawn.
+    pub(super) fn tablet_browser_rect(&self, main: Rect) -> Rect {
+        let room = self.tablet.browser_room;
+        if room.min.y.is_finite() && room.max.y.is_finite() && room.max.y > room.min.y + 100.0 {
+            Rect::from_min_max(Pos2::new(main.left(), room.min.y), Pos2::new(main.right(), room.max.y))
+        } else {
+            main
+        }
     }
 
     /// The browser's width in a window `room` wide: the saved width, within its bounds and the
@@ -42,8 +48,6 @@ impl App {
         // Tablet mode draws the same browser on a layer of its own, zoomed for fingers: every
         // row, tab and button [`TABLET_BROWSER_ZOOM`] times its size, over most of the page.
         if self.tablet_shows() {
-            // A full-height sheet: down over the middle bar and the deck to the window's foot.
-            let panel = Rect::from_min_max(panel.min, Pos2::new(panel.right(), ui.ctx().content_rect().bottom()));
             let zoom = tablet_browser_zoom(ui.ctx().pixels_per_point());
             let origin = panel.min;
             let logical = |r: Rect| Rect::from_min_size(origin + (r.min - origin) / zoom, r.size() / zoom);
@@ -569,9 +573,6 @@ pub(super) struct MapWindowFrame {
 /// How much bigger tablet mode draws the browser than the mouse interface where the theme does
 /// not say.
 pub(super) const TABLET_BROWSER_ZOOM: f32 = 1.9;
-
-/// The share of the window's width tablet mode's browser takes.
-const TABLET_BROWSER_SHARE: f32 = 0.8;
 
 /// How much bigger tablet mode draws the browser: so its words are `tablet-browser`'s
 /// `font-size` high in the screen's own pixels, whatever the interface scale

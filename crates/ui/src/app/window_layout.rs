@@ -46,12 +46,7 @@ impl App {
             if notice {
                 input.set(Region::Notice, height(theme::ROW + 12.0));
             }
-            if browser.is_some() {
-                input.set(
-                    Region::Browser,
-                    [Some(Self::tablet_browser_width(size.x) * self.browser_part.clamp(0.0, 1.0)), None],
-                );
-            }
+            // The browser goes over the page (`App::tablet_browser`), which keeps the whole width.
             input.set(Region::Main, [None, None]);
             return input;
         }

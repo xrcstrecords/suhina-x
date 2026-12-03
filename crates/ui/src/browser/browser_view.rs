@@ -688,9 +688,84 @@ enum Chip {
 }
 
 /// What a sidebar item chooses: a place, or a kind of the library shown whole (#711).
+#[derive(Debug, Clone, PartialEq)]
 enum Target {
     Place(Place),
     Category(Category),
+}
+
+/// One row of the sidebar the D-pad steps through: what it shows.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SideRow(Target);
+
+/// Shows what `target` stands for, as a click on its row does.
+fn choose(state: &mut BrowserState, target: &Target) {
+    match target {
+        Target::Category(category) => {
+            state.place = None;
+            state.category = *category;
+        }
+        Target::Place(place) => {
+            state.category = place.category().unwrap_or(Category::All);
+            state.place = Some(place.clone());
+        }
+    }
+    state.scroll = 0.0;
+}
+
+/// Tablet mode's D-pad on the browser (`docs/spec/tablet-mode.md` › Sheets › Browser): Up and
+/// Down move through the focused column, the sidebar or the list; Shift with Left or Right moves
+/// between them; Enter (A) on the sidebar goes to the list, and in the list opens a folder or
+/// loads the item onto the selected track, as a tap does; Escape (the gamepad's X or Back) goes up a folder,
+/// and at the top closes the browser. Returns whether the browser is to close. Taken before the
+/// window's shortcuts.
+pub fn tablet_keys(ui: &Ui, state: &mut BrowserState) -> bool {
+    if state.search_focused {
+        return false;
+    }
+    let (side_left, side_right) = ui.input_mut(|i| {
+        (i.consume_key(Modifiers::SHIFT, Key::ArrowLeft), i.consume_key(Modifiers::SHIFT, Key::ArrowRight))
+    });
+    if side_left {
+        state.side_focused = true;
+        state.list_focused = false;
+    } else if side_right {
+        state.side_focused = false;
+        state.list_focused = true;
+    }
+    if state.side_focused {
+        let (down, up, enter, escape) = ui.input_mut(|i| {
+            (
+                i.consume_key(Modifiers::NONE, Key::ArrowDown),
+                i.consume_key(Modifiers::NONE, Key::ArrowUp),
+                i.consume_key(Modifiers::NONE, Key::Enter) || i.consume_key(Modifiers::NONE, Key::ArrowRight),
+                i.consume_key(Modifiers::NONE, Key::Escape),
+            )
+        });
+        if down || up {
+            state.side_step = Some(if down { 1 } else { -1 });
+        }
+        if enter {
+            state.side_focused = false;
+            state.list_focused = true;
+        }
+        return escape;
+    }
+    // The list has the D-pad whenever the sidebar does not.
+    state.list_focused = true;
+    let escape = ui.input(|i| i.key_pressed(Key::Escape) && i.modifiers.is_none());
+    if escape && state.drag.is_none() {
+        let rows = state.rows();
+        let current = state.selected.last().and_then(|s| rows.iter().position(|r| r.item.key == s.key));
+        let top = current.and_then(|c| rows.get(c)).is_none_or(|r| r.depth == 0);
+        if top {
+            ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+            state.stop_preview = true;
+            return true;
+        }
+    }
+    list_keys(ui, state);
+    false
 }
 
 /// One row of the sidebar's Pinned, Library and Folders sections: selected when its place is
@@ -710,6 +785,15 @@ fn entry_row(
 ) -> egui::Response {
     let rect = Rect::from_min_size(Pos2::new(area.left(), *y), Vec2::new(area.width(), ROW));
     *y += ROW;
+    state.side_rows.push(SideRow(target.clone()));
+    let lit_now = match &target {
+        Target::Place(place) => state.place.as_ref() == Some(place),
+        Target::Category(category) => state.place.is_none() && state.category == *category,
+    };
+    if state.side_focused && lit_now && rect.intersects(area) {
+        // Where the D-pad is: an outline round the row shown.
+        painter.rect_stroke(rect.shrink(1.0), 3.0, Stroke::new(2.0, inks().primary), egui::StrokeKind::Inside);
+    }
     let key = match &target {
         Target::Place(place) => place.param(),
         Target::Category(category) => format!("library:{}", category.title()),
@@ -800,6 +884,21 @@ fn sidebar_view(
     let item_font = theme::ui_font(theme::TEXT_SMALL);
     // The rows drawn past the bottom are clipped; the wheel scrolls the whole sidebar when
     // its entries are more than its room, as the results list does.
+    // The D-pad's step through the rows the last frame drew.
+    let rows = std::mem::take(&mut state.side_rows);
+    if let Some(step) = state.side_step.take() {
+        let at = rows.iter().position(|SideRow(t)| match t {
+            Target::Place(place) => state.place.as_ref() == Some(place),
+            Target::Category(category) => state.place.is_none() && state.category == *category,
+        });
+        let next = at.map_or(0, |a| a.saturating_add_signed(step).min(rows.len().saturating_sub(1)));
+        if let Some(SideRow(target)) = rows.get(next) {
+            choose(state, &target.clone());
+            // Kept in view: the rows are a row apart, the sections' titles a little more.
+            let top = next as f32 * ROW;
+            state.sidebar_scroll = state.sidebar_scroll.min(top).max(top + ROW * 3.0 - area.height());
+        }
+    }
     let mut y = area.top() - state.sidebar_scroll;
     let title = |y: &mut f32, text: &str| {
         *y += 8.0;

@@ -121,6 +121,7 @@ impl App {
     /// the focus shows.
     pub(super) fn tablet_nav_keys(&mut self, ctx: &egui::Context) {
         self.tablet.nav_count = 0;
+        self.tablet.nav_rects.clear();
         let frame = ctx.cumulative_pass_nr();
         if self.tablet.nav_enter.is_some_and(|at| frame > at + 1) {
             self.tablet.nav_enter = None;
@@ -246,7 +247,20 @@ impl App {
                 self.tablet.nav_enter = Some(frame);
             } else {
                 let columns = if self.tablet.io_sheet.is_some() { 1 } else { self.tablet.sheet_columns };
-                self.tablet.sheet_focus = step_focus(self.tablet.sheet_focus, key, self.tablet.sheet_items, columns);
+                // The project sheet's items are in columns and a row of buttons: the arrows go to
+                // the nearest item that way, as on a page of Settings.
+                let spatial = (self.tablet.io_sheet.is_none() && self.tablet.sheet == Sheet::Project)
+                    .then(|| {
+                        let rects = &self.tablet.sheet_rects;
+                        let from = *rects.get(self.tablet.sheet_focus)?;
+                        let controls: Vec<(egui::Id, Rect)> =
+                            rects.iter().enumerate().map(|(i, r)| (egui::Id::unique(("sheet-nav", i)), *r)).collect();
+                        let to = step_control(&controls, from, key)?;
+                        controls.iter().position(|(id, _)| *id == to)
+                    })
+                    .flatten();
+                self.tablet.sheet_focus = spatial
+                    .unwrap_or_else(|| step_focus(self.tablet.sheet_focus, key, self.tablet.sheet_items, columns));
             }
             return true;
         }
@@ -358,6 +372,7 @@ impl App {
     pub(super) fn nav_item(&mut self, ui: &Ui, rect: Rect) -> bool {
         let index = self.tablet.nav_count;
         self.tablet.nav_count += 1;
+        self.tablet.nav_rects.push(rect);
         let focused = self.tablet.nav_shown && index == self.tablet.sheet_focus;
         if focused {
             super::tablet_mixer::focus_ring(ui, rect);
@@ -391,6 +406,18 @@ impl App {
     #[doc(hidden)]
     pub fn set_system_settings_available(&mut self, available: bool) {
         self.system_settings = available;
+    }
+
+    /// The mixer's bank (from 0) and how far the Launcher is scrolled sideways, for tests.
+    #[doc(hidden)]
+    pub fn tablet_bank_and_scroll(&self) -> (usize, f32) {
+        (self.tablet.bank, self.view.scroll.x)
+    }
+
+    /// The item the keys are on in the sheet shown, and how many it has, for tests.
+    #[doc(hidden)]
+    pub fn tablet_sheet_focus(&self) -> (usize, usize) {
+        (self.tablet.sheet_focus, self.tablet.sheet_items)
     }
 
     /// Whether the list a mixer pill opened shows, for tests.

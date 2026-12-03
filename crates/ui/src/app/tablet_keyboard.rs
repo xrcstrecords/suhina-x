@@ -42,7 +42,7 @@ impl Key {
                 let _ = shift;
                 c.to_uppercase().to_string()
             }
-            Key::Backspace => "DELETE".to_owned(),
+            Key::Backspace => "BACKSPACE".to_owned(),
             Key::Enter => "OK".to_owned(),
             Key::Shift => "SHIFT".to_owned(),
             Key::Space => "SPACE".to_owned(),
@@ -93,7 +93,7 @@ impl Key {
 pub(super) fn rows() -> Vec<Vec<(Key, f32)>> {
     let chars = |text: &str| text.chars().map(|c| (Key::Char(c), 1.0)).collect::<Vec<_>>();
     let mut numbers = chars("1234567890");
-    numbers.push((Key::Backspace, 1.6));
+    numbers.push((Key::Backspace, 2.2));
     let top = chars("qwertyuiop");
     let mut middle = chars("asdfghjkl");
     middle.push((Key::Enter, 1.6));
@@ -141,9 +141,18 @@ impl App {
         let screen = ctx.content_rect();
         let rect = Rect::from_min_max(Pos2::new(screen.left(), screen.bottom() - KEYBOARD), screen.max);
         let focused = ctx.memory(|m| m.focused()).filter(|id| egui::TextEdit::load_state(ctx, *id).is_some());
+        // A press on the keys, or its release: by the time a finger lets go the pointer may be gone
+        // (a touch screen sends no position after the finger leaves), and the field already let go
+        // of the keys, so the release itself and the touch's own events count too (the keyboard
+        // typed nothing on eitr-x, owner 2026-12-03).
         let on_keys = ctx.input(|i| {
             i.pointer.press_origin().is_some_and(|p| rect.contains(p))
                 || (i.pointer.any_down() && i.pointer.interact_pos().is_some_and(|p| rect.contains(p)))
+                || i.events.iter().any(|e| match e {
+                    egui::Event::PointerButton { pos, .. } => rect.contains(*pos),
+                    egui::Event::Touch { pos, .. } => rect.contains(*pos),
+                    _ => false,
+                })
         });
         let state = &mut self.tablet.keyboard;
         match focused {

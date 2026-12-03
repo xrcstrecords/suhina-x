@@ -22,20 +22,30 @@ pub(super) const BRANCH_VALUE: f32 = 44.0;
 
 /// The branch of the group at `at` whose devices the chain shows, kept per group while the app
 /// runs (the first one until another is clicked).
-pub(super) fn shown_branch(ui: &Ui, track: TrackId, at: &DeviceAt, branches: usize) -> usize {
+pub(crate) fn shown_branch(ui: &Ui, track: TrackId, at: &DeviceAt, branches: usize) -> usize {
     let id = Id::unique(("group-branch", track.0, at));
     ui.data(|d| d.get_temp::<usize>(id)).unwrap_or(0).min(branches.saturating_sub(1))
 }
 
 /// The devices of `devices` as the chain shows them, in order: each device, and after a group
-/// the devices of its shown branch, nested groups the same way.
-pub(super) fn flattened<'a>(ui: &Ui, track: TrackId, devices: &'a [DeviceBox], out: &mut Vec<&'a DeviceBox>) {
+/// the devices of its shown branch, nested groups the same way. A folded group (to a strip,
+/// `collapsed`, or to tablet mode's bar) is one compact tile: the devices inside it, nested
+/// groups included, are left out, and their own fold states are kept for when it unfolds.
+pub(crate) fn flattened<'a>(
+    ui: &Ui,
+    track: TrackId,
+    devices: &'a [DeviceBox],
+    collapsed: &[suhina_engine::model::DeviceId],
+    out: &mut Vec<&'a DeviceBox>,
+) {
     for device in devices {
         out.push(device);
+        let folded = collapsed.contains(&device.id) || super::device_folded(ui.ctx(), track, &device.at);
         if let Some(group) = &device.group
+            && !folded
             && let Some(branch) = group.branches.get(shown_branch(ui, track, &device.at, group.branches.len()))
         {
-            flattened(ui, track, &branch.devices, out);
+            flattened(ui, track, &branch.devices, collapsed, out);
         }
     }
 }
@@ -607,7 +617,7 @@ pub(super) fn group_panel(
 
 /// The line over a device inside a group, so the devices after a group's panel read as its
 /// shown branch: one step lower for each group it is in.
-pub(super) fn inside_group_mark(painter: &egui::Painter, rect: Rect, at: &DeviceAt) {
+pub(crate) fn inside_group_mark(painter: &egui::Painter, rect: Rect, at: &DeviceAt) {
     let depth = at.0.len() / 2;
     if depth == 0 {
         return;

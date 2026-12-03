@@ -244,6 +244,75 @@ impl App {
         }
     }
 
+    /// Tablet mode's form of [`Self::open_prompt_bar`]: a dialog over the window, its words and
+    /// buttons tablet size, the D-pad (the arrows) moving along the buttons and A (Enter)
+    /// pressing the lit one; Escape cancels. Remember my choice is left to the mouse interface.
+    pub(super) fn open_prompt_dialog(&mut self, ctx: &egui::Context) {
+        use crate::kit::dialog;
+        let Some(path) = self.open_prompt.clone() else { return };
+        let name = path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().to_string());
+        let current = self.projects.active().and_then(|id| self.projects.name(id)).unwrap_or("the project").to_string();
+        let area = dialog::room(ctx);
+        let style_class = dialog::enter("open-as");
+        let place = format!("In place of {current}");
+        let shown =
+            crate::kit::floating::area(ctx, egui::Id::unique("tablet-open-prompt"), crate::kit::floating::Kind::Own)
+                .order(egui::Order::Foreground)
+                .fixed_pos(area.min)
+                .show(ctx, |ui| {
+                    let mut styled = style_class.ui(ui);
+                    let ui = &mut *styled;
+                    ui.set_min_size(area.size());
+                    let font = crate::kit::theme::ui_font(crate::kit::theme::TEXT);
+                    let width =
+                        |text: &str| (widgets::text_width(ui, text, font.clone()) + 24.0).max(dialog::BUTTON_WIDTH);
+                    let buttons = [
+                        dialog::Action::new("Cancel", "Cancel opening"),
+                        dialog::Action::new(&place, "Open in place of the project").wide(width(&place)),
+                        dialog::Action::new("In a new tab", "Open in a new tab").wide(width("In a new tab")),
+                    ];
+                    let content_width = buttons.iter().map(|b| b.width).sum::<f32>() + 32.0;
+                    let mut closed: Option<PromptClosed> = None;
+                    let content = super::project_dialog::panel(
+                        ui,
+                        &style_class,
+                        area,
+                        Vec2::new(content_width.max(360.0), super::project_dialog::LINE + PAD + dialog::BUTTON_HEIGHT),
+                        &format!("Open {name}"),
+                        &mut closed,
+                    );
+                    let painter = ui.painter_at(area);
+                    let line =
+                        Rect::from_min_size(content.min, Vec2::new(content.width(), super::project_dialog::LINE));
+                    widgets::text_in(
+                        &painter,
+                        line,
+                        egui::Align2::LEFT_CENTER,
+                        "Open it in a new tab or in place of the open project?",
+                        font,
+                        crate::kit::element::name_ink(),
+                    );
+                    let clicked = dialog::actions(ui, &painter, content, &buttons);
+                    match clicked {
+                        Some(2) => Some(Some(OpenAs::NewTab)),
+                        Some(1) => Some(Some(OpenAs::Replace)),
+                        Some(_) => Some(None),
+                        None if closed.is_some() || ui.input(|i| i.key_pressed(Key::Escape)) => Some(None),
+                        None if ui.input(|i| i.key_pressed(Key::Enter)) => Some(Some(OpenAs::NewTab)),
+                        None => None,
+                    }
+                });
+        dialog::zoom_layer(ctx, shown.response.layer_id);
+        match shown.inner {
+            Some(Some(how)) => {
+                self.open_as(path, how);
+                self.open_prompt = None;
+            }
+            Some(None) => self.open_prompt = None,
+            None => {}
+        }
+    }
+
     /// The question asked when a project is dropped while another is open.
     pub(super) fn open_prompt_bar(&mut self, ui: &mut Ui) {
         let Some(path) = self.open_prompt.clone() else { return };
@@ -356,5 +425,14 @@ impl ZipPrompt {
         let more = self.found.files.saturating_sub(1);
         let size = self.found.bytes as f64 / 1_000_000.0;
         format!("Unpack {name} ({project} and {more} more files, {size:.0} MB) into:")
+    }
+}
+
+/// The open prompt's dialog closed with its Close button.
+struct PromptClosed;
+
+impl super::project_dialog::CloseChoice for PromptClosed {
+    fn close() -> Self {
+        Self
     }
 }
