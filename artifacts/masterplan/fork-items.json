@@ -785,6 +785,18 @@
     "area: plug-ins"
    ],
    "note": "Owner 2026-12-03. EITR.main 41584f60, f2f5c40f, 82d3790f, d5e93ac1. Editor opens from EDITOR, draws, touch, presets. CPU of one core: 15-20% editor closed, 37-48% open."
+  },
+  {
+   "id": "B40",
+   "title": "Launch Control 3 control script for Suhina, based on the LC3X project (private)",
+   "status": "planned",
+   "where": "eitr",
+   "branches": [],
+   "upstream": [],
+   "areas": [
+    "area: control"
+   ],
+   "note": "Owner 2026-12-03. Private: never proposed upstream (replaces closed PR #1783 / issue #1777). Mapping and behaviour taken from LC3X."
   }
  ]
 }
