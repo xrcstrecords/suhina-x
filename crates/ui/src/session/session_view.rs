@@ -491,7 +491,7 @@ pub fn show(
     let area = style_class.paint(&painter, whole).content;
 
     // Tablet mode's folded Launcher page: eight tracks by eight scenes fill the view.
-    let _fit = (state.tablet_fit && state.tablet == Some(TabletLayout::Launcher)).then(|| {
+    let fit = (state.tablet_fit && state.tablet == Some(TabletLayout::Launcher)).then(|| {
         FIT.with(|fit| fit.set(Some(tablet_fit(area, grid))));
         FitGuard
     });
@@ -537,7 +537,10 @@ pub fn show(
         .filter(|c| c.kind != ColumnKind::Return && !hidden.contains(&c.track))
         .map(|c| column_width(c) + 1.0)
         .sum();
-    let content_height = (grid.scenes.len() as f32 + 1.0) * slot_pitch() + rows_top + rows_bottom;
+    // The folded tablet Launcher's eight rows fill the page: its "+ Scene" row under Stop all is
+    // reached by scrolling down.
+    let add_row = if fit.is_some() { 1.0 } else { 0.0 };
+    let content_height = (grid.scenes.len() as f32 + 1.0 + add_row) * slot_pitch() + rows_top + rows_bottom;
     let fields = std::mem::take(&mut state.value_areas);
     let lists = std::mem::take(&mut state.scroll_areas);
     if ui.rect_contains_pointer(area) {
