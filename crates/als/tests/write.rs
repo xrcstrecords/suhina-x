@@ -291,6 +291,53 @@ fn writing_again_gives_the_same_file() {
     assert_eq!(write_xml(&second).xml, xml);
 }
 
+/// Live refuses a set ("Non-unique list ids") where two elements of one name in one list share
+/// an id, such as two arrangement clips of a track, and one with a group track that holds no
+/// tracks ("Empty track group").
+fn assert_unique_list_ids(xml: &str) {
+    let doc = roxmltree::Document::parse(xml).unwrap();
+    let in_groups: Vec<&str> =
+        doc.descendants().filter(|n| n.has_tag_name("TrackGroupId")).filter_map(|n| n.attribute("Value")).collect();
+    for group in doc.descendants().filter(|n| n.has_tag_name("GroupTrack")) {
+        let id = group.attribute("Id").unwrap();
+        assert!(in_groups.contains(&id), "group track {id} holds no tracks");
+    }
+    for node in doc.descendants().filter(|n| n.is_element()) {
+        let mut seen = std::collections::HashSet::new();
+        for child in node.children().filter(|c| c.is_element()) {
+            if let Some(id) = child.attribute("Id") {
+                assert!(
+                    seen.insert((child.tag_name().name(), id)),
+                    "two <{} Id=\"{id}\"> in <{}>",
+                    child.tag_name().name(),
+                    node.tag_name().name()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn list_ids_are_unique() {
+    let (_, _, xml, _) = read_write_read(&rich_set());
+    assert_unique_list_ids(&xml);
+}
+
+/// Live 12.4 crashed right after loading a set whose return tracks had one clip slot per
+/// scene. Sets Live saves give a return track no main sequencer and an empty freeze slot list.
+#[test]
+fn return_tracks_have_no_clip_slots() {
+    let (_, _, xml, _) = read_write_read(&rich_set());
+    let returns: Vec<&str> =
+        xml.split("<ReturnTrack ").skip(1).map(|rest| rest.split("</ReturnTrack>").next().unwrap()).collect();
+    assert_eq!(returns.len(), 2);
+    for track in returns {
+        assert!(!track.contains("<MainSequencer>"), "{track}");
+        assert!(!track.contains("<ClipSlot Id="), "{track}");
+        assert!(track.contains("<FreezeSequencer>"), "{track}");
+    }
+}
+
 #[test]
 fn the_rich_set_reads_as_expected() {
     // Guards the test set itself: if the reader stopped reading a part, the round trip above
@@ -376,6 +423,7 @@ fn suhina_projects_of_every_version_write_a_set_that_reads_back() {
         let written = write_xml(&project);
         let back = read_xml(&written.xml).unwrap_or_else(|e| panic!("{}: {e}", path.display())).project;
         assert_supported_parts_match(&project, &back, &path);
+        assert_unique_list_ids(&written.xml);
         checked += 1;
         write_for_live(&format!("version-{}", path.file_stem().unwrap().to_string_lossy()), &project);
     }

@@ -223,6 +223,14 @@ impl<'p> Writer<'p> {
                 entries.push((track, channel, kind));
             }
         }
+        // Live refuses a set with a group track that holds no tracks ("Empty track group").
+        let parents: Vec<_> = entries.iter().filter_map(|(t, _, _)| t.parent).collect();
+        for (track, _, kind) in &mut entries {
+            if *kind == Kind::Group && !parents.contains(&track.id) {
+                self.warn(format!("track {}: a group with no tracks in it; written as an audio track", track.name));
+                *kind = Kind::Audio;
+            }
+        }
         entries
             .into_iter()
             .chain(returns)
@@ -322,7 +330,7 @@ impl<'p> Writer<'p> {
                 match slot.and_then(|s| s.clip.as_ref()) {
                     Some(clip) => {
                         self.x.open("Value", &[]);
-                        self.clip(clip, false, entry.kind, &track.name);
+                        self.clip(clip, 0, false, entry.kind, &track.name);
                         self.x.close("Value");
                     }
                     None => self.x.empty("Value", &[]),
@@ -340,8 +348,9 @@ impl<'p> Writer<'p> {
                 self.p.arrangement.lanes.iter().filter(|l| l.track == Some(track.id)).flat_map(|l| &l.clips).collect();
             let mut clips = lanes;
             clips.sort_by(|a, b| a.start.total_cmp(&b.start));
-            for clip in clips {
-                self.clip(clip, true, entry.kind, &track.name);
+            // Live refuses a set whose clips in one list share an id ("Non-unique list ids").
+            for (id, clip) in clips.into_iter().enumerate() {
+                self.clip(clip, id, true, entry.kind, &track.name);
             }
             self.x.close("Events");
             self.x.close("ArrangerAutomation");
@@ -351,18 +360,11 @@ impl<'p> Writer<'p> {
             self.empty_slots(scenes);
             self.x.close("FreezeSequencer");
         } else if entry.kind == Kind::Return {
-            // A return track holds no clips, but Live 12.4.16 crashed after loading a set whose
-            // return tracks had no main sequencer: empty slots and an empty arrangement.
-            self.x.open("MainSequencer", &[]);
-            self.empty_slots(scenes);
-            self.x.open("Sample", &[]);
-            self.x.open("ArrangerAutomation", &[]);
-            self.x.empty("Events", &[]);
-            self.x.close("ArrangerAutomation");
-            self.x.close("Sample");
-            self.x.close("MainSequencer");
+            // A return track holds no clips. Sets Live saves give it no main sequencer and an
+            // empty slot list in its freeze sequencer; with one slot per scene in either, Live
+            // 12.4 crashed right after loading the set.
             self.x.open("FreezeSequencer", &[]);
-            self.empty_slots(scenes);
+            self.empty_slots(0);
             self.x.close("FreezeSequencer");
         }
         if !matches!(entry.kind, Kind::Midi | Kind::Audio)
@@ -634,8 +636,9 @@ impl<'p> Writer<'p> {
         self.x.close("Transport");
     }
 
-    /// One clip: its content written into it, since every Live clip holds its own.
-    fn clip(&mut self, clip: &Clip, arrangement: bool, kind: Kind, track: &str) {
+    /// One clip, with its list id: its content written into it, since every Live clip holds
+    /// its own.
+    fn clip(&mut self, clip: &Clip, id: usize, arrangement: bool, kind: Kind, track: &str) {
         let Some(content) = self.p.content(clip.content) else {
             self.warn(format!("track {track}: a clip without content is left out"));
             return;
@@ -671,7 +674,7 @@ impl<'p> Writer<'p> {
         };
         let element = if audio { "AudioClip" } else { "MidiClip" };
         let time = if arrangement { clip.start } else { 0.0 };
-        self.x.open(element, &[("Id", "0"), ("Time", &time.to_string())]);
+        self.x.open(element, &[("Id", &id.to_string()), ("Time", &time.to_string())]);
         let (current_start, current_end) =
             if arrangement { (clip.start, clip.start + clip.length) } else { (loop_start, loop_end) };
         self.x.value("CurrentStart", current_start);
