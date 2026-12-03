@@ -3587,6 +3587,10 @@ impl App {
     }
 
     fn ui_content(&mut self, ui: &mut Ui) {
+        // The first frame: the zoom of layers egui kept from the last run is forgotten.
+        if self.frame_ctx.is_none() {
+            tablet::forget_restored_zoom(ui.ctx());
+        }
         self.frame_ctx = Some(ui.ctx().clone());
         crate::detail::eq_curve::note_press(ui.ctx());
         crate::detail::detail_view::note_frame_start(ui.ctx());

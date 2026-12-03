@@ -1463,6 +1463,17 @@ impl App {
     }
 }
 
+/// Forgets the zoom of every layer, as the window's first frame starts. egui keeps the zoom given
+/// to a layer in its memory, and the app saves that memory with the window's: a list that last
+/// showed zoomed (Settings › Audio › Device on a page of tablet mode's menu) came back the next
+/// run with that zoom, while nothing in tablet mode looked after it any more. On the start
+/// screen the Audio settings dialog shows at its own size, and its Device list then opened twice
+/// as big, far to the bottom right of its field and partly off the screen. Every zoom tablet
+/// mode gives is given again each frame, so none is lost.
+pub(super) fn forget_restored_zoom(ctx: &egui::Context) {
+    ctx.memory_mut(|m| m.to_global.clear());
+}
+
 /// How a layer opened from a zoomed one (`transform`, `zoom` times) is drawn. egui places its own
 /// drop-down lists and menus in the window's points already, next to the zoomed field that opened
 /// them, so zooming them round the zoomed layer's corner as well drew them far to the bottom right,

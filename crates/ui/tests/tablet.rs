@@ -208,8 +208,37 @@ fn a_drop_down_on_a_page_of_settings_opens_under_its_field() {
 /// The same on the start screen's Audio settings (no project open), where the owner met it.
 #[test]
 fn a_drop_down_in_the_start_screens_audio_settings_opens_under_its_field() {
-    for (size, ppp, zoom) in [((1920.0, 1080.0), 1.0, 100), ((960.0, 540.0), 2.0, 100)] {
+    start_screen_audio_device_list(false);
+}
+
+/// egui keeps each layer's zoom in the memory the app saves with the window. A Device list last
+/// shown zoomed on a page of tablet mode's menu came back zoomed the next run: on the start
+/// screen it opened twice as big, to the bottom right of its field (eitr-x, 2026-12-03). The
+/// first frame forgets those zooms.
+#[test]
+fn a_zoom_kept_from_the_last_run_does_not_move_the_start_screens_device_list() {
+    start_screen_audio_device_list(true);
+}
+
+/// Opens Audio settings on the start screen in tablet mode, then its Device list, and checks the
+/// list shows right under the field, as big as the dialog. With `restored`, the window starts
+/// with the zoom the owner's eitr-x had saved for the list.
+fn start_screen_audio_device_list(restored: bool) {
+    for (size, ppp, zoom) in [((1920.0, 1080.0), 1.0, 100), ((1920.0, 1080.0), 1.0, 50), ((960.0, 540.0), 2.0, 100)] {
         let mut h = Harness::builder()
+            .with_context_setup(move |ctx| {
+                if restored {
+                    let stale = egui::emath::TSTransform::new(egui::vec2(-643.0, -143.1), 2.2);
+                    ctx.memory_mut(|m| {
+                        for name in ["Device", "Driver", "Sample rate", "Input"] {
+                            let list = egui::Id::unique(("audio-setting", name)).with("popup");
+                            for order in [egui::Order::Foreground, egui::Order::Tooltip, egui::Order::Middle] {
+                                m.to_global.insert(egui::LayerId::new(order, list), stale);
+                            }
+                        }
+                    });
+                }
+            })
             .allow_missing_glyphs()
             .with_size(size)
             .with_pixels_per_point(ppp)
@@ -264,6 +293,32 @@ fn a_drop_down_in_the_start_screens_audio_settings_opens_under_its_field() {
         );
         assert!((entry.left() - field.left()).abs() <= field.height(), "{size:?}: {field:?}, {entry:?}");
         assert_eq!(to_screen(list).scaling, to_screen(dialog).scaling, "the list as big as the dialog");
+        // The dialog's other lists the same: each right next to its field, as big as the dialog.
+        let dialog = *dialog;
+        h.key_press(egui::Key::Escape);
+        h.run_steps(4);
+        for name in ["Driver: ", "Sample rate: ", "Input: "] {
+            let field = h.get_by_label_contains(name);
+            let at = field.rect();
+            field.click();
+            h.run_steps(4);
+            let layers = h.ctx.memory(|m| m.areas().visible_layer_ids());
+            let to_screen = |layer: &egui::LayerId| h.ctx.layer_transform_to_global(*layer).unwrap_or_default();
+            let list = layers
+                .iter()
+                .find(|l| egui::Popup::is_id_open(&h.ctx, l.id))
+                .unwrap_or_else(|| panic!("{name}: the list open"));
+            let field = to_screen(&dialog) * at;
+            let shown = to_screen(list) * h.ctx.memory(|m| m.area_rect(list.id)).expect("the list's rect");
+            // Under the field, or over it where the window has no room below.
+            let under = shown.top() >= field.bottom() - 4.0 && shown.top() <= field.bottom() + field.height();
+            let over = shown.bottom() <= field.top() + 4.0 && shown.bottom() >= field.top() - field.height();
+            assert!(under || over, "{size:?} {name}: the list next to the field: field {field:?}, list {shown:?}");
+            assert!((shown.left() - field.left()).abs() <= field.height(), "{size:?} {name}: {field:?}, {shown:?}");
+            assert_eq!(to_screen(list).scaling, to_screen(&dialog).scaling, "{name}: the list as big as the dialog");
+            h.key_press(egui::Key::Escape);
+            h.run_steps(4);
+        }
     }
 }
 
