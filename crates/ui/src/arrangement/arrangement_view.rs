@@ -64,6 +64,17 @@ fn header_least(max_header: f32) -> f32 {
         .clamp(HEADER_COLUMN_RANGE.0, HEADER_COLUMN_RANGE.1)
         .min(HEADER_COLUMN_RANGE.1.min(max_header))
 }
+/// The least a header column and a row not resized by hand are in tablet mode: room for a
+/// header's roomiest layout (its bigger buttons and fields from 60 points high), for a finger.
+pub(crate) const TABLET_HEADER: f32 = 300.0;
+pub(crate) const TABLET_LANE: f32 = 88.0;
+
+/// The narrowest the header column may be now: [`header_least`], in tablet mode
+/// [`TABLET_HEADER`] where the view has room for it.
+fn header_least_now(state: &ArrangementViewState, max_header: f32) -> f32 {
+    let least = header_least(max_header);
+    if state.tablet { least.max(TABLET_HEADER.min(HEADER_COLUMN_RANGE.1.min(max_header))) } else { least }
+}
 const RULER: f32 = ROW;
 #[cfg(test)]
 const DEFAULT_LANE: f32 = 40.0;
@@ -471,6 +482,7 @@ pub fn show(ui: &mut Ui, timeline: &Timeline, state: &mut ArrangementViewState, 
     state.clip_parts.borrow_mut().clear();
     let mut styled_ui = arrangement.ui(ui);
     let ui = &mut *styled_ui;
+    state.tablet = crate::detail::detail_view::tablet_shows(ui.ctx());
 
     // What was selected since the last frame (here or by a key) is the one selection.
     state.settle_selections();
@@ -553,7 +565,8 @@ fn show_lanes(
 
     // The header column, on either side, and the timeline beside it.
     let max_header = (area.width() - 120.0).max(HEADER_COLUMN_RANGE.0);
-    state.header_width = state.header_width.clamp(header_least(max_header), HEADER_COLUMN_RANGE.1.min(max_header));
+    state.header_width =
+        state.header_width.clamp(header_least_now(state, max_header), HEADER_COLUMN_RANGE.1.min(max_header));
     let (headers, time_x) = if state.headers_left {
         let headers = egui::Rangef::new(area.left(), area.left() + state.header_width);
         (headers, egui::Rangef::new(headers.max + 1.0, area.right()))
@@ -2324,7 +2337,7 @@ fn show_lanes(
             label: "Track header width",
             size: state.header_width,
             grows_forward: state.headers_left,
-            bounds: (header_least(max_header), HEADER_COLUMN_RANGE.1.min(max_header)),
+            bounds: (header_least_now(state, max_header), HEADER_COLUMN_RANGE.1.min(max_header)),
             closed: false,
         },
     );

@@ -1001,6 +1001,12 @@ fn tablet(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp::<bool>(tablet_id())).unwrap_or(false)
 }
 
+/// Whether tablet mode shows: views it shares with the mouse interface (the Launcher's and the
+/// Arrangement's empty space, the Arrangement's track headers) draw their controls for a finger.
+pub(crate) fn tablet_shows(ctx: &egui::Context) -> bool {
+    tablet(ctx)
+}
+
 /// The width of a folded device's bar.
 pub const FOLDED_WIDTH: f32 = 36.0;
 

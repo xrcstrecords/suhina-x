@@ -212,6 +212,10 @@ pub struct ArrangementViewState {
     /// track offers to open it there, which adds it to the track first.
     pub ara_default: Option<String>,
     pub header_width: f32,
+    /// Tablet mode shows the view (its ARRANGE page): rows and the header column at least
+    /// [`TABLET_LANE`] and [`TABLET_HEADER`] points, so a header lays its controls out at their
+    /// roomiest size, for a finger. [`show`](super::show) reads it each frame.
+    pub(crate) tablet: bool,
     pub(super) heights: HashMap<TrackId, f32>,
     /// How far Alt and the wheel have zoomed the lanes since the project opened: a track added
     /// later is this much taller than the default, so it matches the tracks around it rather
@@ -397,6 +401,7 @@ impl Default for ArrangementViewState {
             ara_tracks: Vec::new(),
             ara_default: None,
             header_width: HEADER_COLUMN,
+            tablet: false,
             heights: HashMap::new(),
             lane_zoom: 1.0,
             sizes: TrackSizes::default(),
@@ -1124,7 +1129,8 @@ impl ArrangementViewState {
             Some((tracks, _)) => f32::from(self.sizes.height(tracks)),
             None => f32::from(self.sizes.height(self.sizes.tracks)),
         };
-        crate::kit::style_class::theme_track_height().unwrap_or(default).max(1.0)
+        let height = crate::kit::style_class::theme_track_height().unwrap_or(default).max(1.0);
+        if self.tablet { height.max(TABLET_LANE) } else { height }
     }
 
     /// How tall the view is when it shows only `track` ([`Self::focus`]): the ruler, the loop

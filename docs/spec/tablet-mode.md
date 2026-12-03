@@ -65,9 +65,12 @@ draws its dialogs.
 ## Pages
 
 - **Launcher**: the Launcher view without its mixer: tracks across, scenes down. A double tap on
-  a clip opens it on the CLIP page.
-- **Arranger**: the Arrangement view as it is. FOLLOW keeps the play position in view while the
-  transport runs.
+  a clip opens it on the CLIP page. The buttons after the last track (+ MIDI track, + Audio track,
+  + Return track) are as big as tablet mode's own: 14 pt words, 44 pt high.
+- **Arranger**: the Arrangement view as it is, with its header column at least 300 points wide
+  and each track not resized by hand at least 88 points high, so a header lays its controls out
+  at their roomiest size; the buttons after the last track are as big as on the Launcher. FOLLOW
+  keeps the play position in view while the transport runs.
 - **Mixer** (`tablet-mixer`): a mixer of its own, made for fingers, over the whole page. Eight
   strips (`tablet-strip`) and the main one, always the same width: more tracks are reached with
   `< BANK` and `BANK >` on the middle bar (the box between shows the bank, such as `1-8`) or a
@@ -135,7 +138,8 @@ draws its dialogs.
   (`pianoRoll.quantize`), FOLD ROWS, SCALE and HIGHLIGHT (the rows' Fold, Scale and Highlight
   scale), GHOSTS and the workflow mode (its name, such as SELECT-FIRST) opening their lists under
   them (`button[kind="menu"]`), and `< GRID`, the grid value (opening the grid list) and
-  `GRID >` (`pianoRoll.gridNarrow`, `gridWiden`). The wheel and a pinch zoom and scroll the note editor as in the
+  `GRID >` (`pianoRoll.gridNarrow`, `gridWiden`). With no MIDI clip open (the page says "No
+  clip selected") the menus and the grid are greyed, the grid value reads `-`. The wheel and a pinch zoom and scroll the note editor as in the
   mouse interface.
 - **Device**: the detail area over the whole page, showing the track's chain left to right and
   nothing else (no follow action). FOLD

@@ -74,23 +74,40 @@ fn insert_multiple_menu(response: &egui::Response, kind: &str, actions: &mut Vec
 /// The labels of the buttons that add a track, by the kind each adds.
 const BUTTONS: [(&str, &str); 3] = [("midi", "+ MIDI track"), ("audio", "+ Audio track"), ("return", "+ Return track")];
 
+/// The size of the buttons' words, their height and the gap between them: the mouse
+/// interface's small push buttons, or in tablet mode buttons as big as its own (its 14 pt words,
+/// 44 pt high), for a finger (`docs/spec/tablet-mode.md` › Pages).
+fn sizes(ui: &Ui) -> (f32, f32, f32) {
+    if crate::detail::detail_view::tablet_shows(ui.ctx()) {
+        (TABLET_TEXT, TABLET_HEIGHT, TABLET_GAP)
+    } else {
+        (theme::TEXT_SMALL, ROW, 2.0)
+    }
+}
+
+/// Tablet mode's button words, height and gap (as its middle bar's buttons).
+const TABLET_TEXT: f32 = 14.0;
+const TABLET_HEIGHT: f32 = 44.0;
+const TABLET_GAP: f32 = 6.0;
+
 /// The width the empty space needs for its buttons to show whole: a view that scrolls sideways
 /// leaves this much after its last track, so the buttons never shrink however many tracks
 /// there are.
 pub(crate) fn empty_space_width(ui: &Ui) -> f32 {
-    let font = theme::ui_font(theme::TEXT_SMALL);
+    let font = theme::ui_font(sizes(ui).0);
     BUTTONS.iter().map(|(_, label)| widgets::text_width(ui, label, font.clone())).fold(0.0, f32::max) + PAD * 4.0
 }
 
 /// The buttons that add an empty track or a return track, at the top of the empty space after
 /// the tracks; the space below takes drops (`docs/spec/browser.md` › Files).
 pub(crate) fn empty_space(ui: &Ui, painter: &egui::Painter, area: Rect, actions: &mut Vec<Action>) {
-    let font = theme::ui_font(theme::TEXT_SMALL);
+    let (size, height, gap) = sizes(ui);
+    let font = theme::ui_font(size);
     let mut y = area.top() + PAD;
     for (kind, label) in BUTTONS {
         let width = (widgets::text_width(ui, label, font.clone()) + PAD * 2.0).min(area.width() - PAD * 2.0);
-        let rect = Rect::from_min_size(Pos2::new(area.left() + PAD, y), Vec2::new(width, ROW));
-        y = rect.bottom() + 2.0;
+        let rect = Rect::from_min_size(Pos2::new(area.left() + PAD, y), Vec2::new(width, height));
+        y = rect.bottom() + gap;
         if rect.bottom() > area.bottom() || width <= 0.0 {
             break;
         }
@@ -98,7 +115,7 @@ pub(crate) fn empty_space(ui: &Ui, painter: &egui::Painter, area: Rect, actions:
         // Push buttons, as every view's: `button[kind="push"]`, one of them `#control-add-midi-track`,
         // `#control-add-audio-track` or `#control-add-return-track`.
         let name = format!("add-{kind}-track");
-        widgets::push_face(ui, painter, rect, &response, (label, widgets::Push::Plain), Some(&name));
+        widgets::push_face_sized(ui, painter, rect, &response, (label, widgets::Push::Plain), Some(&name), size);
         if response.clicked() {
             if kind == "return" {
                 actions.push(Action::new("return.add", json!({})));
