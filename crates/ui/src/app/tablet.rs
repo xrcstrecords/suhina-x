@@ -1404,8 +1404,18 @@ impl App {
             }
         }
         row.space(GAP);
-        // The menus open their lists under their buttons; the piano roll shows them.
+        // The menus open their lists under their buttons; the piano roll shows them. With no
+        // MIDI clip open there is no piano roll to show them: the menus and the grid are greyed
+        // (the clip area says "No clip selected"), and a list left open closes.
         let ctx = ui.ctx().clone();
+        let has_clip = self.piano_clip(self.shown_clip()).is_some();
+        if !has_clip {
+            for menu in [StripMenu::Ghosts, StripMenu::Workflow, StripMenu::Grid] {
+                if StripState::menu_open(&ctx, menu) {
+                    StripState::toggle_menu(&ctx, menu);
+                }
+            }
+        }
         let strip = &self.piano_roll.strip;
         let words = [
             (StripMenu::Ghosts, "GHOSTS".to_owned(), strip.ghosts),
@@ -1420,25 +1430,28 @@ impl App {
                 StripMenu::Ghosts => "Ghost notes",
                 _ => "Workflow",
             };
-            if menu_button(ui, rect, &label, name, open || lit).clicked() {
+            if ui.add_enabled_ui(has_clip, |ui| menu_button(ui, rect, &label, name, open || lit)).inner.clicked() {
                 StripState::toggle_menu(&ctx, menu);
             }
             anchors.push((menu, rect));
         }
         // The grid: finer and wider, and its value between them, which opens the grid menu.
-        let grid = self.piano_roll.strip.grid.clone();
+        let grid = if has_clip { self.piano_roll.strip.grid.clone() } else { "-".to_owned() };
         let wider = row.take_right(width_for(ui, "GRID >"));
         let value_rect = row.take_right(width_for(ui, &grid).max(VALUE_BOX + 24.0));
         let finer = row.take_right(width_for(ui, "< GRID"));
-        if button_named(ui, finer, "< GRID", "Grid finer", "step", false).clicked() {
+        let step = |ui: &mut Ui, rect: Rect, label: &str, name: &str| {
+            ui.add_enabled_ui(has_clip, |ui| button_named(ui, rect, label, name, "step", false)).inner.clicked()
+        };
+        if step(ui, finer, "< GRID", "Grid finer") {
             self.do_action("pianoRoll.gridNarrow", actions);
         }
         let open = StripState::menu_open(&ctx, StripMenu::Grid);
-        if menu_button(ui, value_rect, &grid, "Grid value", open).clicked() {
+        if ui.add_enabled_ui(has_clip, |ui| menu_button(ui, value_rect, &grid, "Grid value", open)).inner.clicked() {
             StripState::toggle_menu(&ctx, StripMenu::Grid);
         }
         anchors.push((StripMenu::Grid, value_rect));
-        if button_named(ui, wider, "GRID >", "Grid wider", "step", false).clicked() {
+        if step(ui, wider, "GRID >", "Grid wider") {
             self.do_action("pianoRoll.gridWiden", actions);
         }
         self.piano_roll.strip.anchors = anchors;
