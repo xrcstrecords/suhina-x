@@ -3405,7 +3405,10 @@ fn footer_view(ui: &mut Ui, area: Rect, state: &mut BrowserState, projects: &mut
         }
     }
     let count = match state.selected.len() {
-        0 | 1 => format!("{} items", state.rows().iter().filter(|r| r.item.kind != ItemKind::Heading).count()),
+        0 | 1 => {
+            let items = state.rows().iter().filter(|r| r.item.kind != ItemKind::Heading).count();
+            format!("{items} item{}", if items == 1 { "" } else { "s" })
+        }
         n => format!("{n} selected"),
     };
     widgets::text_in(
