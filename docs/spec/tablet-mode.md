@@ -146,7 +146,8 @@ draws its dialogs.
   DEVICE folds the selected device to a narrow bar (`device[kind="folded"]`; the window action
   `device.fold`), and a tap on the bar unfolds it. EDITOR opens the plug-in's own window
   (`view.plugin`), which fills the screen scaled to fit; a double tap on a plug-in's panel does the
-  same (`device.openEditor`). + DEVICE opens Quick add.
+  same (`device.openEditor`). + DEVICE opens the browser (`view.browser`), as the mixer's
+  + DEVICE does; it stays open if it already is.
 
 ## Deck
 

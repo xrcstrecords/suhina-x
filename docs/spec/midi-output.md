@@ -46,6 +46,9 @@ specification for the messages, and our own tests. No code was taken from elsewh
 - **No loops:** a track cannot send to itself, and a track whose own MIDI To leads back to this
   one (A to B to A, or through more tracks) is greyed out in the chooser and refused by
   `track.setMidiOutput`. A project file with such a loop is refused when it is opened.
+  Suhina's own input ports (on ALSA they are also ports others can write to, listed as
+  `Suhina:Suhina input ...`) are left out of the output ports, so a track cannot send its notes
+  back into Suhina's own MIDI input.
 - Where: the track's menu (*MIDI To*), in the Arrangement header's I/O row beside the MIDI
   input (*To*), and in the Launcher mixer's I/O section (*MIDI To* and its channel, two
   drop-downs; [UI](ui-session-view.md) › I/O section). Saved with the project (`midi_output`: `{ "to": "none" | { "port": name } |

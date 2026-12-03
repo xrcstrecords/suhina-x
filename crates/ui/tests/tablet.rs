@@ -826,3 +826,23 @@ fn an_idle_tablet_page_asks_for_no_frames() {
         assert!(!h.ctx.has_requested_repaint(), "{size:?}: still asks for frames after {left} more");
     }
 }
+
+/// The DEVICE page's + DEVICE opens the browser, as the mixer's does, not Quick add (owner
+/// 2026-12-03); with the browser already open it stays open.
+#[test]
+fn the_device_page_s_add_device_button_opens_the_browser() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    h.get_by_label("Track Keys").click();
+    h.run_steps(2);
+    h.get_by_label("DEVICE").click();
+    h.run_steps(2);
+    assert!(!h.state().settings().browser_open, "the browser starts closed");
+    h.get_by_label("+ DEVICE").click();
+    h.run_steps(2);
+    assert!(h.state().settings().browser_open, "+ DEVICE opens the browser");
+    assert!(!h.state().quick_add_open(), "+ DEVICE does not open Quick add");
+    h.get_by_label("+ DEVICE").click();
+    h.run_steps(2);
+    assert!(h.state().settings().browser_open, "a second tap leaves the browser open");
+}

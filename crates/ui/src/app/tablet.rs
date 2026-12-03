@@ -1470,8 +1470,11 @@ impl App {
         if button(ui, row.take(width_for(ui, "EDITOR")), "EDITOR", "tablet", false).clicked() {
             self.do_action("view.plugin", actions);
         }
-        if button(ui, row.take_right(width_for(ui, "+ DEVICE")), "+ DEVICE", "tablet", false).clicked() {
-            self.do_action("view.quickAdd", actions);
+        // The browser, as the mixer's + DEVICE opens it; one already open stays open.
+        if button(ui, row.take_right(width_for(ui, "+ DEVICE")), "+ DEVICE", "tablet", false).clicked()
+            && !self.settings.browser_open
+        {
+            self.do_action("view.browser", actions);
         }
     }
 }

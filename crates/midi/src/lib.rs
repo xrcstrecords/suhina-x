@@ -36,6 +36,14 @@ pub mod mpe;
 
 /// The name Suhina's ports carry in the system's MIDI graph.
 const CLIENT: &str = "Suhina";
+
+/// Whether an output port is one of Suhina's own input ports. On ALSA every port Suhina opens to
+/// read from is also a port others can write to, so it shows in the output list as
+/// "Suhina:Suhina input 129:0". A track sending its MIDI there would feed Suhina's own input
+/// back to itself, a loop, so the list a track's MIDI To picks from leaves these out.
+fn own_port(name: &str) -> bool {
+    name.strip_prefix(CLIENT).is_some_and(|rest| rest.starts_with(':'))
+}
 /// Controller numbers read from control change messages.
 const SUSTAIN: u8 = 64;
 const ALL_SOUND_OFF: u8 = 120;
@@ -265,7 +273,12 @@ impl MidiSystem for Midi {
         let Some(output) = guard.as_ref() else {
             return Err("the output listing client is gone".into());
         };
-        Ok(output.ports().iter().filter_map(|port| Some((output.port_name(port).ok()?, port.id()))).collect())
+        Ok(output
+            .ports()
+            .iter()
+            .filter_map(|port| Some((output.port_name(port).ok()?, port.id())))
+            .filter(|(name, _)| !own_port(name))
+            .collect())
     }
 
     fn open_output(&self, name: &str) -> Result<Box<dyn MidiOut>, String> {
@@ -325,6 +338,15 @@ impl Drop for RawPort {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn suhina_s_own_ports_are_not_output_targets() {
+        assert!(own_port("Suhina:Suhina input 129:0"));
+        assert!(own_port("Suhina:Suhina raw input 129:1"));
+        assert!(!own_port("Digitone II:Digitone II MIDI 1 24:0"));
+        assert!(!own_port("Suhina Synth:Port 1 130:0"), "another client whose name starts the same");
+        assert!(!own_port("IAC Driver Bus 1"));
+    }
 
     #[test]
     fn notes_on_every_channel_are_read() {
