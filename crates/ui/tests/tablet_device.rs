@@ -50,8 +50,11 @@ fn device_page(renderer: &mut Renderer, gpu: bool) -> Harness<'static, App> {
     let mut app = App::new();
     app.set_browser_open(false);
     app.set_session(session, &[]);
-    let builder =
-        Harness::builder().allow_missing_glyphs().with_size((1920.0, 1080.0)).with_step_dt(0.25).with_max_steps(4);
+    let builder = Harness::builder()
+        .allow_missing_glyphs()
+        .with_size((1920.0, if gpu { 880.0 } else { 1080.0 }))
+        .with_step_dt(0.25)
+        .with_max_steps(4);
     let builder = if gpu { builder.wgpu() } else { builder };
     let mut h = builder.build_ui_state(|ui, app: &mut App| app.ui(ui), app);
     theme::install(&h.ctx);
@@ -242,6 +245,25 @@ fn map_then_a_turned_knob_maps_it_to_the_macro_and_a_second_tap_cancels() {
     let drive = h.get_by_label("Drive").rect().center();
     drag(&mut h, drive, drive - egui::vec2(0.0, 80.0), 4);
     assert_eq!(group_of(&project_of(&h)).macros.iter().map(|m| m.mappings.len()).sum::<usize>(), 1);
+}
+
+/// MAP answers a finger's tap as it does a click (on eitr-x it did not at first).
+#[test]
+fn map_answers_a_finger_tap() {
+    let mut renderer = engine();
+    let mut h = device_page(&mut renderer, false);
+    // The Overdrive inside the group picked first, as on the box.
+    let od = h.get_by_label("Device Overdrive").rect().center();
+    finger(&mut h, egui::TouchPhase::Start, od);
+    h.step();
+    finger(&mut h, egui::TouchPhase::End, od);
+    h.run_steps(2);
+    let at = h.get_by_label("MAP Macro 1 of Crush").rect().center();
+    finger(&mut h, egui::TouchPhase::Start, at);
+    h.step();
+    finger(&mut h, egui::TouchPhase::End, at);
+    h.run_steps(2);
+    assert!(h.query_by_label_contains("MOVE A PARAMETER TO MAP TO MACRO 1").is_some(), "the tap turned MAP on");
 }
 
 #[test]

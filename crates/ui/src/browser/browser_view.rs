@@ -698,7 +698,7 @@ enum Target {
 
 /// One row of the sidebar the D-pad steps through: what it shows.
 #[derive(Debug, Clone, PartialEq)]
-pub struct SideRow(Target);
+pub struct SideRow(Target, f32);
 
 /// Shows what `target` stands for, as a click on its row does.
 fn choose(state: &mut BrowserState, target: &Target) {
@@ -787,7 +787,8 @@ fn entry_row(
 ) -> egui::Response {
     let rect = Rect::from_min_size(Pos2::new(area.left(), *y), Vec2::new(area.width(), ROW));
     *y += ROW;
-    state.side_rows.push(SideRow(target.clone()));
+    // Its top within the sidebar's whole height, for the D-pad to scroll it into view.
+    state.side_rows.push(SideRow(target.clone(), rect.top() - area.top() + state.sidebar_scroll));
     let lit_now = match &target {
         Target::Place(place) => state.place.as_ref() == Some(place),
         Target::Category(category) => state.place.is_none() && state.category == *category,
@@ -889,16 +890,16 @@ fn sidebar_view(
     // The D-pad's step through the rows the last frame drew.
     let rows = std::mem::take(&mut state.side_rows);
     if let Some(step) = state.side_step.take() {
-        let at = rows.iter().position(|SideRow(t)| match t {
+        let at = rows.iter().position(|SideRow(t, _)| match t {
             Target::Place(place) => state.place.as_ref() == Some(place),
             Target::Category(category) => state.place.is_none() && state.category == *category,
         });
         let next = at.map_or(0, |a| a.saturating_add_signed(step).min(rows.len().saturating_sub(1)));
-        if let Some(SideRow(target)) = rows.get(next) {
+        if let Some(SideRow(target, top)) = rows.get(next) {
             choose(state, &target.clone());
-            // Kept in view: the rows are a row apart, the sections' titles a little more.
-            let top = next as f32 * ROW;
-            state.sidebar_scroll = state.sidebar_scroll.min(top).max(top + ROW * 3.0 - area.height());
+            // Kept in view, with the section title above it when there is room.
+            let top = *top;
+            state.sidebar_scroll = state.sidebar_scroll.min((top - ROW).max(0.0)).max(top + ROW - area.height());
         }
     }
     let mut y = area.top() - state.sidebar_scroll;

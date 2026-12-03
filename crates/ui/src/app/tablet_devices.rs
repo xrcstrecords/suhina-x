@@ -675,7 +675,10 @@ fn group_body(
             Some((knob, travel)) if knob == slot => travel,
             _ => m.value,
         };
-        let knob_area = Rect::from_min_max(cell.min, Pos2::new(cell.max.x, cell.max.y - 52.0));
+        // Short cells (a page with the deck and its rows, as on eitr-x) take a smaller MAP and words.
+        let compact = cell.height() < 190.0;
+        let (map_h, value_h, name_h) = if compact { (36.0, 0.0, 22.0) } else { (48.0, 26.0, 26.0) };
+        let knob_area = Rect::from_min_max(cell.min, Pos2::new(cell.max.x, cell.max.y - map_h - 4.0));
         let id = Id::unique(("tile-macro", track.0, &device.at, slot));
         let response = ui.interact(knob_area.shrink(4.0), id, Sense::click());
         response.widget_info(|| {
@@ -683,15 +686,25 @@ fn group_body(
             info.value = Some(travel);
             info
         });
-        let name_rect = Rect::from_min_size(cell.min + Vec2::new(4.0, 2.0), Vec2::new(cell.width() - 8.0, 26.0));
+        let name_rect = Rect::from_min_size(cell.min + Vec2::new(4.0, 2.0), Vec2::new(cell.width() - 8.0, name_h));
         widgets::text_in(painter, name_rect, Align2::CENTER_CENTER, &m.name.to_uppercase(), font(), label.color());
-        let value_rect = Rect::from_min_max(
-            Pos2::new(cell.left(), knob_area.bottom() - 26.0),
-            Pos2::new(cell.right(), knob_area.bottom()),
+        // Compact: the value goes right of MAP, the knob takes the rest.
+        let value_rect = if compact {
+            Rect::from_min_max(
+                Pos2::new(cell.left() + cell.width() * 0.55, cell.bottom() - map_h),
+                Pos2::new(cell.right() - 4.0, cell.bottom() - 4.0),
+            )
+        } else {
+            Rect::from_min_max(
+                Pos2::new(cell.left(), knob_area.bottom() - value_h),
+                Pos2::new(cell.right(), knob_area.bottom()),
+            )
+        };
+        let room = Rect::from_min_max(
+            Pos2::new(cell.left(), name_rect.bottom()),
+            Pos2::new(cell.right(), if compact { knob_area.bottom() } else { value_rect.top() }),
         );
-        let room =
-            Rect::from_min_max(Pos2::new(cell.left(), name_rect.bottom()), Pos2::new(cell.right(), value_rect.top()));
-        let size = (room.height() - 4.0).min(cell.width() - 16.0).max(24.0);
+        let size = (room.height() - 2.0).min(cell.width() - 16.0).max(16.0);
         let _knob = el::KNOB.attribute("kind", "deck").enter();
         let ink = if m.mappings > 0 { egui::Color32::WHITE } else { detail_view::hint_ink() };
         widgets::knob(painter, room.center(), size, travel as f32, ink, Some(&response));
@@ -700,14 +713,17 @@ fn group_body(
             painter,
             value_rect,
             Align2::CENTER_CENTER,
-            &format!("{:.0}%  {mapped}", travel * 100.0),
+            &if compact { format!("{:.0}%", travel * 100.0) } else { format!("{:.0}%  {mapped}", travel * 100.0) },
             font(),
             label.color(),
         );
         let learning = learn.learns(track, &device.at.0, number);
         let map_rect = Rect::from_min_max(
-            Pos2::new(cell.left() + 10.0, cell.bottom() - 48.0),
-            Pos2::new(cell.right() - 10.0, cell.bottom() - 4.0),
+            Pos2::new(cell.left() + 10.0, cell.bottom() - map_h),
+            Pos2::new(
+                if compact { cell.left() + cell.width() * 0.55 - 4.0 } else { cell.right() - 10.0 },
+                cell.bottom() - 4.0,
+            ),
         );
         let name = format!("MAP Macro {number} of {}", device.name);
         if tile_button(ui, map_rect, "MAP", &name, (&device.at, track.0), learning).clicked() {
