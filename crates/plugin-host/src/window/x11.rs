@@ -26,6 +26,10 @@ x11rb::atom_manager! {
         _NET_WM_NAME,
         _NET_WM_PID,
         UTF8_STRING,
+        _NET_WM_STATE,
+        _NET_WM_STATE_MAXIMIZED_VERT,
+        _NET_WM_STATE_MAXIMIZED_HORZ,
+        _NET_WM_STATE_FULLSCREEN,
     }
 }
 
@@ -39,6 +43,9 @@ struct Open {
     /// An embedded editor's clip window, the one inside the engine's window; the window
     /// itself (the view) is inside it.
     clip: Option<u32>,
+    /// A floating window whose editor is kept in its middle (once [`centre_content`] put it
+    /// there): a plug-in window that moves or changes size in it goes back to the middle.
+    centred: bool,
 }
 
 thread_local! {
@@ -76,7 +83,10 @@ impl Window {
         let window = connection.generate_id().map_err(|e| connect(e.to_string()))?;
         let width = u16::try_from(size.width).unwrap_or(u16::MAX);
         let height = u16::try_from(size.height).unwrap_or(u16::MAX);
-        let aux = CreateWindowAux::new().event_mask(EventMask::STRUCTURE_NOTIFY).background_pixel(background);
+        // SUBSTRUCTURE_NOTIFY: the plug-in's windows inside it moving or changing size.
+        let aux = CreateWindowAux::new()
+            .event_mask(EventMask::STRUCTURE_NOTIFY | EventMask::SUBSTRUCTURE_NOTIFY)
+            .background_pixel(background);
         let make = || -> Result<(), String> {
             let error = |e: x11rb::errors::ConnectionError| connect(e.to_string());
             connection
@@ -156,7 +166,7 @@ impl Window {
             Ok(())
         };
         make()?;
-        let fresh = Open { connection, window, atoms, close_requested: false, size, clip: None };
+        let fresh = Open { connection, window, atoms, close_requested: false, size, clip: None, centred: false };
         Self::keep(fresh)
     }
 
@@ -219,7 +229,7 @@ impl Window {
             let _ = connection.flush();
             return Err(e);
         }
-        let fresh = Open { connection, window, atoms, close_requested: false, size, clip: Some(clip) };
+        let fresh = Open { connection, window, atoms, close_requested: false, size, clip: Some(clip), centred: false };
         Self::keep(fresh)
     }
 
@@ -290,14 +300,45 @@ pub(crate) fn set_title(id: WindowId, title: &str) {
     });
 }
 
-/// Resizes window `id` so its inside is `size` (a plug-in asked for it).
+/// Resizes window `id` so its inside is `size` (a plug-in asked for it). A floating window
+/// the window manager shows maximised or full screen keeps its size: the plug-in's windows
+/// stand in its middle instead (a plug-in that takes a content scale late asks for its new
+/// size here; resized and maximised again, the window lost the editor's place in it).
 pub(crate) fn resize(id: WindowId, size: Size) {
+    let filled = with_open(id, |open| open.clip.is_none() && fills_screen(open)).unwrap_or(false);
+    if filled {
+        centre_content(id, size);
+        return;
+    }
     with_open(id, |open| {
         let aux = ConfigureWindowAux::new().width(size.width).height(size.height);
         let _ = open.connection.configure_window(open.window, &aux);
         let _ = open.connection.flush();
         open.size = size;
     });
+}
+
+/// Where `content` stands in the middle of a window of inside `size` (top left at least 0, 0).
+fn middle(size: Size, content: Size) -> (i32, i32) {
+    (
+        i32::try_from(size.width.saturating_sub(content.width) / 2).unwrap_or(0),
+        i32::try_from(size.height.saturating_sub(content.height) / 2).unwrap_or(0),
+    )
+}
+
+/// Whether the window manager shows `open`'s window maximised (both ways) or full screen.
+fn fills_screen(open: &Open) -> bool {
+    let atoms = &open.atoms;
+    let Ok(Ok(state)) =
+        open.connection.get_property(false, open.window, atoms._NET_WM_STATE, AtomEnum::ATOM, 0, 32).map(|c| c.reply())
+    else {
+        return false;
+    };
+    let Some(states) = state.value32() else { return false };
+    let states: Vec<u32> = states.collect();
+    states.contains(&atoms._NET_WM_STATE_FULLSCREEN)
+        || (states.contains(&atoms._NET_WM_STATE_MAXIMIZED_VERT)
+            && states.contains(&atoms._NET_WM_STATE_MAXIMIZED_HORZ))
 }
 
 /// Centres what the plug-in put in floating window `id` (its own child windows), `content` big,
@@ -309,18 +350,12 @@ pub(crate) fn centre_content(id: WindowId, content: Size) {
             return;
         }
         let Ok(Ok(tree)) = open.connection.query_tree(open.window).map(|c| c.reply()) else { return };
-        // The window's size as the server has it: a size the plug-in asked for (`resize`) that
-        // the window manager refused (a maximised window) is not what the window has.
-        let inside = match open.connection.get_geometry(open.window).map(|c| c.reply()) {
-            Ok(Ok(g)) => Size { width: u32::from(g.width), height: u32::from(g.height) },
-            _ => open.size,
-        };
-        let x = i32::try_from(inside.width.saturating_sub(content.width) / 2).unwrap_or(0);
-        let y = i32::try_from(inside.height.saturating_sub(content.height) / 2).unwrap_or(0);
+        let (x, y) = middle(open.size, content);
         for child in tree.children {
             let _ = open.connection.configure_window(child, &ConfigureWindowAux::new().x(x).y(y));
         }
         let _ = open.connection.flush();
+        open.centred = true;
     });
 }
 
@@ -386,6 +421,17 @@ pub(crate) fn pump() {
                     }
                     Event::ConfigureNotify(configured) if configured.window == open.window => {
                         open.size = Size { width: u32::from(configured.width), height: u32::from(configured.height) };
+                    }
+                    // A plug-in window inside a centred one moved or changed size (a plug-in
+                    // that resizes itself late puts it back at the top left): to the middle.
+                    Event::ConfigureNotify(child) if child.event == open.window && open.centred => {
+                        let content = Size { width: u32::from(child.width), height: u32::from(child.height) };
+                        let (x, y) = middle(open.size, content);
+                        if (i32::from(child.x), i32::from(child.y)) != (x, y) {
+                            let aux = ConfigureWindowAux::new().x(x).y(y);
+                            let _ = open.connection.configure_window(child.window, &aux);
+                            let _ = open.connection.flush();
+                        }
                     }
                     _ => {}
                 }

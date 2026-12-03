@@ -737,8 +737,6 @@ impl ClapPlugin {
         if let Some(size) = wanted {
             let size = crate::window::Size { width: size.width.clamp(1, 16_384), height: size.height.clamp(1, 16_384) };
             crate::window::resize(editor.window.id(), size);
-            // A window that keeps its size (maximised) keeps the editor in its middle.
-            crate::window::centre_content(editor.window.id(), size);
             editor.size = size;
             editor.resized = Some(size);
         } else {

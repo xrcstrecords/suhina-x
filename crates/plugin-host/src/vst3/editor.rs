@@ -102,9 +102,6 @@ impl IPlugFrameTrait for Frame {
         window::resize(self.window, size_of(rect));
         // SAFETY: a live view, told its new size as the SDK asks after a resize.
         unsafe { view.onSize(rect) };
-        // A window that keeps its size (maximised) keeps the view in its middle: a view that
-        // answers a content scale later than it was given asks for its new size here.
-        window::centre_content(self.window, size_of(rect));
         kResultOk
     }
 }
