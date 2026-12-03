@@ -151,7 +151,7 @@
           "id": "S20",
           "item": "B5 (tablet UI crawl fixes); + DEVICE and MIDI TO steps moved to S22/S23",
           "title": "B5 retest: lists on screen, middle bar, main out, MIDI To, X panel shortcuts",
-          "where": "eitr-x, Suhina 2b72fbc9 or later in tablet mode, a new Untitled project.",
+          "where": "eitr-x, Suhina 2026.12.03.3 or later in tablet mode, a new Untitled project.",
           "steps": [
             "MENU > PROJECTS, tap Backup interval: the list hangs under the field and is whole on the screen. Try one drop-down on AUDIO and MIDI too.",
             "Tap the project name, SAVE AS: the Save dialog sits above the keyboard, Save and Cancel visible. Cancel.",
@@ -187,7 +187,7 @@
           "id": "S22",
           "item": "B6, B9, B10 (MIDI TO and MIDI settings)",
           "title": "MIDI TO and MIDI SETTINGS: own ports hidden, popup readable, outputs listed",
-          "where": "eitr-x, Suhina 2b72fbc9 (MENU > HELP > About Suhina: Build shows 2b72fbc9), tablet mode, a project with two MIDI tracks and a USB MIDI device (e.g. Digitone II) plugged in.",
+          "where": "eitr-x, Suhina 2026.12.03.3 (MENU > HELP > About Suhina: Build reads 2026.12.03.3 (f579870)), tablet mode, a project with two MIDI tracks and a USB MIDI device (e.g. Digitone II) plugged in.",
           "steps": [
             "MIXER > I/O, tap MIDI TO on track 1: the list shows tracks and outside MIDI ports, but no Suhina input port of its own (B6).",
             "In the same popup, look at the channel buttons: they sit apart from the list; no button covers a list row; every row can be tapped (B9).",
@@ -201,7 +201,7 @@
           "id": "S23",
           "item": "B7, B8, B11, B12, B13 (tablet pages)",
           "title": "Tablet pages: + DEVICE browser, EITR Solid, LAUNCH 8x8, deck MIX banks, big context menus",
-          "where": "eitr-x, Suhina 2b72fbc9 (MENU > HELP > About Suhina: Build shows 2b72fbc9), tablet mode, a project with at least 10 tracks (add empty ones).",
+          "where": "eitr-x, Suhina 2026.12.03.3 (MENU > HELP > About Suhina: Build reads 2026.12.03.3 (f579870)), tablet mode, a project with at least 10 tracks (add empty ones).",
           "steps": [
             "DEVICE page, tap + DEVICE: the browser opens (not the small quick-add list) (B7).",
             "MENU > Settings > Theme, choose EITR Solid: every page draws in the solid theme with no unreadable text or missing frames. Go through LAUNCH, ARRANGE, MIXER, DEVICE (B8).",
@@ -216,7 +216,7 @@
           "id": "S24",
           "item": "B14, B15 (gamepad transport, OsTIrus RT threads, EITR.main 8e702c8e/139916fc/a34d8881)",
           "title": "Gamepad Play/Stop with a plug-in window open; OsTIrus without crackles",
-          "where": "eitr-x, Suhina 2b72fbc9 (MENU > HELP > About Suhina: Build shows 2b72fbc9), tablet mode, the gamepad, OsTIrus on a MIDI track with a clip that plays for at least 8 bars.",
+          "where": "eitr-x, Suhina 2026.12.03.3 (MENU > HELP > About Suhina: Build reads 2026.12.03.3 (f579870)), tablet mode, the gamepad, OsTIrus on a MIDI track with a clip that plays for at least 8 bars.",
           "steps": [
             "Open the OsTIrus plug-in window and tap inside it so it has focus.",
             "Press the gamepad Play: the project plays. Press Stop: it stops. Repeat twice (B14).",
@@ -227,9 +227,9 @@
         },
         {
           "id": "S25",
-          "item": "B16 (.als export, d04c447b)",
+          "item": "B16 (.als export, d04c447b), on build 2026.12.03.3",
           "title": ".als export of your own project opens in Live 12",
-          "where": "Mac, app ~/Downloads/Suhina-x d04c447b.app, Ableton Live 12. Keep the screen unlocked.",
+          "where": "Mac, app ~/Downloads/Suhina-x 2026.12.03.3.app, Ableton Live 12. Keep the screen unlocked.",
           "steps": [
             "Open a project of yours that has return tracks, several clips and at least one group or folder track (an empty folder is fine).",
             "Save as Ableton Live Set to ~/Downloads.",
@@ -243,7 +243,7 @@
           "id": "S26",
           "item": "B19, B20, B22 (Jade, D-50, DecentSampler touch); replaces S14",
           "title": "Jade and D-50 present, one Gearmulator synth plays, DecentSampler editor takes touch",
-          "where": "eitr-x, Suhina 2b72fbc9 (MENU > HELP > About Suhina: Build shows 2b72fbc9), tablet mode.",
+          "where": "eitr-x, Suhina 2026.12.03.3 (MENU > HELP > About Suhina: Build reads 2026.12.03.3 (f579870)), tablet mode.",
           "steps": [
             "Browser > plug-ins: Jade 2.2.28 (VST3) and D-50 (EITR) are listed.",
             "Put Jade on a track. Known: it may crash at start (PatchManager, needs a TUS build). Note what happens; if Suhina goes down, restart it from the X panel.",
@@ -253,6 +253,90 @@
           ],
           "pass": "Steps 1, 3, 4 and 5 as written. Step 2 is information only.",
           "report": "Here: pass or fail, and in the note what Jade did, and which Gearmulator synth you used."
+        },
+        {
+          "id": "S27",
+          "item": "B23, B26, B27 (DEVICE page tiles, swipe, group fold)",
+          "title": "DEVICE page: tiles fill the page, long-press map/unmap, swipes, group fold",
+          "where": "eitr-x, Suhina 2026.12.03.3 (MENU > HELP > About Suhina: Build reads 2026.12.03.3 (f579870)), tablet mode, a project with one MIDI track holding a synth, two built-in effects, and a group with one effect inside.",
+          "steps": [
+            "DEVICE page: each device is a tile as high as the page; the knobs are finger size.",
+            "Long-press a knob: its menu opens (Map to macro > 1-8, Unmap). Map it to a macro of the group, then long-press it again and choose Unmap: the mapping goes.",
+            "Long-press a tile's name: the device menu opens (Group, Remove device, presets).",
+            "Swipe left/right inside a tile: its parameter pages change and the dots (or 'page / pages') follow. Swipe outside the knobs: the chain scrolls and 'DEVICES a-b / n' changes. No swipe moves a knob.",
+            "Fold the group: it becomes one compact tile with its devices hidden. Unfold: each inner device is folded or open as before."
+          ],
+          "pass": "Every step as written.",
+          "report": "Here: pass or fail, and in the note the step numbers that failed with what you saw."
+        },
+        {
+          "id": "S28",
+          "item": "B28, B29 (project pill, dialogs with the D-pad)",
+          "title": "Project pill and dialogs: D-pad and buttons, big popup pills",
+          "where": "eitr-x, Suhina 2026.12.03.3 (MENU > HELP > About Suhina: Build reads 2026.12.03.3 (f579870)), tablet mode, the gamepad. The X's D-pad = arrows, A = Enter.",
+          "steps": [
+            "Open the project pill's sheet. With the D-pad, walk OPEN, NEW, SAVE, SAVE AS, RENAME, DELETE and the open-project list: the focused one is outlined.",
+            "Pick a project in the list and press A: the 'new tab or in place' question shows as a big popup pill, not the notice bar.",
+            "Left/Right move the lit button; A presses it. Choose the cancel or in-place button and check it does that.",
+            "Start DELETE on a scratch project, then cancel in the confirm dialog with Left/Right + A: it is a big pill and nothing is deleted."
+          ],
+          "pass": "Every step as written; every dialog reached by D-pad and A alone.",
+          "report": "Here: pass or fail, and in the note the step numbers that failed with what you saw."
+        },
+        {
+          "id": "S29",
+          "item": "B31, B32, B33 (browser with the gamepad, full middle area, on-screen keyboard)",
+          "title": "BROWSE with the D-pad and Shift, full-size browser; keyboard types and BACKSPACE works",
+          "where": "eitr-x, Suhina 2026.12.03.3 (MENU > HELP > About Suhina: Build reads 2026.12.03.3 (f579870)), tablet mode, the gamepad (Home is Shift).",
+          "steps": [
+            "Open BROWSE: it fills the whole middle area from the top bar to the middle bar, full page width.",
+            "D-pad Up/Down moves through the focused column; the focused row is outlined. In Plug-ins press Down past the bottom: the list scrolls with the row.",
+            "Hold Home (Shift) + D-pad Left/Right: focus switches between the sidebar tree and the item list.",
+            "A opens a folder or loads the row; Escape goes up and closes the browser at the top.",
+            "Project pill > SAVE AS: tap keys on the on-screen keyboard: the letters appear in the field.",
+            "Tap BACKSPACE: the character before the cursor goes. Cancel the dialog."
+          ],
+          "pass": "Every step as written.",
+          "report": "Here: pass or fail, and in the note the step numbers that failed with what you saw."
+        },
+        {
+          "id": "S30",
+          "item": "B30 (< TRACK > keeps the track in view)",
+          "title": "< TRACK > on LAUNCH and MIXER scrolls the view to the selected track",
+          "where": "eitr-x, Suhina 2026.12.03.3 (MENU > HELP > About Suhina: Build reads 2026.12.03.3 (f579870)), tablet mode, a project with at least 12 tracks (add empty ones).",
+          "steps": [
+            "LAUNCH page: press TRACK > until past track 8: the Launcher scrolls so the selected track stays in view.",
+            "Press < TRACK back to track 1: the view follows back.",
+            "MIXER page: TRACK > past track 8: the bank moves to the eight that hold the selected track; < TRACK back moves it back."
+          ],
+          "pass": "The selected track is always on screen on both pages.",
+          "report": "Here: pass or fail, and in the note the step numbers that failed with what you saw."
+        },
+        {
+          "id": "S31",
+          "item": "B36, B37 (X panel Shift button, Bluetooth buttons; EITR.main 0d970473, 26e84836)",
+          "title": "X panel: Shift button assignable with labels that follow; Bluetooth Connect / Disconnect draw",
+          "where": "eitr-x, build 2026.12.03.3, X panel (Home + R1), the gamepad.",
+          "steps": [
+            "Home + R1 opens the X panel; the footer says 'Home + R1 opens or closes the panel'.",
+            "GAMEPAD page: the tab reads 'With Home held'. In Panel and mouse, set 'Shift button' to another button (e.g. L1): the tab, the Reset question and the footer now name L1.",
+            "L1 + R1 now opens and closes the panel. Set the Shift button back to Home.",
+            "Bluetooth page: select a paired device. Connect and Disconnect show as two separate buttons; one that would do nothing is greyed. Do not press them (only the drawing is tested)."
+          ],
+          "pass": "Every step as written.",
+          "report": "Here: pass or fail, and in the note the step numbers that failed with what you saw. Note which button you tried as Shift."
+        },
+        {
+          "id": "S32",
+          "item": "B35 (build numbers YYYY.MM.DD.N; EITR.main aa87c647)",
+          "title": "About and the Updates page show the build number 2026.12.03.3",
+          "where": "eitr-x, build 2026.12.03.3, Suhina slot and X panel.",
+          "steps": [
+            "Suhina MENU > HELP > About Suhina: Build reads '2026.12.03.3 (f579870)'.",
+            "X panel > Updates: the installed version reads 2026.12.03.3 (not a commit hash), and the newest release is named the same way."
+          ],
+          "pass": "Both show the number.",
+          "report": "Here: pass or fail, and in the note the step numbers that failed with what you saw."
         }
       ]
     }

@@ -560,7 +560,7 @@
   {
    "id": "B23",
    "title": "Tablet DEVICE page: tiles fill the page height, touch-size parameters, long-press map/unmap",
-   "status": "planned",
+   "status": "fixed (to test)",
    "where": "fork",
    "branches": [
     "suhina/tablet"
@@ -569,12 +569,12 @@
    "areas": [
     "area: tablet-mode"
    ],
-   "note": "Owner issues 2026-12-03. Agent working on it."
+   "note": "Owner issues 2026-12-03. Landed: suhina/tablet ced15c59, 9522eb45, f579870e. On eitr-x build 2026.12.03.3 (f579870) and Mac app Suhina-x 2026.12.03.3.app. Hand test S27."
   },
   {
    "id": "B24",
    "title": "Macro MAP learn, also from the plug-in window",
-   "status": "planned",
+   "status": "fixed (to test)",
    "where": "fork",
    "branches": [
     "suhina/tablet"
@@ -583,12 +583,12 @@
    "areas": [
     "area: tablet-mode"
    ],
-   "note": "Owner issues 2026-12-03. Agent working on it."
+   "note": "Owner issues 2026-12-03. Landed: suhina/tablet 82185b79, ced15c59. On eitr-x build 2026.12.03.3 (f579870) and Mac app Suhina-x 2026.12.03.3.app. Group macro knobs are small on the X (cells short). MAP from the plug-in window not checked on the box."
   },
   {
    "id": "B25",
    "title": "CONFIGURE on plug-in devices (like Ableton)",
-   "status": "planned",
+   "status": "fixed (to test)",
    "where": "fork",
    "branches": [
     "suhina/tablet"
@@ -597,12 +597,12 @@
    "areas": [
     "area: tablet-mode"
    ],
-   "note": "Owner issues 2026-12-03. Agent working on it."
+   "note": "Owner issues 2026-12-03. Landed: suhina/tablet 977908c3. On eitr-x build 2026.12.03.3 (f579870) and Mac app Suhina-x 2026.12.03.3.app."
   },
   {
    "id": "B26",
    "title": "Swipe between parameter pages and device tiles",
-   "status": "planned",
+   "status": "fixed (to test)",
    "where": "fork",
    "branches": [
     "suhina/tablet"
@@ -611,12 +611,12 @@
    "areas": [
     "area: tablet-mode"
    ],
-   "note": "Owner issues 2026-12-03. Agent working on it."
+   "note": "Owner issues 2026-12-03. Landed: suhina/tablet ced15c59. On eitr-x build 2026.12.03.3 (f579870) and Mac app Suhina-x 2026.12.03.3.app."
   },
   {
    "id": "B27",
    "title": "Folding a group folds its devices",
-   "status": "planned",
+   "status": "fixed (to test)",
    "where": "fork",
    "branches": [
     "suhina/tablet"
@@ -625,12 +625,12 @@
    "areas": [
     "area: tablet-mode"
    ],
-   "note": "Owner issues 2026-12-03. Agent working on it."
+   "note": "Owner issues 2026-12-03. Landed: suhina/tablet ced15c59. On eitr-x build 2026.12.03.3 (f579870) and Mac app Suhina-x 2026.12.03.3.app."
   },
   {
    "id": "B28",
    "title": "Project pill and its screen work with D-pad and buttons",
-   "status": "planned",
+   "status": "fixed (to test)",
    "where": "fork",
    "branches": [
     "suhina/tablet"
@@ -639,12 +639,12 @@
    "areas": [
     "area: tablet-mode"
    ],
-   "note": "Owner issues 2026-12-03. Agent working on it."
+   "note": "Owner issues 2026-12-03. Landed: suhina/tablet ced15c59. On eitr-x build 2026.12.03.3 (f579870) and Mac app Suhina-x 2026.12.03.3.app."
   },
   {
    "id": "B29",
    "title": "Open-project and confirm dialogs as big popup pills",
-   "status": "planned",
+   "status": "fixed (to test)",
    "where": "fork",
    "branches": [
     "suhina/tablet"
@@ -653,12 +653,12 @@
    "areas": [
     "area: tablet-mode"
    ],
-   "note": "Owner issues 2026-12-03. Agent working on it."
+   "note": "Owner issues 2026-12-03. Landed: suhina/tablet ced15c59. On eitr-x build 2026.12.03.3 (f579870) and Mac app Suhina-x 2026.12.03.3.app."
   },
   {
    "id": "B30",
    "title": "< TRACK > on LAUNCH and MIXER scrolls the view",
-   "status": "planned",
+   "status": "fixed (to test)",
    "where": "fork",
    "branches": [
     "suhina/tablet"
@@ -667,12 +667,12 @@
    "areas": [
     "area: tablet-mode"
    ],
-   "note": "Owner issues 2026-12-03. Agent working on it."
+   "note": "Owner issues 2026-12-03. Landed: suhina/tablet ced15c59. On eitr-x build 2026.12.03.3 (f579870) and Mac app Suhina-x 2026.12.03.3.app."
   },
   {
    "id": "B31",
    "title": "Browser gamepad control: Home (BTN_MODE) = Shift by default, Shift + D-pad moves between tree and items",
-   "status": "planned",
+   "status": "fixed (to test)",
    "where": "fork",
    "branches": [
     "suhina/tablet"
@@ -681,12 +681,12 @@
    "areas": [
     "area: tablet-mode"
    ],
-   "note": "Owner issues 2026-12-03. Agent working on it."
+   "note": "Owner issues 2026-12-03. Landed: suhina/tablet ced15c59, 9522eb45; EITR.main 0d970473 (Home = Shift). On eitr-x build 2026.12.03.3 (f579870) and Mac app Suhina-x 2026.12.03.3.app."
   },
   {
    "id": "B32",
    "title": "BROWSE fills the full middle area",
-   "status": "planned",
+   "status": "fixed (to test)",
    "where": "fork",
    "branches": [
     "suhina/tablet"
@@ -695,12 +695,12 @@
    "areas": [
     "area: tablet-mode"
    ],
-   "note": "Owner issues 2026-12-03. Agent working on it."
+   "note": "Owner issues 2026-12-03. Landed: suhina/tablet ced15c59. On eitr-x build 2026.12.03.3 (f579870) and Mac app Suhina-x 2026.12.03.3.app."
   },
   {
    "id": "B33",
    "title": "On-screen keyboard: fix typing, Backspace instead of Delete",
-   "status": "planned",
+   "status": "fixed (to test)",
    "where": "fork",
    "branches": [
     "suhina/tablet"
@@ -709,7 +709,7 @@
    "areas": [
     "area: tablet-mode"
    ],
-   "note": "Owner issues 2026-12-03. Agent working on it."
+   "note": "Owner issues 2026-12-03. Landed: suhina/tablet ced15c59. On eitr-x build 2026.12.03.3 (f579870) and Mac app Suhina-x 2026.12.03.3.app."
   },
   {
    "id": "B34",
@@ -722,6 +722,42 @@
     "area: audio-system"
    ],
    "note": "Owner issues 2026-12-03. Architectural: the output reopen runs on the window's thread (see B2, B4)."
+  },
+  {
+   "id": "B35",
+   "title": "Human-readable Suhina build numbers (YYYY.MM.DD.N)",
+   "status": "fixed (to test)",
+   "where": "eitr",
+   "branches": [],
+   "upstream": [],
+   "areas": [
+    "area: ui"
+   ],
+   "note": "Owner 2026-12-03. EITR.main aa87c647: suhina-version.py gives the next YYYY.MM.DD.N; About shows e.g. '2026.12.03.3 (f579870)'; release tag, tarball and X panel Updates use the number. Old hash-named releases stay. Hand test S32."
+  },
+  {
+   "id": "B36",
+   "title": "X panel: Shift button assignable, labels follow it (default Home)",
+   "status": "fixed (to test)",
+   "where": "eitr",
+   "branches": [],
+   "upstream": [],
+   "areas": [
+    "area: control"
+   ],
+   "note": "Owner note on S7 (2026-12-03). EITR.main 0d970473, 26e84836: any button can be the Shift button on the GAMEPAD page; 'With ... held', the Reset question and footer hints name it; default Home (BTN_MODE); old gamepad.conf with modifier = l1 still works. On eitr-x build 2026.12.03.3 (f579870) and Mac app Suhina-x 2026.12.03.3.app. Hand test S31."
+  },
+  {
+   "id": "B37",
+   "title": "X panel Bluetooth: separate Connect and Disconnect for a paired device",
+   "status": "fixed (to test)",
+   "where": "eitr",
+   "branches": [],
+   "upstream": [],
+   "areas": [
+    "area: control"
+   ],
+   "note": "Owner note on S8 (2026-12-03). EITR.main 0d970473: each button sends only its own command to eitr-bt, greyed when it would do nothing. Only the wiring is checked (demo backend), not a real connect. Hand test S31."
   }
  ]
 }
