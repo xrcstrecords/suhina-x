@@ -710,17 +710,26 @@ fn group_body(
             info.value = Some(travel);
             info
         });
-        let words = Rect::from_min_size(cell.min + Vec2::new(8.0, 2.0), Vec2::new(cell.width() - 16.0, name_h));
         // Its value, and how many parameters it maps once it maps some.
         let value = match m.mappings {
             0 => format!("{:.0}%", travel * 100.0),
             n => format!("{:.0}% · {n}", travel * 100.0),
         };
-        let value_w = 9.0 * value.len() as f32 + 8.0;
-        let name_rect = Rect::from_min_max(words.min, Pos2::new(words.right() - value_w, words.bottom()));
-        let value_rect = Rect::from_min_max(Pos2::new(words.right() - value_w, words.top()), words.max);
-        widgets::text_in(painter, name_rect, Align2::LEFT_CENTER, &m.name.to_uppercase(), font(), label.color());
-        widgets::text_in(painter, value_rect, Align2::RIGHT_CENTER, &value, font(), label.color());
+        let name = m.name.to_uppercase();
+        let wide = |text: &str| painter.layout_no_wrap(text.to_owned(), font(), label.color()).size().x;
+        let line = Rect::from_min_size(cell.min + Vec2::new(8.0, 2.0), Vec2::new(cell.width() - 16.0, name_h));
+        // Name left and value right on one line where both fit (a narrow cell, as on eitr-x, gives
+        // each a line of its own, centered, so the name is never cut).
+        let words = if wide(&name) + wide(&value) + 12.0 <= line.width() {
+            widgets::text_in(painter, line, Align2::LEFT_CENTER, &name, font(), label.color());
+            widgets::text_in(painter, line, Align2::RIGHT_CENTER, &value, font(), label.color());
+            line
+        } else {
+            let below = line.translate(Vec2::new(0.0, name_h));
+            widgets::text_in(painter, line, Align2::CENTER_CENTER, &name, font(), label.color());
+            widgets::text_in(painter, below, Align2::CENTER_CENTER, &value, font(), label.color());
+            line.union(below)
+        };
         let room =
             Rect::from_min_max(Pos2::new(cell.left(), words.bottom()), Pos2::new(cell.right(), cell.bottom() - 4.0));
         let size = room.height().min(cell.width() - 8.0).max(16.0);
