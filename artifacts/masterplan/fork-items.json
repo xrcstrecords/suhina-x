@@ -465,7 +465,7 @@
    "areas": [
     "area: audio-system"
    ],
-   "note": "Owner issues 2026-12-03. EITR.main a34d8881. Not measured yet. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b. 2026-12-03 evening: agent measuring xruns at 64/128 with 2 OsTIrus."
+   "note": "Owner issues 2026-12-03. EITR.main a34d8881. Not measured yet. Built for eitr-x 2b72fbc9 and Mac app Suhina-x d04c447b. 2026-12-03 evening: agent measuring xruns at 64/128 with 2 OsTIrus. Measured 2026-12-03 night: loop late blocks/min 128: 3-6 to 0, 64: 24-30 to 0-4, by RING_BLOCKS 1 to 4 (latency 128: 10 to 15.7 ms, 64: 5.3 to 8 ms); first-pass crackles are OsTIrus JIT warm-up, not ours; suhina-rt picks fastest free cores 7/6. EITR.main bdb99d5e."
   },
   {
    "id": "B16",
@@ -511,14 +511,14 @@
   {
    "id": "B19",
    "title": "Jade 2.2.28 VST3 crashes at start",
-   "status": "in progress",
+   "status": "fixed (to test)",
    "where": "eitr",
    "branches": [],
    "upstream": [],
    "areas": [
     "area: plug-ins"
    ],
-   "note": "Owner issues 2026-12-03. Installed on eitr-x; crashes at start in its PatchManager. Needs a TUS build. 2026-12-03 evening: agent building from source (as X-Table)."
+   "note": "Owner issues 2026-12-03. Installed on eitr-x; crashes at start in its PatchManager. Needs a TUS build. 2026-12-03 evening: agent building from source (as X-Table). Done: official TUS 2.2.29 (aarch64) in Suhina VST3 and EITR LV2 on eitr-x; editor draws, plays; Suhina 16-20% of one core; EITR note-to-sound 19.7 ms, +26-31% CPU, 0 xruns. EITR.main bc49b3bf. No Gearmulator D-50 exists; ours is D-50 (EITR) CLAP."
   },
   {
    "id": "B20",
@@ -547,7 +547,7 @@
   {
    "id": "B22",
    "title": "DecentSampler editor: touch and scaling",
-   "status": "in progress",
+   "status": "fixed (to test)",
    "where": "fork",
    "branches": [
     "suhina/editor-scale-wip"
@@ -556,7 +556,7 @@
    "areas": [
     "area: plug-ins"
    ],
-   "note": "Owner issues 2026-12-03. Touch works; scaling WIP on suhina/editor-scale-wip. 2026-12-03 evening: agent finishing scaling and touch on the editor."
+   "note": "Owner issues 2026-12-03. Touch works; scaling WIP on suhina/editor-scale-wip. 2026-12-03 evening: agent finishing scaling and touch on the editor. Done: editors drawn at SUHINA_EDITOR_SCALE (2 on eitr-x, EITR.main 9f9ee0d2), self-resizing editors included, centred; suhina/tablet b6c5bf87..a25b4b79, build 2026.12.03.8. Touch could not be reproduced as broken."
   },
   {
    "id": "B23",
@@ -789,14 +789,34 @@
   {
    "id": "B40",
    "title": "Launch Control 3 control script for Suhina, based on the LC3X project (private)",
-   "status": "planned",
+   "status": "built",
    "where": "eitr",
    "branches": [],
    "upstream": [],
    "areas": [
     "area: control"
    ],
-   "note": "Owner 2026-12-03. Private: never proposed upstream (replaces closed PR #1783 / issue #1777). Mapping and behaviour taken from LC3X."
+   "note": "Owner 2026-12-03. Private: never proposed upstream (replaces closed PR #1783 / issue #1777). Mapping and behaviour taken from LC3X. Built 2026-12-03 night in lc3x/suhina (Gitea aleks/lc3x 74a838c..709e00e), 18 tests in the real Suhina Lua runner, installed on eitr-x as extension custom-lc3x. Not tried on hardware."
+  },
+  {
+   "id": "B41",
+   "title": "PR #1775 and #1782 review fixes on the dev branch",
+   "status": "fixed (to test)",
+   "where": "fork",
+   "branches": [
+    "suhina/tablet",
+    "feature/midi-output-routing",
+    "feature/device-group-macros"
+   ],
+   "upstream": [
+    1775,
+    1782
+   ],
+   "areas": [
+    "area: devices",
+    "area: audio-system"
+   ],
+   "note": "2026-12-03 night: #1775 six bot points fixed, ready again (head 05076d2b); #1782 five points fixed, still draft (a5803787). Ported to suhina/tablet 096ed9f5..21dce6c8."
   }
  ]
 }

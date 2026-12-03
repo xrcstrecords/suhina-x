@@ -334,6 +334,75 @@
           ],
           "pass": "DecentSampler fills the screen with words and keys big enough to read and tap; every tap and drag reacts. X-Table and OsTIrus open whole (nothing cut) and centred, and take taps as before.",
           "report": "Here: pass or fail, and which tap or plug-in did not react."
+        },
+        {
+          "id": "S35",
+          "item": "B41 / PR #1775 review fixes",
+          "title": "MIDI routing after the review fixes: same-block, mute, deleted route",
+          "where": "eitr-x, Suhina slot, build from the 2026-12-04 morning report (About).",
+          "steps": [
+            "Track A with a clip, MIDI To = track B (an instrument). Play: B sounds in time with A, at buffer 64 and 128.",
+            "Mute A: B goes silent.",
+            "Two tracks send on the same channel to B, overlapping notes: no notes cut short, none stuck.",
+            "Delete B, add a new track: A does not send to the new track."
+          ],
+          "pass": "All four behave as described.",
+          "report": "Here: pass or fail per step."
+        },
+        {
+          "id": "S36",
+          "item": "B41 / PR #1782 review fixes",
+          "title": "Macros: mapped controls held everywhere, per-axis unmap, randomize leaves mapped params",
+          "where": "eitr-x, Suhina slot, build from the 2026-12-04 morning report (About).",
+          "steps": [
+            "Map an EQ band's frequency to a macro: dragging the band moves only its gain; the mapped control shows the macro's value, greyed.",
+            "Map only Y of an X/Y control: its menu names each axis; unmap Y.",
+            "Randomize the device: mapped parameters keep the macro value.",
+            "Move a mapped knob in a plug-in's own window: it returns to the macro value."
+          ],
+          "pass": "All four behave as described; then PR #1782 can be marked ready.",
+          "report": "Here: pass or fail per step."
+        },
+        {
+          "id": "S37",
+          "item": "B19 Jade 2.2.29",
+          "title": "Jade 2.2.29 in Suhina and in EITR",
+          "where": "eitr-x: Suhina slot, then EITR dev slot.",
+          "steps": [
+            "Suhina: put Jade on a MIDI track, open EDITOR, play.",
+            "EITR: load Jade on a track, look at its screen, play."
+          ],
+          "pass": "Both open, draw and play without crackles.",
+          "report": "Here: pass or fail, and anything odd in the editor."
+        },
+        {
+          "id": "S38",
+          "item": "B15 crackles (RING_BLOCKS 4, cores 7/6)",
+          "title": "Chic-suhina at buffer 64 and 128: crackles only on the first pass",
+          "where": "eitr-x, Suhina slot.",
+          "steps": [
+            "Open your Chic-suhina project at buffer 128, play through twice.",
+            "Switch to buffer 64, play through twice."
+          ],
+          "pass": "Second pass clean at both buffers; latency at 64 acceptable to you (8 ms).",
+          "report": "Here: crackles first pass / second pass at each buffer, and whether you keep 64."
+        },
+        {
+          "id": "S39",
+          "item": "B40 LC3X program (private, lc3x)",
+          "title": "Launch Control 3 with the LC3X program in Suhina",
+          "where": "eitr-x, Suhina slot, project with 2+ tracks and a clip in scene 1. Plug the LC3 in by USB.",
+          "steps": [
+            "The LC3 enters DAW mode: screen MXR SEND A / VOLUME / MUTE, LEDs lit.",
+            "Mixer: bottom encoder 1 moves track 1 volume with a popup; undo then one click, no jump; top encoder 1 creates and moves Send A; page down, Send B; Track > shifts 8 tracks.",
+            "Buttons: mute (faint grey), logo then button = solo (blue), logo again = arm (red).",
+            "Function: INS view, encoders move device params, Shift+Track > next device.",
+            "Function again: Launch view, button launches the clip (blink then green), again stops, Shift+button launches the scene.",
+            "Shift+logo starts/stops transport; hold logo 2 s = glyph test; Shift+Function goes back a view.",
+            "Quit Suhina: LC3 LEDs dark, leaves DAW mode."
+          ],
+          "pass": "Every step as described. If nothing at step 1: check custom-lc3x runs in Suhina's extension list.",
+          "report": "Here: pass or fail per step."
         }
       ]
     }
