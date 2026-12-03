@@ -908,6 +908,9 @@ impl App {
         }
         // Every page but the mixer's (its own strips) lays the Launcher view out alike.
         self.view.tablet = Some(crate::session::session_view::TabletLayout::Launcher);
+        // The Launcher page with the deck folded shows eight tracks by eight scenes, scaled to fit.
+        self.view.tablet_fit =
+            self.tablet.page == Page::Launcher && self.settings.view.tablet.is_folded(Page::Launcher);
         // The Launcher and the mixer are the Launcher view; the Arrangement its own.
         match self.tablet.page {
             Page::Launcher | Page::Mixer if self.shown != View::Session => self.shown = View::Session,

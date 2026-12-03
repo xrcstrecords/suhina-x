@@ -67,7 +67,9 @@ draws its dialogs.
 
 - **Launcher**: the Launcher view without its mixer: tracks across, scenes down. A double tap on
   a clip opens it on the CLIP page. The buttons after the last track (+ MIDI track, + Audio track,
-  + Return track) are as big as tablet mode's own: 14 pt words, 44 pt high.
+  + Return track) are as big as tablet mode's own: 14 pt words, 44 pt high. With the deck folded,
+  the tracks and the slots are scaled so eight tracks by eight scenes fill the page, without
+  scrolling; more tracks and scenes scroll as before.
 - **Arranger**: the Arrangement view as it is, with its header column at least 300 points wide
   and each track not resized by hand at least 88 points high, so a header lays its controls out
   at their roomiest size; the buttons after the last track are as big as on the Launcher. FOLLOW
@@ -97,6 +99,8 @@ draws its dialogs.
       its bottom (`track.setMidiInput`, `track.setAudioInput`); OUT lists Main and the group
       tracks (`track.setOutput`); MIDI TO lists No output, the tracks (one that sends back is
       shown and cannot be chosen) and the output ports, with its channel (`track.setMidiOutput`).
+      The list has its own room between the title and the bottom row: its rows shrink to 40 pt
+      to fit, and a longer list scrolls inside that room, never under the channel or Monitor.
       CLOSE, a tap beside the list or Escape closes it. There are no drop-downs;
     - DEVICES: the chain as rows, a dot in the track's color (dim for a device that is off), up
       to three, then `+ DEVICE` (with how many more there are); a tap on a row opens the device
@@ -173,7 +177,9 @@ do (`preview.noteOn` with `add`, `preview.noteOff`), armed or not.
   continuous parameters of the selected device of Suhina's own (`device.setParam` with
   `normalized`).
 - **MUTE**: a pad for each track, lit while the track sounds (`track.setMute`).
-- **MIX**: a fader and a meter for each track (`track.setVolume`; a double tap sets 0 dB).
+- **MIX**: a fader and a meter for each track (`track.setVolume`; a double tap sets 0 dB), eight
+  at a time; with more tracks, `< BANK` and `BANK >` on its right move by eight (the mixer page's
+  bank).
 - **STEPS**: sixteen steps of the shown MIDI clip's bar, chosen with `< BAR` and `BAR >`; a tap
   adds a sixteenth note of the clip's commonest key (`note.add`) or deletes the notes that start
   there (`note.delete`).

@@ -342,6 +342,9 @@ pub(crate) struct MidiInputs {
     pub(crate) input: Arc<LiveInput>,
     /// Ports turned off by name (`midi.setInput`, the window's settings).
     pub(crate) off: BTreeSet<String>,
+    /// Output ports turned off by name (`midi.setOutput`, the window's settings): a track's
+    /// MIDI To does not offer them and nothing is sent to them.
+    pub(crate) outputs_off: BTreeSet<String>,
     pub(crate) mpe: BTreeMap<String, crate::MpeConfig>,
     /// Open ports and what keeps each open.
     open: Vec<(String, Box<dyn std::any::Any + Send>)>,
@@ -399,14 +402,21 @@ impl MidiInputs {
 
     /// Keeps open the output ports in `wanted`, the ones the tracks send to now, among the
     /// ports there were at the last look; closes the rest. Returns what the user should hear.
+    /// Ports turned off are left out: what was sent to one stops.
     pub(crate) fn sync_track_outputs(&mut self, wanted: &[String]) -> Vec<String> {
         let system = self.system.clone();
-        self.track_out.sync(system.as_ref(), wanted, &self.last_outputs, &[])
+        let wanted = self.outputs_on(wanted);
+        self.track_out.sync(system.as_ref(), &wanted, &self.last_outputs, &[])
     }
 
-    /// The output ports there were at the last look, by name.
-    pub(crate) fn output_ports(&self) -> &[String] {
-        &self.last_outputs
+    /// `ports` without the output ports turned off.
+    pub(crate) fn outputs_on(&self, ports: &[String]) -> Vec<String> {
+        ports.iter().filter(|p| !self.outputs_off.contains(*p)).cloned().collect()
+    }
+
+    /// The output ports there were at the last look and that are on, by name.
+    pub(crate) fn output_ports(&self) -> Vec<String> {
+        self.outputs_on(&self.last_outputs)
     }
 
     /// The system's ports for this look: the input ports there are now, with the system's id
@@ -646,7 +656,13 @@ impl MidiInputs {
                 .iter()
                 .map(|(name, id)| {
                     let sent = wanted.contains(name);
-                    json!({ "name": name, "id": id, "sent": sent, "open": sent && self.last_outputs.contains(name) })
+                    json!({
+                        "name": name,
+                        "id": id,
+                        "enabled": !self.outputs_off.contains(name),
+                        "sent": sent,
+                        "open": sent && self.last_outputs.contains(name),
+                    })
                 })
                 .collect(),
         )
@@ -717,6 +733,17 @@ static MIDI_COMMANDS: &[CommandSpec<Projects>] = &[
         run: set_input,
         policy: Policy { agents: Agents::NotWhenAttached(Agents::SETTINGS), ..Policy::DEFAULT },
     },
+    CommandSpec {
+        id: "midi.setOutput",
+        label: "Turn a MIDI output port on or off; every port is on until turned off, and a track's MIDI To sends nothing to one that is off",
+        params: &[
+            param("port", ParamType::Text, "an output port's name from midi.inputs"),
+            param("enabled", ParamType::Bool, "true turns it on"),
+        ],
+        kind: CommandKind::on(crate::commands::Target::Audio, crate::commands::Effect::Change),
+        run: set_output,
+        policy: Policy { agents: Agents::NotWhenAttached(Agents::SETTINGS), ..Policy::DEFAULT },
+    },
 ];
 
 /// The commands for the MIDI inputs.
@@ -750,6 +777,26 @@ fn set_input(projects: &mut Projects, params: &Value) -> Result<Value, CommandEr
     } else {
         midi.off.insert(port.to_string());
     }
+    inputs(projects, &Value::Null)
+}
+
+fn set_output(projects: &mut Projects, params: &Value) -> Result<Value, CommandError> {
+    let port = Args::new(params).raw_str("port").map(str::trim).ok_or("port must be a text")?;
+    let enabled = Args::new(params).bool("enabled")?;
+    let midi = projects.midi_mut();
+    let system = midi.system.clone().ok_or_else(no_midi)?;
+    let ports =
+        system.outputs().map_err(|e| CommandError::new(format!("the MIDI outputs could not be listed: {e}")))?;
+    // As for inputs: a port may be turned off while it is unplugged.
+    if enabled && !ports.iter().any(|(p, _)| p == port) && !midi.outputs_off.contains(port) {
+        return Err(format!("no MIDI output is called {port:?}; midi.inputs lists them").into());
+    }
+    if enabled {
+        midi.outputs_off.remove(port);
+    } else {
+        midi.outputs_off.insert(port.to_string());
+    }
+    // The next poll opens or closes what the tracks send to it.
     inputs(projects, &Value::Null)
 }
 

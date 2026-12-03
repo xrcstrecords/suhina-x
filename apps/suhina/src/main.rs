@@ -257,6 +257,7 @@ fn main() -> ExitCode {
     // `midi.*`, ADR 0017).
     window.app.projects_mut().set_midi_mpe(settings.midi_mpe.clone());
     window.app.projects_mut().set_midi_inputs_off(settings.midi_inputs_off.clone());
+    window.app.projects_mut().set_midi_outputs_off(settings.midi_outputs_off.clone());
     let midi_warnings = window.app.projects_mut().set_midi_system(std::sync::Arc::new(suhina_midi::Midi::new()));
     if let Some(start_up) = window.start_up.as_mut() {
         start_up.warnings.extend(midi_warnings);

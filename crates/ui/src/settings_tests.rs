@@ -195,6 +195,7 @@ fn settings_survive_a_round_trip() {
         ]
         .into(),
         midi_inputs_off: vec!["Keys, port 1".into(), "Pads:Pads MIDI 1 20:0".into()],
+        midi_outputs_off: vec!["Synth, port 2".into()],
         midi_mpe: [(
             "Keys, port 1 = notes".into(),
             suhina_session::MpeConfig {

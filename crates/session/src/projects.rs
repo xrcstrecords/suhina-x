@@ -356,9 +356,21 @@ impl Projects {
         &self.devices.midi.ports
     }
 
-    /// The MIDI output ports there were at the last look, which a track's MIDI To can name.
-    pub fn midi_output_ports(&self) -> &[String] {
+    /// The MIDI output ports there were at the last look and that are on, which a track's
+    /// MIDI To can name.
+    pub fn midi_output_ports(&self) -> Vec<String> {
         self.devices.midi.output_ports()
+    }
+
+    /// The MIDI output ports turned off, by name (the window keeps them in its settings).
+    pub fn midi_outputs_off(&self) -> Vec<String> {
+        self.devices.midi.outputs_off.iter().cloned().collect()
+    }
+
+    /// Turns the output ports `off` names off and every other one on; the next poll closes
+    /// or opens what the tracks send to them.
+    pub fn set_midi_outputs_off(&mut self, off: impl IntoIterator<Item = String>) {
+        self.devices.midi.outputs_off = off.into_iter().collect();
     }
 
     pub(crate) fn midi_mut(&mut self) -> &mut crate::midi::MidiInputs {
@@ -540,6 +552,7 @@ impl Projects {
             self.devices.midi.track_out.connect(receiver);
         }
         let wanted = self.session_mut(None).map(|s| s.midi_output_ports()).unwrap_or_default();
+        let wanted = self.devices.midi.outputs_on(&wanted);
         let mut notices = Vec::new();
         if wanted != self.devices.midi.track_out.wanted() {
             notices = self.devices.midi.sync_track_outputs(&wanted);

@@ -911,3 +911,179 @@ fn context_menus_take_tablet_mode_s_size() {
     h.run_steps(3);
     check(&mut h, "Walk");
 }
+
+/// Whether `track` is a return track (its channel an effect return).
+fn is_return(project: &suhina_engine::model::Project, track: &suhina_engine::model::Track) -> bool {
+    track
+        .channel
+        .and_then(|id| project.channel(id))
+        .is_some_and(|c| c.role == suhina_engine::model::ChannelRole::Effect)
+}
+
+/// Adds MIDI tracks and scenes to the open project so it has at least `tracks` regular tracks
+/// and `scenes` scenes. Returns the regular tracks' names in order.
+fn grow(h: &mut Harness<'static, App>, tracks: usize, scenes: usize) -> Vec<String> {
+    let names = |h: &Harness<'static, App>| -> Vec<String> {
+        let project = h.state().session().unwrap().project();
+        project.tracks.iter().filter(|t| !t.folder && !is_return(project, t)).map(|t| t.name.clone()).collect()
+    };
+    let have = names(h).len();
+    for index in have..tracks {
+        h.state_mut()
+            .projects_mut()
+            .execute("track.add", &serde_json::json!({ "kind": "midi", "name": format!("T{index}") }))
+            .or_else(
+                |e| if e.message().starts_with("the edit was made") { Ok(serde_json::Value::Null) } else { Err(e) },
+            )
+            .unwrap();
+        h.run_steps(1);
+    }
+    let have = h.state().session().unwrap().project().launcher.scenes.len();
+    for _ in have..scenes {
+        h.state_mut()
+            .projects_mut()
+            .execute("scene.insert", &serde_json::json!({}))
+            .or_else(
+                |e| if e.message().starts_with("the edit was made") { Ok(serde_json::Value::Null) } else { Err(e) },
+            )
+            .unwrap();
+        h.run_steps(1);
+    }
+    h.run_steps(3);
+    names(h)
+}
+
+/// MIDI TO's channel row has its own room under the list at any track count (owner 2026-12-03:
+/// "< CHANNEL", "ALL" and "CHANNEL >" were drawn over the list's sixth row).
+#[test]
+fn the_midi_to_list_never_reaches_the_channel_row() {
+    for count in [3, 6, 8, 12, 24] {
+        let mut renderer = engine();
+        let mut h = tablet(&mut renderer);
+        let names = grow(&mut h, count, 0);
+        h.get_by_label("MIXER").click();
+        h.run_steps(2);
+        h.get_by_label("Mixer I/O").click();
+        h.run_steps(2);
+        // The first strip of the bank that plays notes: its MIDI TO pill opens the list.
+        let opened = names.iter().take(8).any(|name| {
+            let Some(pill) = h.query_by_label(&format!("MIDI TO {name}")).map(|n| n.rect().center()) else {
+                return false;
+            };
+            click_at(&mut h, pill);
+            h.run_steps(3);
+            h.state().tablet_io_sheet_open()
+        });
+        assert!(opened, "{count} tracks: a MIDI TO list opened");
+        let Some(back) = h.query_all_by_label_contains("< CHANNEL").next().map(|n| n.rect()) else {
+            panic!("{count} tracks: no channel row (not MIDI TO?)");
+        };
+        let none = h.get_by_label("No output").rect();
+        assert!(none.bottom() < back.top(), "{count} tracks: the first row is above the channel row");
+        // Every row is clipped to the list: none is drawn into the channel row. A row the list
+        // shows whole ends above it; the rest of the list scrolls.
+        for name in &names[1..] {
+            for node in h.query_all_by_label(name) {
+                let rect = node.rect();
+                if rect.left() >= none.left() - 1.0 && rect.right() <= none.right() + 1.0 && rect.top() < back.top() {
+                    assert!(
+                        rect.bottom() <= back.top() || rect.top() >= back.top() - rect.height(),
+                        "{count} tracks: row {name} {rect:?} runs into the channel row {back:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// The deck's mixer shows eight faders at once; < BANK and BANK > move by eight (owner
+/// 2026-12-03).
+#[test]
+fn the_deck_mixer_shows_eight_faders_and_banks_by_eight() {
+    let mut renderer = engine();
+    let mut h = tablet(&mut renderer);
+    let ctx = h.ctx.clone();
+    let mut settings = h.state().settings().clone();
+    settings.view.tablet.set_deck(
+        suhina_ui::settings::tablet_settings::Page::Launcher,
+        suhina_ui::settings::tablet_settings::DeckMode::Mix,
+    );
+    h.state_mut().set_settings(&ctx, settings);
+    h.run_steps(2);
+    let names = grow(&mut h, 19, 0);
+    let shown = |h: &Harness<'static, App>| -> Vec<String> {
+        names.iter().filter(|n| h.query_by_label(&format!("Volume {n}")).is_some()).cloned().collect()
+    };
+    let deck_names: Vec<String> = {
+        // Return tracks are not in the deck's mixer; folders are.
+        let project = h.state().session().unwrap().project();
+        project.tracks.iter().filter(|t| !is_return(project, t)).map(|t| t.name.clone()).collect()
+    };
+    let first = shown(&h);
+    assert!(first.len() <= 8 && !first.is_empty(), "at most eight faders: {first:?}");
+    assert!(deck_names.len() > 8);
+    h.get_by_label("Deck BANK >").click();
+    h.run_steps(2);
+    let second = shown(&h);
+    assert!(second.len() <= 8 && !second.is_empty(), "the next bank: {second:?}");
+    assert!(first.iter().all(|n| !second.contains(n)), "a new eight: {first:?} then {second:?}");
+    h.get_by_label("Deck < BANK").click();
+    h.run_steps(2);
+    assert_eq!(shown(&h), first, "back to the first eight");
+}
+
+/// The Launcher page with the deck folded shows eight tracks by eight scenes, filling the page
+/// with no scrolling (owner 2026-12-03).
+#[test]
+fn the_folded_launcher_page_shows_eight_tracks_by_eight_scenes() {
+    for size in [(1920.0, 1080.0), (1280.0, 800.0)] {
+        let mut renderer = engine();
+        let mut h = tablet_sized(&mut renderer, size);
+        let page = suhina_ui::settings::tablet_settings::Page::Launcher;
+        let ctx = h.ctx.clone();
+        let mut settings = h.state().settings().clone();
+        settings.view.tablet.set_folded(page, true);
+        h.state_mut().set_settings(&ctx, settings);
+        let names = grow(&mut h, 12, 12);
+        h.run_steps(3);
+        // The scene column: where scene 1's button starts.
+        let scene_one = h.query_all_by_label_contains("Launch scene 1").next().unwrap().rect();
+        let scenes = egui::Rect::from_min_max(
+            egui::pos2(scene_one.left(), scene_one.top()),
+            egui::pos2(scene_one.right(), h.get_by_label("Open the deck").rect().top()),
+        );
+        let header = |n: &String| h.query_by_label(&format!("Track {n}")).map(|node| node.rect());
+        // Eight whole headers left of the scene column, filling its width; the ninth is not on
+        // the page (or only its sliver behind the scene column).
+        for (i, name) in names.iter().take(8).enumerate() {
+            let rect = header(name).unwrap_or_else(|| panic!("{size:?}: track {i} shows"));
+            assert!(rect.right() <= scenes.left() + 1.0, "{size:?}: track {i} {rect:?} shows whole");
+        }
+        let eighth = header(&names[7]).unwrap();
+        // The return tracks sit between the tracks and the scene column.
+        let returns: Vec<String> = {
+            let project = h.state().session().unwrap().project();
+            project.tracks.iter().filter(|t| is_return(project, t)).map(|t| t.name.clone()).collect()
+        };
+        let edge = returns
+            .iter()
+            .filter_map(|n| h.query_by_label(&format!("Track {n}")).map(|node| node.rect().left()))
+            .fold(scenes.left(), f32::min);
+        assert!(eighth.right() > edge - eighth.width() * 0.5, "{size:?}: eight fill the width: {eighth:?} {edge}");
+        if let Some(ninth) = header(&names[8]) {
+            assert!(ninth.width() < eighth.width() * 0.1, "{size:?}: the ninth {ninth:?} is off the page");
+        }
+        // Eight scene rows down to the bottom: the eighth scene's launch button is on the page,
+        // the ninth's below it.
+        // Scenes 8 and 9: no other scene's label holds their number (12 scenes).
+        let row = |n: usize| h.query_all_by_label_contains(&format!("Launch scene {n}")).next().map(|node| node.rect());
+        let page_bottom = scenes.bottom();
+        let eighth = row(8).expect("scene 8 has a launch button");
+        assert!(eighth.bottom() <= page_bottom + 1.0, "{size:?}: scene 8 {eighth:?} shows");
+        assert!(eighth.height() >= row(1).unwrap().height() - 1.0, "{size:?}: scene 8 {eighth:?} shows whole");
+        if let Some(ninth) = row(9) {
+            // At most a sliver of it (the rows round down to whole points).
+            assert!(ninth.height() < eighth.height() * 0.2, "{size:?}: scene 9 {ninth:?} is below the page");
+        }
+    }
+}

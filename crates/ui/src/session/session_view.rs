@@ -23,8 +23,29 @@ use crate::kit::motion;
 use crate::kit::theme::{self, PAD, ROW};
 use crate::kit::widgets::{self, Action};
 
+thread_local! {
+    /// Tablet mode's Launcher page with the deck folded: the track width and slot height that
+    /// show eight tracks by eight scenes in the view, set for one [`show`] (owner 2026-12-03).
+    static FIT: std::cell::Cell<Option<(f32, f32)>> = const { std::cell::Cell::new(None) };
+}
+
+/// How many tracks and scenes tablet mode's folded Launcher page shows at once.
+pub const TABLET_FIT: usize = 8;
+
+/// Clears [`FIT`] when [`show`] returns, however it returns.
+struct FitGuard;
+
+impl Drop for FitGuard {
+    fn drop(&mut self) {
+        FIT.with(|fit| fit.set(None));
+    }
+}
+
 /// One row: a slot and the line under it.
 fn slot_height() -> f32 {
+    if let Some((_, height)) = FIT.with(std::cell::Cell::get) {
+        return height;
+    }
     crate::kit::skin::current().session.slot_height.map_or(ROW, f32::from)
 }
 fn slot_pitch() -> f32 {
@@ -159,6 +180,9 @@ pub struct SessionViewState {
     pub mixer_height: f32,
     /// Tablet mode's layout of the view; `None` in the mouse interface.
     pub tablet: Option<TabletLayout>,
+    /// Tablet mode's Launcher page shows [`TABLET_FIT`] tracks by [`TABLET_FIT`] scenes, scaled
+    /// to the view (the deck folded).
+    pub tablet_fit: bool,
     mixer_dragged: Option<f32>,
     /// The fader's height the divider under the strips' device lists sets (Settings keeps it; 0
     /// is automatic), and the height while it is dragged.
@@ -409,6 +433,8 @@ fn column_width(column: &Column) -> f32 {
     let geometry = crate::kit::skin::current().session;
     if column.kind == ColumnKind::Return {
         geometry.return_width.map_or(theme::RETURN_COLUMN, f32::from)
+    } else if let Some((width, _)) = FIT.with(std::cell::Cell::get) {
+        width
     } else {
         geometry.track_width.map_or(theme::TRACK_COLUMN, f32::from)
     }
@@ -464,6 +490,11 @@ pub fn show(
     // box, inside its border and padding (#1336).
     let area = style_class.paint(&painter, whole).content;
 
+    // Tablet mode's folded Launcher page: eight tracks by eight scenes fill the view.
+    let _fit = (state.tablet_fit && state.tablet == Some(TabletLayout::Launcher)).then(|| {
+        FIT.with(|fit| fit.set(Some(tablet_fit(area, grid))));
+        FitGuard
+    });
     // Fixed bands: header on top, mixer at the bottom, scene column on the right.
     let header = Rect::from_min_size(area.min, Vec2::new(area.width(), header_height()));
     // The slots are rows shared by every column and the scene column: they start below a track
@@ -1107,6 +1138,24 @@ fn main_metronome(
     drop(el);
     // Held: the level's slider beside the button, where there is room.
     crate::session::record_controls::metronome_level(ui, &response, rect, (on, db), actions);
+}
+
+/// The track width and slot height that show [`TABLET_FIT`] tracks by [`TABLET_FIT`] scenes
+/// in `area`, beside the scene column and the return tracks, under the header.
+pub(crate) fn tablet_fit(area: Rect, grid: &TrackGrid) -> (f32, f32) {
+    let (rows_top, rows_bottom) = {
+        let plain = crate::kit::element::TRACK_COLUMN.enter();
+        let [top, _, bottom, _] = plain.insets();
+        (top, bottom)
+    };
+    let scenes = crate::kit::skin::current().session.scene_width.map_or(theme::SCENE_COLUMN, f32::from);
+    let returns: f32 =
+        grid.columns.iter().filter(|c| c.kind == ColumnKind::Return).map(|c| column_width(c) + 1.0).sum();
+    let count = TABLET_FIT as f32;
+    let width = ((area.width() - scenes - returns) / count - 1.0).max(40.0);
+    let rows = area.height() - header_height() - 1.0 - rows_top - rows_bottom;
+    let height = (rows / count - 1.0).max(16.0);
+    (width.floor(), height.floor())
 }
 
 /// The mixer's height this frame: the one being dragged to, else the saved one, kept between the

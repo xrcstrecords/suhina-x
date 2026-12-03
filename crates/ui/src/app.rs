@@ -3827,7 +3827,7 @@ impl App {
         let grid = self.session().map(|s| {
             let mut grid = TrackGrid::build(s.project(), s.player().map(|p| p.monitor()));
             grid.midi_ports = self.projects.midi_ports().to_vec();
-            grid.midi_output_ports = self.projects.midi_output_ports().to_vec();
+            grid.midi_output_ports = self.projects.midi_output_ports();
             grid.metronome = s.metronome();
             grid.click_route = s.click_route();
             grid.input_channels =
@@ -4422,7 +4422,7 @@ impl App {
                             self.frame_trace.mark("lane values");
                             timeline.recording_spans = session.arrangement_recording_spans();
                             timeline.midi_ports = self.projects.midi_ports().to_vec();
-                            timeline.midi_output_ports = self.projects.midi_output_ports().to_vec();
+                            timeline.midi_output_ports = self.projects.midi_output_ports();
                             // What ARA plug-ins found in the audio clips, as it is now (#720).
                             timeline.ara_notes = timeline
                                 .lanes

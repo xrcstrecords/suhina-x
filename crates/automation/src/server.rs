@@ -768,6 +768,7 @@ mod refused_tests {
             "audio.setOutput",
             "audio.setTrackInput",
             "midi.setInput",
+            "midi.setOutput",
             "plugin.setHosting",
             "plugin.setEnabled",
             "plugin.setOwned",

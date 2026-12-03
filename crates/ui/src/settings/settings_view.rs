@@ -64,6 +64,8 @@ pub struct About {
     /// The MIDI input ports, listed with the audio devices (`midi.inputs`), or why they could
     /// not be listed.
     pub midi_inputs: Result<Vec<MidiPort>, String>,
+    /// The MIDI output ports, listed with the inputs (`midi.inputs`).
+    pub midi_outputs: Vec<MidiOutPort>,
     /// How the window is drawn right now.
     pub graphics_now: Option<Graphics>,
     /// Plug-in editors can open inside the device panel here (the window is a Win32 or X11
@@ -93,6 +95,7 @@ impl Default for About {
             audio_late_track: None,
             audio_hosts: Vec::new(),
             midi_inputs: Ok(Vec::new()),
+            midi_outputs: Vec::new(),
             graphics_now: None,
             editors_embeddable: false,
             projects_default: String::new(),
@@ -105,6 +108,16 @@ impl Default for About {
             mcp_project_folder: None,
         }
     }
+}
+
+/// A MIDI output port as Settings › MIDI shows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MidiOutPort {
+    pub name: String,
+    pub enabled: bool,
+    /// A track's MIDI To sends to it.
+    pub sent: bool,
+    pub open: bool,
 }
 
 /// A MIDI input port as Settings › Audio shows it.
@@ -478,6 +491,8 @@ pub struct Outcome {
     pub audio_control_panel: bool,
     /// A MIDI input port was turned on or off: the app runs `midi.setInput`.
     pub midi_input: Option<(String, bool)>,
+    /// A MIDI output port was turned on or off: the app runs `midi.setOutput`.
+    pub midi_output: Option<(String, bool)>,
     pub midi_mpe: Option<(String, suhina_session::MpeConfig)>,
     /// A field's Browse… was clicked: the app shows the system's dialog for it.
     pub pick: Option<PickField>,
@@ -1552,6 +1567,13 @@ pub(crate) fn mouse_switches(cx: &mut Cx<'_>, y: &mut f32) {
 pub(crate) fn midi_inputs(cx: &mut Cx<'_>, y: &mut f32) {
     if let Some(port) = midi_section(cx.ui, cx.painter, cx.page, y, cx.about) {
         cx.outcome.midi_input = Some(port);
+    }
+}
+
+/// MIDI › MIDI outputs: each port with On and Off, as the inputs.
+pub(crate) fn midi_outputs(cx: &mut Cx<'_>, y: &mut f32) {
+    if let Some(port) = midi_out_section(cx.ui, cx.painter, cx.page, y, cx.about) {
+        cx.outcome.midi_output = Some(port);
     }
 }
 
@@ -3486,6 +3508,38 @@ fn midi_section(ui: &Ui, painter: &egui::Painter, page: Rect, y: &mut f32, about
         };
         label(painter, r, &port.name, &note);
         let name = format!("MIDI input {}", port.name);
+        if let Some(on) = switch(ui, painter, r, &name, port.enabled) {
+            picked = Some((port.name.clone(), on));
+        }
+    }
+    picked
+}
+
+/// MIDI › MIDI outputs: each output port with On and Off. A track's MIDI To offers only the
+/// ports that are on. Returns a port turned on or off.
+fn midi_out_section(
+    ui: &Ui,
+    painter: &egui::Painter,
+    page: Rect,
+    y: &mut f32,
+    about: &About,
+) -> Option<(String, bool)> {
+    if about.midi_outputs.is_empty() {
+        let r = setting_row(page, y);
+        label(painter, r, "No MIDI output found", "Plug a device in and it appears here within a few seconds");
+        return None;
+    }
+    let mut picked = None;
+    for port in &about.midi_outputs {
+        let r = setting_row(page, y);
+        let note = match (port.enabled, port.sent, port.open) {
+            (false, _, _) => "Off",
+            (true, true, true) => "A track sends to it",
+            (true, true, false) => "Opening…",
+            (true, false, _) => "A track's MIDI To can send to it",
+        };
+        label(painter, r, &port.name, note);
+        let name = format!("MIDI output {}", port.name);
         if let Some(on) = switch(ui, painter, r, &name, port.enabled) {
             picked = Some((port.name.clone(), on));
         }

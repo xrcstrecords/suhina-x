@@ -40,7 +40,24 @@ impl App {
     /// Lists the MIDI input ports for Settings › Audio (`midi.inputs`).
     pub(super) fn list_midi_inputs(&mut self) {
         self.midi_listed = Some(std::time::Instant::now());
-        self.about.midi_inputs = self.projects.execute("midi.inputs", &json!({})).map_err(String::from).map(|listed| {
+        let listed = self.projects.execute("midi.inputs", &json!({}));
+        self.about.midi_outputs = listed
+            .as_ref()
+            .ok()
+            .and_then(|listed| listed["outputs"].as_array())
+            .map(|ports| {
+                ports
+                    .iter()
+                    .map(|p| settings_view::MidiOutPort {
+                        name: p["name"].as_str().unwrap_or_default().to_string(),
+                        enabled: p["enabled"].as_bool().unwrap_or(true),
+                        sent: p["sent"].as_bool().unwrap_or(false),
+                        open: p["open"].as_bool().unwrap_or(false),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        self.about.midi_inputs = listed.map_err(String::from).map(|listed| {
             listed["inputs"]
                 .as_array()
                 .map(|ports| {
@@ -64,6 +81,19 @@ impl App {
         match self.projects.execute("midi.setInput", &json!({ "port": port, "enabled": enabled })) {
             Ok(_) => {
                 self.settings.midi_inputs_off = self.projects.midi_inputs_off();
+                self.settings_changed = true;
+            }
+            Err(e) => self.status = Status::Error(e.message().to_owned()),
+        }
+        self.list_midi_inputs();
+    }
+
+    /// Turns a MIDI output port on or off (`midi.setOutput`) and keeps the choice in the
+    /// settings.
+    pub(super) fn set_midi_output(&mut self, port: &str, enabled: bool) {
+        match self.projects.execute("midi.setOutput", &json!({ "port": port, "enabled": enabled })) {
+            Ok(_) => {
+                self.settings.midi_outputs_off = self.projects.midi_outputs_off();
                 self.settings_changed = true;
             }
             Err(e) => self.status = Status::Error(e.message().to_owned()),
@@ -421,6 +451,9 @@ impl App {
         }
         if let Some((port, enabled)) = outcome.midi_input.clone() {
             self.set_midi_input(&port, enabled);
+        }
+        if let Some((port, enabled)) = outcome.midi_output.clone() {
+            self.set_midi_output(&port, enabled);
         }
         if let Some((port, config)) = &outcome.midi_mpe {
             let mut params = config.to_json();

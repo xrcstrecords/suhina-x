@@ -34,6 +34,7 @@ const NOT_IN_THE_WINDOW: [&str; 18] = [
 fn saved_keys() -> Vec<String> {
     let settings = Settings {
         midi_inputs_off: vec!["Keys".into()],
+        midi_outputs_off: vec!["Synth".into()],
         midi_mpe: [("Keys".into(), suhina_session::MpeConfig::default())].into(),
         ..Settings::default()
     };

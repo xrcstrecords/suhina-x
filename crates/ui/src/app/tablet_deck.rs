@@ -17,6 +17,10 @@ use suhina_engine::LiveEvent;
 
 /// How many pads, mute pads and strips the deck shows at most.
 const PADS: usize = 16;
+/// How many faders the deck's mixer shows at once.
+pub(super) const DECK_FADERS: usize = 8;
+/// The width of the deck mixer's < BANK and BANK > column.
+const DECK_BANK_WIDTH: f32 = 110.0;
 /// The velocity the pads and keys play at, 0 to 1.
 const VELOCITY: f32 = 0.8;
 /// A knob's or fader's travel for a drag of this many points (ten times that with SHIFT).
@@ -624,15 +628,36 @@ impl App {
         }
     }
 
-    /// A small mixer: a fader and a meter for each track.
+    /// A small mixer: a fader and a meter for each track, eight at a time (owner 2026-12-03);
+    /// with more tracks, < BANK and BANK > on the right move by eight, the MIXER page's bank.
     fn deck_mix(&mut self, ui: &mut Ui, rect: Rect, grid: &TrackGrid, actions: &mut Vec<Action>) {
-        let tracks: Vec<&crate::interaction::grid::Column> =
-            grid.columns.iter().filter(|c| c.kind != crate::interaction::grid::ColumnKind::Return).take(PADS).collect();
-        if tracks.is_empty() {
+        let all: Vec<&crate::interaction::grid::Column> =
+            grid.columns.iter().filter(|c| c.kind != crate::interaction::grid::ColumnKind::Return).collect();
+        if all.is_empty() {
             Self::deck_hint(ui, rect, "No tracks");
             return;
         }
-        let each = rect.width() / tracks.len().max(8) as f32;
+        let banks = all.len().div_ceil(DECK_FADERS);
+        self.tablet.bank = self.tablet.bank.min(banks - 1);
+        let rect = if banks > 1 {
+            let side = Rect::from_min_max(Pos2::new(rect.right() - DECK_BANK_WIDTH, rect.top()), rect.max);
+            let half = (side.height() - 6.0) / 2.0;
+            let back = Rect::from_min_size(side.min, Vec2::new(side.width(), half));
+            let on = Rect::from_min_max(Pos2::new(side.left(), side.bottom() - half), side.max);
+            let bank = self.tablet.bank;
+            if super::tablet::button_named(ui, back, "< BANK", "Deck < BANK", "step", false).clicked() {
+                self.tablet.bank = bank.saturating_sub(1);
+            }
+            if super::tablet::button_named(ui, on, "BANK >", "Deck BANK >", "step", false).clicked() {
+                self.tablet.bank = (bank + 1).min(banks - 1);
+            }
+            Rect::from_min_max(rect.min, Pos2::new(side.left() - 8.0, rect.bottom()))
+        } else {
+            rect
+        };
+        let first = self.tablet.bank * DECK_FADERS;
+        let tracks = &all[first..(first + DECK_FADERS).min(all.len())];
+        let each = rect.width() / DECK_FADERS as f32;
         let selected = self.tablet_track();
         for (index, column) in tracks.iter().enumerate() {
             let cell = Rect::from_min_size(

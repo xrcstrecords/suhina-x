@@ -680,7 +680,6 @@ impl App {
         // The sheet takes the touches over it, not the veil.
         let _ = ui.interact(rect, Id::unique("tablet-io-sheet"), Sense::click());
         let rows = io_rows(column, kind, grid);
-        let row_h = 52.0_f32.min((inner.height() - 140.0) / (rows.len() as f32 + 1.0)).max(30.0);
         let title = format!("{} \u{b7} {}", column.name.to_uppercase(), io_title(column, kind));
         let head = Rect::from_min_size(inner.min, Vec2::new(inner.width(), 48.0));
         let title_style = el::LABEL.attribute("kind", "title").enter();
@@ -690,19 +689,36 @@ impl App {
         if button_named(ui, close, "CLOSE", "Close I/O", "tablet", false).clicked() {
             self.tablet.io_sheet = None;
         }
-        let mut y = head.bottom() + GAP * 2.0;
+        // The list has its own room between the title and the bottom row (channel, Monitor):
+        // rows that do not fit scroll inside it, never under the bottom row.
+        let bottom = io_sheet_bottom(inner);
+        let list = io_sheet_list(inner);
+        let row_h = io_row_height(list, rows.len());
         self.tablet.nav_count = 0;
-        for (label, params, on, enabled) in rows {
-            let row = Rect::from_min_size(Pos2::new(inner.left(), y), Vec2::new(inner.width(), row_h));
-            y += row_h + GAP;
-            let response = sheet_row(ui, row, &label, on, enabled, false);
-            let entered = self.nav_item(ui, row);
-            if enabled && (response.clicked() || entered) && !on {
-                actions.push(io_action(column, kind, params));
-            }
-        }
+        let mut scrolled = ui.new_child(egui::UiBuilder::new().max_rect(list));
+        scrolled.set_clip_rect(list.intersect(ui.clip_rect()));
+        egui::ScrollArea::vertical()
+            .id_salt(("tablet-io-rows", column.track.0, io_title(column, kind)))
+            .auto_shrink([false, false])
+            .show(&mut scrolled, |ui| {
+                let origin = ui.max_rect().min;
+                let total = rows.len() as f32 * (row_h + GAP);
+                ui.allocate_rect(Rect::from_min_size(origin, Vec2::new(list.width(), total)), Sense::hover());
+                let mut y = origin.y;
+                for (label, params, on, enabled) in rows {
+                    let row = Rect::from_min_size(Pos2::new(list.left(), y), Vec2::new(list.width(), row_h));
+                    y += row_h + GAP;
+                    let response = sheet_row(ui, row, &label, on, enabled, false);
+                    let entered = self.nav_item(ui, row);
+                    if entered {
+                        ui.scroll_to_rect(row, None);
+                    }
+                    if enabled && (response.clicked() || entered) && !on {
+                        actions.push(io_action(column, kind, params));
+                    }
+                }
+            });
         // The channel, "< n >", and Monitor for IN.
-        let bottom = Rect::from_min_max(Pos2::new(inner.left(), inner.bottom() - 56.0), inner.max);
         let mut row = tablet::Row::new(bottom);
         let channel = match kind {
             IoKind::In if column.plays_notes => Some((column.midi_input.channel, "track.setMidiInput")),
@@ -761,6 +777,27 @@ impl App {
         (self.tablet.nav_shown && self.tablet_track() == Some(track) && self.tablet.io_sheet.is_none())
             .then_some(self.tablet.mixer_focus)
     }
+}
+
+/// The I/O sheet's bottom row in its `inner` rect: the channel "< n >" and, for IN, Monitor.
+pub(super) fn io_sheet_bottom(inner: Rect) -> Rect {
+    Rect::from_min_max(Pos2::new(inner.left(), inner.bottom() - 56.0), inner.max)
+}
+
+/// The room the I/O sheet's list has in its `inner` rect: under the 48 pt title, above the
+/// bottom row, with a gap to each.
+pub(super) fn io_sheet_list(inner: Rect) -> Rect {
+    Rect::from_min_max(
+        Pos2::new(inner.left(), inner.top() + 48.0 + GAP * 2.0),
+        Pos2::new(inner.right(), (io_sheet_bottom(inner).top() - GAP * 2.0).max(inner.top() + 48.0 + GAP * 2.0)),
+    )
+}
+
+/// A list row's height: 52 pt, smaller down to 40 pt to fit `count` rows in `list`; a longer
+/// list scrolls.
+pub(super) fn io_row_height(list: Rect, count: usize) -> f32 {
+    let fit = list.height() / count.max(1) as f32 - GAP;
+    fit.clamp(40.0, 52.0)
 }
 
 /// A word for a strip button's name.
@@ -932,17 +969,23 @@ fn pill(
     let text_width = widgets::text_width(ui, text, font());
     let room = inner.width() - 26.0;
     if word_width + text_width <= room {
-        let caption = Rect::from_min_size(Pos2::new(inner.left() + 10.0, inner.top()), Vec2::new(word_width, inner.height()));
+        let caption =
+            Rect::from_min_size(Pos2::new(inner.left() + 10.0, inner.top()), Vec2::new(word_width, inner.height()));
         widgets::text_in(ui.painter(), caption, Align2::LEFT_CENTER, word, small, caption_style.color());
         drop(caption_style);
-        let words = Rect::from_min_max(Pos2::new(caption.right() + 6.0, inner.top()), Pos2::new(inner.right() - 10.0, inner.bottom()));
+        let words = Rect::from_min_max(
+            Pos2::new(caption.right() + 6.0, inner.top()),
+            Pos2::new(inner.right() - 10.0, inner.bottom()),
+        );
         widgets::text_in(ui.painter(), words, Align2::LEFT_CENTER, text, font(), style.color());
     } else {
         let middle = inner.top() + inner.height() * 0.42;
-        let caption = Rect::from_min_max(Pos2::new(inner.left() + 8.0, inner.top()), Pos2::new(inner.right() - 8.0, middle));
+        let caption =
+            Rect::from_min_max(Pos2::new(inner.left() + 8.0, inner.top()), Pos2::new(inner.right() - 8.0, middle));
         widgets::text_in(ui.painter(), caption, Align2::CENTER_BOTTOM, word, small, caption_style.color());
         drop(caption_style);
-        let words = Rect::from_min_max(Pos2::new(inner.left() + 8.0, middle), Pos2::new(inner.right() - 8.0, inner.bottom()));
+        let words =
+            Rect::from_min_max(Pos2::new(inner.left() + 8.0, middle), Pos2::new(inner.right() - 8.0, inner.bottom()));
         widgets::text_in(
             ui.painter(),
             words,

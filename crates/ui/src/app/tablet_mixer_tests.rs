@@ -54,3 +54,25 @@ fn a_midi_tracks_pills_and_lists_are_its_midi_from_audio_to_and_midi_to() {
     assert_eq!(action.id, "track.setMidiOutput");
     assert_eq!(action.params, json!({ "to": "track:90", "track": column.track.0 }));
 }
+
+/// MIDI TO's list once drew its sixth row under "< CHANNEL ALL CHANNEL >" (owner 2026-12-03):
+/// the list now has its own room above the bottom row, and rows that do not fit scroll in it.
+#[test]
+fn the_io_sheet_list_ends_above_the_channel_row_at_any_length() {
+    for (width, height) in [(1920.0, 1080.0), (1280.0, 800.0), (1024.0, 600.0), (800.0, 480.0)] {
+        // The sheet's inner rect as `io_sheet` takes it: 90% of the page's height, less padding.
+        let inner = Rect::from_min_size(Pos2::new(200.0, 40.0), Vec2::new(width * 0.64, height * 0.9 - 32.0));
+        let list = io_sheet_list(inner);
+        let bottom = io_sheet_bottom(inner);
+        assert!(list.bottom() < bottom.top(), "{width}x{height}: the list ends above the channel row");
+        assert!(list.top() >= inner.top() + 48.0, "{width}x{height}: and under the title");
+        for count in 1..=80 {
+            let row_h = io_row_height(list, count);
+            assert!((40.0..=52.0).contains(&row_h), "{width}x{height}, {count} rows: {row_h}");
+            // Rows that fit are drawn whole in the list; the rest scroll, clipped to it.
+            let fit = ((list.height() + GAP) / (row_h + GAP)).floor() as usize;
+            let last = list.top() + count.min(fit) as f32 * (row_h + GAP) - GAP;
+            assert!(last <= list.bottom() + 0.01, "{width}x{height}, {count} rows: {last} > {}", list.bottom());
+        }
+    }
+}

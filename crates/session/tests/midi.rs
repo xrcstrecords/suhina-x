@@ -32,6 +32,8 @@ struct Ports {
     configured: Mutex<Vec<(String, suhina_session::MpeConfig)>>,
     /// How many more listings succeed; `None` for every one.
     listings_left: Mutex<Option<usize>>,
+    /// The output ports, by name and id.
+    outs: Mutex<Vec<(String, String)>>,
 }
 
 struct Open(String, Arc<Mutex<Vec<String>>>);
@@ -43,6 +45,10 @@ impl Drop for Open {
 }
 
 impl MidiSystem for Ports {
+    fn outputs(&self) -> Result<Vec<(String, String)>, String> {
+        Ok(self.outs.lock().unwrap().clone())
+    }
+
     fn ports(&self) -> Result<Vec<(String, String)>, String> {
         let mut left = self.listings_left.lock().unwrap();
         match left.as_mut() {
@@ -138,7 +144,7 @@ fn armed(projects: &mut Projects) -> Vec<bool> {
 #[test]
 fn midi_commands_are_listed_with_their_kind() {
     let ids: Vec<&str> = midi_commands().iter().map(|c| c.id).collect();
-    assert_eq!(ids, ["midi.setMpe", "midi.inputs", "midi.setInput"]);
+    assert_eq!(ids, ["midi.setMpe", "midi.inputs", "midi.setInput", "midi.setOutput"]);
     assert!(midi_commands().iter().all(|c| c.kind.target == suhina_session::Target::Audio));
     let listed = suhina_session::all_commands();
     for id in ["midi.inputs", "midi.setInput", "midi.setMpe", "track.setArm"] {
@@ -508,4 +514,40 @@ fn set_mpe_reports_success_when_only_the_listing_after_the_change_fails() {
     assert_eq!(result["mpe"]["mode"], "manual");
     assert!(result["notices"][0].as_str().unwrap().contains("could not be listed"));
     assert_eq!(projects.midi_mpe()["Keys"].mode, suhina_session::MpeMode::Manual, "the change is kept");
+}
+
+/// Settings › MIDI lists the output ports with On and Off (owner 2026-12-03): a port turned
+/// off says so in `midi.inputs`, a track's MIDI To no longer offers it, and on again it is back.
+#[test]
+fn output_ports_are_listed_and_turn_on_and_off() {
+    let midi = ports(&["Keys"], None);
+    *midi.outs.lock().unwrap() = vec![("Synth".into(), "Synth#1".into()), ("Drums".into(), "Drums#1".into())];
+    let mut projects = Projects::new();
+    projects.set_midi_system(midi.clone());
+    let listed = run(&mut projects, "midi.inputs", json!({})).unwrap();
+    let enabled = |listed: &serde_json::Value| -> Vec<(String, bool)> {
+        listed["outputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| (p["name"].as_str().unwrap().to_owned(), p["enabled"].as_bool().unwrap()))
+            .collect()
+    };
+    assert_eq!(enabled(&listed), [("Synth".to_owned(), true), ("Drums".to_owned(), true)]);
+    assert_eq!(projects.midi_output_ports(), ["Synth", "Drums"]);
+
+    let off = run(&mut projects, "midi.setOutput", json!({ "port": "Synth", "enabled": false })).unwrap();
+    assert_eq!(enabled(&off), [("Synth".to_owned(), false), ("Drums".to_owned(), true)]);
+    assert_eq!(projects.midi_outputs_off(), ["Synth"]);
+    assert_eq!(projects.midi_output_ports(), ["Drums"], "MIDI To does not offer a port that is off");
+
+    run(&mut projects, "midi.setOutput", json!({ "port": "Synth", "enabled": true })).unwrap();
+    assert!(projects.midi_outputs_off().is_empty());
+    assert_eq!(projects.midi_output_ports(), ["Synth", "Drums"]);
+
+    // As for inputs: a port that is not there can be turned off, not on.
+    let err = run(&mut projects, "midi.setOutput", json!({ "port": "Gone", "enabled": true })).unwrap_err();
+    assert!(err.contains("no MIDI output"), "{err}");
+    projects.set_midi_outputs_off(["Gone".to_string()]);
+    assert_eq!(projects.midi_outputs_off(), ["Gone"]);
 }

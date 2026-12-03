@@ -556,6 +556,9 @@ pub struct Settings {
     /// The MIDI input ports turned off, by name (Settings › MIDI, `midi.setInput`); every
     /// other port is on. One `midi_input_off` line each, since a port's name may hold commas.
     pub midi_inputs_off: Vec<String>,
+    /// The MIDI output ports turned off, by name (Settings › MIDI, `midi.setOutput`). One
+    /// `midi_output_off` line each.
+    pub midi_outputs_off: Vec<String>,
     /// Expression configuration retained by physical MIDI input name.
     pub midi_mpe: std::collections::BTreeMap<String, suhina_session::MpeConfig>,
     /// Selecting a track arms it, so a MIDI controller plays what the user looks at (Settings ›
@@ -657,6 +660,7 @@ impl Default for Settings {
             audio_input: "off".into(),
             audio_device_inputs: Default::default(),
             midi_inputs_off: Vec::new(),
+            midi_outputs_off: Vec::new(),
             midi_mpe: std::collections::BTreeMap::new(),
             zoom: ZOOM,
             backup: suhina_session::backup::Interval::default(),
@@ -846,6 +850,7 @@ impl Settings {
             + &format!("audio_devices = {}\n", serde_json::json!(self.audio_devices))
             + &format!("audio_device_inputs = {}\n", serde_json::json!(self.audio_device_inputs))
             + &self.midi_inputs_off.iter().map(|port| format!("midi_input_off = {port}\n")).collect::<String>()
+            + &self.midi_outputs_off.iter().map(|port| format!("midi_output_off = {port}\n")).collect::<String>()
             + &self
                 .midi_mpe
                 .iter()
@@ -938,6 +943,11 @@ impl Settings {
                 ("midi_input_off", port) if !port.is_empty() => {
                     if !settings.midi_inputs_off.iter().any(|p| p == port) {
                         settings.midi_inputs_off.push(port.to_string());
+                    }
+                }
+                ("midi_output_off", port) if !port.is_empty() => {
+                    if !settings.midi_outputs_off.iter().any(|p| p == port) {
+                        settings.midi_outputs_off.push(port.to_string());
                     }
                 }
                 ("midi_mpe", text) => {

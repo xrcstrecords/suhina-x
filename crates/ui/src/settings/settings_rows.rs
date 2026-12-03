@@ -214,6 +214,14 @@ pub(crate) static ROWS: &[Entry] = &[
     ),
     block(
         Page::Midi,
+        "MIDI outputs",
+        "MIDI outputs",
+        "The MIDI devices tracks can send notes to (MIDI To)",
+        &["midi_output_off"],
+        crate::settings::settings_view::midi_outputs,
+    ),
+    block(
+        Page::Midi,
         "Expression",
         "MPE",
         "Per-input note expression mode, lower and upper zones, and pitch bend ranges",
